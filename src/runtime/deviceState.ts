@@ -2,7 +2,6 @@ import { getBatteryState, isLowBattery, subscribeBattery } from './batteryState'
 import { getCurrentSettings } from '../store/settingsStore';
 import { call } from './host/decky';
 import { subscribeControllerInput } from './controllerInput';
-import { getHostHandshake } from './hostHandshake';
 import { deriveDeviceProfile, type DeviceProfile } from '../domain/deviceProfile';
 
 function isOfflineModeOn(): boolean {
@@ -277,16 +276,8 @@ export async function primeDeviceIdentity(): Promise<void> {
   notify();
 }
 
-function resolvedIdentity(): DeviceIdentity {
-  const hs = getHostHandshake()?.device;
-  if (!hs) return _identity;
-  const device = hs.kind && hs.kind !== 'unknown' ? hs.kind : _identity.device;
-  return { device, arch: strOrNull(hs.arch) ?? _identity.arch, model: strOrNull(hs.model) ?? _identity.model };
-}
-
 export function getDeviceIdentity(): DeviceIdentity {
-  const base = resolvedIdentity();
-  return _simulatedDevice ? { ...base, device: _simulatedDevice } : base;
+  return _simulatedDevice ? { ..._identity, device: _simulatedDevice } : _identity;
 }
 
 export function setSimulatedDevice(kind: DeviceKind | null): void {
@@ -374,7 +365,6 @@ export function getDeviceProfile(): DeviceProfile {
     hasBattery: b ? b.hasBattery : null,
     external: _external,
     controllerConnected: _externalController,
-    xr: getHostHandshake()?.capabilities?.xr ?? null,
   });
 }
 

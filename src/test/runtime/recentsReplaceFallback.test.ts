@@ -21,7 +21,7 @@ vi.mock("../../core/shelfRefresh", () => ({ subscribeShelfRefresh: (cb: () => vo
 vi.mock("../../components/notify", () => ({ notify: () => {} }));
 vi.mock("../../runtime/logger", () => ({ logInfo: () => {}, logWarn: () => {}, logError: () => {} }));
 
-import { installRecentsReplace, getRecentsReplaceActiveShelfId } from "../../runtime/recentsReplace";
+import { installRecentsReplace, getRecentsReplaceActiveShelfId, isRecentsReplaceInjecting, subscribeRecentsReplaceInjecting } from "../../runtime/recentsReplace";
 
 const shelf = (id: string, title: string, limit: number) => ({ id, title, enabled: true, hidden: false, limit, source: { type: "filter", filter: {} } });
 
@@ -58,5 +58,29 @@ describe("recents row with an empty first shelf", () => {
     expect(live.hooks.getContent()).toBeNull();
     expect(getRecentsReplaceActiveShelfId()).toBeNull();
     handle?.uninstall?.();
+  });
+
+  it("keeps the shelf in the plugin's area until Steam drew the row with it, and tells the area afterwards", async () => {
+    live.ids = { a: [7, 8] };
+    const heard: boolean[] = [];
+    const unsubscribe = subscribeRecentsReplaceInjecting(() => { heard.push(isRecentsReplaceInjecting()); });
+    const handle = installRecentsReplace({});
+    live.hooks.getContent();
+    await vi.advanceTimersByTimeAsync(50);
+    expect(live.hooks.getContent()).toMatchObject({ appIds: [7, 8] });
+    expect(isRecentsReplaceInjecting()).toBe(false);
+
+    heard.length = 0;
+    live.hooks.onReport({ kind: "applied" });
+    expect(heard).toEqual([]);
+    await Promise.resolve();
+    expect([isRecentsReplaceInjecting(), heard]).toEqual([true, [true]]);
+    live.hooks.onReport({ kind: "applied" });
+    await Promise.resolve();
+    expect(heard).toEqual([true]);
+
+    handle?.uninstall?.();
+    expect(isRecentsReplaceInjecting()).toBe(false);
+    unsubscribe();
   });
 });

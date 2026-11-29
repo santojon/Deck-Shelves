@@ -2,7 +2,7 @@
 import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import { focusedInSidecar, leftPressCloses, placeSidecar, rememberSidecarFocus, resumeTarget, takeSidecarResume } from '../../../components/qam/sidecar/SidecarPanel'
+import { focusedInSidecar, leftPressCloses, panelOuterBox, placeSidecar, rememberSidecarFocus, resumeTarget, sidecarFrame, takeSidecarResume } from '../../../components/qam/sidecar/SidecarPanel'
 import { DeckQAMStyles } from '../../../components/styles/DeckQAMStyles'
 
 const ruleFor = (css: string, selector: string) => {
@@ -30,6 +30,29 @@ describe('sidecar placement', () => {
     const el = sidecar(0, 0)
     placeSidecar(el, frame)
     expect([el.style.left, el.style.top]).toEqual(['348px', '0px'])
+  })
+})
+
+describe('the sidecar frame', () => {
+  const box = (left: number, top: number, right: number, bottom: number) => {
+    const el = document.createElement('div')
+    el.getBoundingClientRect = () => ({ left, top, right, bottom, width: right - left, height: bottom - top } as DOMRect)
+    return el
+  }
+  const win = { innerWidth: 854, innerHeight: 454 } as Window
+
+  it("starts after the main column and ends at the panel's outer box", () => {
+    const outer = box(48, 0, 851, 454)
+    outer.className = 'PanelOuterNav'
+    document.body.append(outer)
+    expect(panelOuterBox(document)).toBe(outer)
+    expect(sidecarFrame(box(48, 14, 348, 454), box(48, 14, 348, 454), outer, win)).toEqual({ left: 348, top: 14, width: 503, height: 440 })
+    outer.remove()
+  })
+
+  it("ends at the window when the panel's outer box is not found, not at the content column", () => {
+    expect(panelOuterBox(document)).toBeNull()
+    expect(sidecarFrame(box(48, 14, 348, 454), box(48, 14, 348, 454), null, win)).toEqual({ left: 348, top: 14, width: 506, height: 440 })
   })
 })
 
@@ -125,5 +148,14 @@ describe('the sidecar coming back after a list', () => {
     rememberSidecarFocus(body(), document.createElement('div'))
     expect(takeSidecarResume()).toBeNull()
     expect(resumeTarget(body(), null)).toBeNull()
+  })
+})
+
+describe("a section's eye button", () => {
+  it('sits in the middle of its row: the same margin above and below', () => {
+    const rule = ruleFor(renderToStaticMarkup(createElement(DeckQAMStyles)), '.ds-eye-btn-section')
+    const [top, , bottom] = (/margin:\s*([^;]+);/.exec(rule)?.[1] ?? '').trim().split(/\s+/)
+    expect(top).toBeTruthy()
+    expect(bottom).toBe(top)
   })
 })

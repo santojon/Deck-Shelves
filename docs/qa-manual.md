@@ -45,6 +45,7 @@ to be checked by hand.
 | 2.9 | Edit shelf limit → card count changes | Number of cards changes |
 | 2.10 | In Steam's library, press ≡ on an installed game, a game that is not installed and a non-Steam shortcut | "Add to shelf" appears once in each menu, just before Properties |
 | 2.11 | Right after Steam starts, open the first game menu from the library and keep it open for a few seconds | "Add to shelf" stays in the menu |
+| 2.12 | Right after Steam starts, with Steam's recent games row shown, move down to a shelf card and press ≡ once | The game menu opens at that first press, with the shelf's actions; B closes it and the focus is back on the card |
 
 ---
 
@@ -179,7 +180,7 @@ and looks like lost shelves.
 | `DS_QA_FORCE_QAM_ERROR` | `qa:qam-error` | Throws while rendering the Quick Access panel: its error boundary |
 | `DS_QA_FORCE_SHELF_ERROR` | `qa:shelf-error` | Throws while rendering the Home shelves: the Home error boundary |
 | `DS_QA_FORCE_HOME_CRASH` | `qa:home-crash` | The same throw under its own flag |
-| `DS_QA_FORCE_REPLACE_FAILED` | `qa:replace-failed` | The Recents-replacement failure banner in the Quick Access panel |
+| `DS_QA_FORCE_REPLACE_FAILED` | `qa:replace-failed` | The Recents-replacement failure banner in the Quick Access panel, and the red dot on the plugin's icon |
 | `DS_QA_FORCE_ALL_SHELVES_HIDE_RECENTS` | `qa:all-shelves-hide-recents` | Six test shelves with `hideRecents=true` |
 | `DS_QA_FORCE_ALL_SHELVES_SHOW_RECENTS` | `qa:all-shelves-show-recents` | The same shelves with `hideRecents=false` |
 | `DS_QA_FORCE_ALL_SHELVES_HIDE_HOME_TABS` | `qa:all-shelves-hide-home-tabs` | The same shelves with `hideHomeTabs=true` |
@@ -189,7 +190,7 @@ and looks like lost shelves.
 | `DS_QA_SMART_SURPRISE_ME` | `qa:surprise-me` | Turns on Surprise Me so the daily pick runs |
 | `DS_QA_SAVED_FILTERS_FIXTURE` | `qa:saved-filters-fixture` | Saved filters, so the Saved Filters section shows |
 | `DS_QA_STRESS_FIXTURE` | `qa:stress-fixture` | 30 regular and 17 smart shelves at the 50-card limit, with varied sources and display options |
-| `DS_QA_UPDATE_AVAILABLE` | `qa:update-available` | A fake `99.0.0` release, so the update banner shows without a network call |
+| `DS_QA_UPDATE_AVAILABLE` | `qa:update-available` | A fake `99.0.0` release, so the update banner and the dot on the plugin's icon show without a network call |
 | `DS_QA_FORCE_TABMASTER` | — | `present` / `absent` overrides TabMaster detection |
 | `DS_QA_FORCE_UNIFIDECK` | — | `present` / `absent` overrides UnifiDeck detection |
 | `DS_QA_FORCE_NONSTEAMBADGES` | — | `present` / `absent` overrides Non-Steam Badges detection |

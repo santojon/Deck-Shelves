@@ -52,6 +52,24 @@ interface ReleaseInfo {
 }
 
 let inFlight: Promise<UpdateCheckResult> | null = null;
+let lastResult: UpdateCheckResult | null = null;
+const resultListeners = new Set<() => void>();
+
+// The last check's answer, for places that must not start a check of their own.
+export function getLastUpdateCheck(): UpdateCheckResult | null {
+  return lastResult;
+}
+
+export function subscribeUpdateCheck(listener: () => void): () => void {
+  resultListeners.add(listener);
+  return () => { resultListeners.delete(listener); };
+}
+
+function remember(result: UpdateCheckResult): UpdateCheckResult {
+  lastResult = result;
+  for (const listener of resultListeners) { try { listener(); } catch {} }
+  return result;
+}
 
 function readCache(key: string): CachedPayload | null {
   try {
@@ -200,7 +218,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     try {
       const { qaForcedUpdateResult } = require("../qa/harness");
       const forced = typeof qaForcedUpdateResult === "function" ? qaForcedUpdateResult() : null;
-      if (forced) return buildResult({ version: forced.latestVersion, url: forced.releaseUrl, assetUrl: forced.assetUrl ?? null, assetName: forced.assetName ?? null, assetDigest: forced.assetDigest ?? null }, now);
+      if (forced) return remember(buildResult({ version: forced.latestVersion, url: forced.releaseUrl, assetUrl: forced.assetUrl ?? null, assetName: forced.assetName ?? null, assetDigest: forced.assetDigest ?? null }, now));
     } catch {}
   }
   const beta = readBetaChannel();
@@ -229,7 +247,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     } finally {
       inFlight = null;
     }
-  })();
+  })().then(remember);
   return inFlight;
 }
 

@@ -117,14 +117,6 @@ function bootText(): string[] {
   ];
 }
 
-function hostLine(hs: RuntimeInfo["hostHandshake"]): string {
-  if (!hs) return DASH;
-  let s = `${hs.hostKind} ${hs.hostVersion} (contract ${hs.hostApiVersion})`;
-  if (hs.device) s += ` on ${hs.device.kind}/${hs.device.arch}${hs.device.model ? ` (${hs.device.model})` : ""}`;
-  if (hs.bundleVersion) s += `, bundle ${hs.bundleVersion}`;
-  return s;
-}
-
 function diagnosticsText(runtime: RuntimeInfo, sys: SystemInfo | null, hw: HardwareInfo | null, quarantined = 0): string {
   const yn = (b: boolean) => (b ? "yes" : "no");
   const plugins = listCoLoadedPlugins();
@@ -133,7 +125,6 @@ function diagnosticsText(runtime: RuntimeInfo, sys: SystemInfo | null, hw: Hardw
     `OS: ${osLine(sys, runtime.steamOS)}`,
     `Steam: ${sys?.steamVersion ?? DASH}`,
     `Theme: ${runtime.theme ?? DASH}`,
-    `Host: ${hostLine(runtime.hostHandshake)}`,
     ...(hw ? hardwareText(hw) : []),
     ...perfText(),
     ...bootText(),

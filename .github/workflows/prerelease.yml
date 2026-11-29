@@ -59,12 +59,12 @@ jobs:
           echo "tag=$TAG" >> "$GITHUB_OUTPUT"
           echo "Pre-release: $CURRENT → $VERSION  (fake $BUMP bump, never committed)"
 
-      - name: Inject version into package.json + plugin.json (runner only)
+      - name: Inject version into package.json (runner only)
         run: |
           node -e "
             const fs = require('fs');
             const v = '${{ steps.version.outputs.version }}';
-            for (const f of ['package.json', 'plugin.json']) {
+            for (const f of ['package.json']) {
               const j = JSON.parse(fs.readFileSync(f, 'utf8'));
               j.version = v;
               fs.writeFileSync(f, JSON.stringify(j, null, 2) + '\n');

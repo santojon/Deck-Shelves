@@ -173,9 +173,6 @@ importers:
 
   .:
     dependencies:
-      '@deck-shelves/host':
-        specifier: 1.6.1
-        version: 1.6.1
       i18next:
         specifier: ^27.2.2
         version: 27.2.2(@typescript/typescript6@6.0.2)
@@ -312,10 +309,6 @@ packages:
 
   '@deck-shelves/api@4.1.1':
     resolution: {integrity: sha512-WDRE2tLT+aHwjwyWV053GMWfv8tumhSwKOWsZbl9FN8cx3CcpmY6oogYWMirdoYjVmfHxsP4DoS8wfq25SIOrg==}
-    engines: {node: '>=20'}
-
-  '@deck-shelves/host@1.6.1':
-    resolution: {integrity: sha512-+/gFFAS8heKMwx/vPPcNOxVy66zCDOyiPAYZrXSiMwjFKoIqWlN/2FvhYF4Ac8zi9T5FsJ2HTrr3kTVNhIptqw==}
     engines: {node: '>=20'}
 
   '@emnapi/core@2.0.0-beta.2':
@@ -1769,8 +1762,6 @@ snapshots:
       keyv: 5.6.0
 
   '@deck-shelves/api@4.1.1': {}
-
-  '@deck-shelves/host@1.6.1': {}
 
   '@emnapi/core@2.0.0-beta.2':
     dependencies:

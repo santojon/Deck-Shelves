@@ -1,4 +1,4 @@
-import { MenuGroup, MenuItem, fakeRenderComponent, findModule } from "../../runtime/host/decky";
+import { MenuGroup, MenuItem, fakeRenderComponent, findModule, findVar } from "../../runtime/host/decky";
 
 type GameMenuCheckContext = { props?: unknown; appid?: number; menuClass?: unknown };
 
@@ -47,7 +47,20 @@ function scanRegistry(): RegistryScan {
     }
     return scan.failed || scan.renderers.size > 1;
   });
+  if (!scan.failed && scan.renderers.size === 0) scanVariables(scan);
   return scan;
+}
+
+// The ES-module client does not export the wrapper: it is a module variable there.
+function scanVariables(scan: RegistryScan): void {
+  findVar((value: unknown) => {
+    try {
+      if (isMenuRenderer(value)) scan.renderers.add(value);
+    } catch {
+      scan.failed = true;
+    }
+    return scan.failed || scan.renderers.size > 1;
+  });
 }
 
 function menuClassOf(element: unknown): any {
@@ -59,12 +72,22 @@ function menuClassOf(element: unknown): any {
   return typeof (proto as { render?: unknown }).render === "function" ? type : null;
 }
 
-export function locateLibraryMenuClass(): any {
+// The wrapper itself, for a caller that draws Steam's menu through it; no render.
+export function locateLibraryMenuRenderer(): unknown {
   try {
     const scan = scanRegistry();
     if (scan.failed || scan.renderers.size !== 1) return null;
     const [renderer] = scan.renderers;
-    return menuClassOf(fakeRenderComponent(renderer));
+    return renderer;
+  } catch {
+    return null;
+  }
+}
+
+export function locateLibraryMenuClass(): any {
+  try {
+    const renderer = locateLibraryMenuRenderer();
+    return renderer ? menuClassOf(fakeRenderComponent(renderer)) : null;
   } catch {
     return null;
   }

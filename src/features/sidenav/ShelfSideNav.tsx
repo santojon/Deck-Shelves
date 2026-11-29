@@ -13,6 +13,7 @@ import { subscribeControllerInput } from "../../runtime/controllerInput";
 import { trackFeature } from "../../steam/usageTracking";
 import { isHomeRoute } from "../../components/home/mountUtils";
 import { getPreferredSteamDocument } from "../../runtime/steamHost";
+import { focusedElement } from "../../runtime/navFocus";
 import { evalVisibility } from "../../steam/smartShelves";
 import { interleaveSmartShelves, pickFirstVisibleShelfId } from "../../domain/shelfOrder";
 import { closeAmbientOverlays, lockOverlay, isOverlayLocked } from "../../runtime/closeOverlays";
@@ -123,6 +124,7 @@ export function ShelfSideNav() {
       if (now - lastOpenAtRef.current < 350) return;
       lastOpenAtRef.current = now;
       lockOverlay();
+      priorFocusRef.current = focusedElement(getPreferredSteamDocument() ?? document);
       void (async () => {
         await closeAmbientOverlays();
         devStamp("__ds_sidenav_open", { shelfId, appid, t: now });

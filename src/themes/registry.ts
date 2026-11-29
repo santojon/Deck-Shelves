@@ -5,6 +5,7 @@ import { slhTheme } from "./adapters/slh";
 import { centeredHomeTheme } from "./adapters/centeredHome";
 import { obsidianTheme } from "./adapters/obsidian";
 import { focusRoundCompatTheme } from "./adapters/focusRoundCompat";
+import { roundTheme } from "./adapters/round";
 import { tiltedHomeTheme } from "./adapters/tiltedHome";
 import { artHeroTheme } from "./adapters/artHero";
 import { noHeroGradientTheme } from "./adapters/noHeroGradient";
@@ -17,7 +18,7 @@ import { noHomeTextTheme } from "./adapters/noHomeText";
 // Order matters: adapter rules are appended to the stylesheet in this order.
 export const THEME_ADAPTERS: readonly ThemeAdapter[] = [
   slhTheme, centeredHomeTheme, obsidianTheme,
-  focusRoundCompatTheme, tiltedHomeTheme,
+  focusRoundCompatTheme, roundTheme, tiltedHomeTheme,
   artHeroTheme, noHeroGradientTheme, heroFullscreenTheme, bigArtTheme,
   grayUninstalledTheme, cleanCapsuleTheme, noHomeTextTheme,
 ];

@@ -72,9 +72,9 @@ function PerShelfHero(props: PerShelfHeroProps) {
   const hero = heroRef.current;
   useEffect(() => { hero.activeSlot = activeSlot; }, [activeSlot, hero]);
   const setters = useMemo<SlotSetters>(() => ({
-    setSlot: (slot, url) => { if (slot === 'A') setSlotA(url); else setSlotB(url); },
+    setSlot: (slot, url) => { hero.asked[slot] = url; if (slot === 'A') setSlotA(url); else setSlotB(url); },
     setPending: setPendingSlot,
-  }), []);
+  }), [hero]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -137,7 +137,8 @@ function PerShelfHero(props: PerShelfHeroProps) {
     return () => { clearTimeout(t); el.style.zIndex = ''; };
   }, [containerRef]);
 
-  const onError = useCallback((slot: Slot) => () => {
+  const onError = useCallback((slot: Slot) => (failed: string) => {
+    if (failed !== hero.asked[slot]) return;
     hero.fallbackIdx += 1;
     const next = hero.urls[hero.fallbackIdx];
     if (next) {
@@ -163,6 +164,7 @@ function PerShelfHero(props: PerShelfHeroProps) {
     if (ready) {
       setActiveSlot(pendingSlot);
       setPendingSlot(null);
+      setVisible(true);
     }
   }, [pendingSlot, slotALoaded, slotBLoaded]);
 

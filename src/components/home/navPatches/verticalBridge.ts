@@ -3,6 +3,7 @@ import { logInfo } from "../../../runtime/logger";
 import { focusElement } from "../../../core/focusRestore";
 import { DIR_DOWN, DIR_UP, DS_BRIDGE_ATTACHED } from "./constants";
 import { registerDisposer } from "../../../runtime/runtimeDisposer";
+import { focusedElement } from "../../../runtime/navFocus";
 
 type VBridgeCtx = { mount: HTMLElement; parent: HTMLElement; before: HTMLElement; beforeRect: DOMRect };
 
@@ -11,7 +12,7 @@ function resolveVerticalBridgeContext(doc: Document): VBridgeCtx | null {
   if (!mount || !mount.isConnected) return null;
   const parent = mount.parentElement;
   if (!parent) return null;
-  const before = doc.querySelector<HTMLElement>(".gpfocus");
+  const before = focusedElement(doc);
   if (!before) return null;
   return { mount, parent, before, beforeRect: before.getBoundingClientRect() };
 }
@@ -23,7 +24,7 @@ function guardLastShelfWrapAround(mount: HTMLElement, doc: Document, before: HTM
   if (!lastShelf?.contains(before)) return;
   requestAnimationFrame(() => {
     try {
-      const after = doc.querySelector<HTMLElement>(".gpfocus");
+      const after = focusedElement(doc);
       if (!after || mount.contains(after)) return;
       const afterRect = after.getBoundingClientRect();
       if (afterRect.top < beforeRect.top - 20) focusElement(before);
@@ -51,6 +52,24 @@ function skippedOverMount(mount: HTMLElement, parent: HTMLElement, before: HTMLE
   const beforeIdx = kids.findIndex((c) => c.contains(before));
   const afterIdx = kids.findIndex((c) => c.contains(after));
   return beforeIdx >= 0 && beforeIdx < mountIdx && afterIdx > mountIdx;
+}
+
+// Where a press down from Steam's row left the focus, and the first card when it went astray.
+function settleDownPress(doc: Document, ctx: VBridgeCtx, redirectTarget: HTMLElement): void {
+  const { mount, parent, before, beforeRect } = ctx;
+  const after = focusedElement(doc);
+  if (!after || after === before) { focusElement(redirectTarget); return; }
+  if (mount.contains(after)) {
+    // The ES-module client can move the document's focus onto a card without the nav focus: take it there.
+    const card = after.closest<HTMLElement>(".ds-card") ?? after;
+    if (!card.classList.contains("gpfocus")) focusElement(card);
+    return;
+  }
+  const afterRect = after.getBoundingClientRect();
+  const afterInvisible = !after.offsetParent || afterRect.height < 4;
+  if (afterInvisible || afterRect.top <= beforeRect.top + 10 || skippedOverMount(mount, parent, before, after)) {
+    focusElement(redirectTarget);
+  }
 }
 
 export function installVerticalFocusBridge(mountEl: HTMLElement): void {
@@ -82,18 +101,8 @@ export function installVerticalFocusBridge(mountEl: HTMLElement): void {
       if (!redirectTarget) return;
 
       requestAnimationFrame(() => {
-        try {
-          const after = doc.querySelector<HTMLElement>(".gpfocus");
-          if (!after) { focusElement(redirectTarget!); return; }
-          if (after === before) { focusElement(redirectTarget!); return; }
-          if (btn === DIR_DOWN && !mount.contains(after)) {
-            const afterRect = after.getBoundingClientRect();
-            const afterInvisible = !after.offsetParent || afterRect.height < 4;
-            if (afterInvisible || afterRect.top <= beforeRect.top + 10 || skippedOverMount(mount, parent, before, after)) {
-              focusElement(redirectTarget!);
-            }
-          }
-        } catch (e) { logInfo("HOME", "vertical bridge rAF failed", String(e)); }
+        try { settleDownPress(doc, { mount, parent, before, beforeRect }, redirectTarget!); }
+        catch (e) { logInfo("HOME", "vertical bridge rAF failed", String(e)); }
       });
     } catch (e) { logInfo("HOME", "vertical bridge failed", String(e)); }
   };

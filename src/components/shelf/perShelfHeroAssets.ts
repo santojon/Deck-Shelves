@@ -65,10 +65,21 @@ export function getNativeHeroUrls(appid: number): string[] | null {
     fake.props = { app, eAssetType: 1 };
     const sources = fake.GetSourcesForAsset();
     if (!Array.isArray(sources) || !sources.length) return null;
+    // Steam's placeholder comes as a path or as a full URL, depending on the client.
     return sources.filter(
-      (s: any) => typeof s === "string" && s && !s.startsWith("/images/default")
+      (s: any) => typeof s === "string" && s && !s.includes("/images/default")
     );
   } catch { return null; }
+}
+
+// Steam lists an app's own art only once its details are in; its store answers when they arrive.
+export function whenAppDetailsArrive(appid: number, onArrive: () => void): void {
+  try {
+    const store: any = (globalThis as any).appDetailsStore;
+    if (typeof store?.RequestAppDetails !== "function" || store.GetAppDetails?.(appid)) return;
+    if (!(globalThis as any).appStore?.GetAppOverviewByAppID?.(appid)) return;
+    Promise.resolve(store.RequestAppDetails(appid)).then(onArrive).catch(() => {});
+  } catch {}
 }
 
 export function prefetchNativeAppData(appid: number): void {

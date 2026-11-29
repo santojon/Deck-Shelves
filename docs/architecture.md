@@ -70,7 +70,7 @@ flowchart TB
     subgraph gamepadui["Steam GamepadUI process — SharedJSContext"]
         frontend["Frontend<br/>React UI + runtime patches"]
         publicapi["Public plugin API<br/>@deck-shelves/api contract"]
-        hostadapter["Host adapter<br/>@deck-shelves/host contract"]
+        hostadapter["Host adapter<br/>runtime/host/decky"]
     end
 
     subgraph deckyproc["Decky Loader"]

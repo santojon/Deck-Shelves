@@ -6,6 +6,16 @@ release, the Decky store update and the announcements. Technical detail is in
 
 ## [Unreleased]
 
+- **Works on the current Steam Client Beta with the newest Decky Loader prerelease**: Deck Shelves' own Quick Access tab shows again, the settings sidecar uses the whole panel width, the first focus stays on Steam's recent games row when it is shown and on the first shelf when that row is hidden, one press moves from there, a card's menu is Steam's own game menu with the Deck Shelves entries (also with the recent games row hidden), the art behind a shelf used as the recents row is that shelf's first game, closing the shelf list without a pick returns to the card you were on, and the art behind a shelf shows the first time you select a game after a restart instead of only after moving away and back.
+
+- **The Round theme reaches all of Deck Shelves**: cards, the selection marks in the editor preview, the focus ring, and the boxes and buttons of the Quick Access panel (the three buttons beside its title too), the settings pages and the dialogs follow the theme's corner radius. Steam's own controls outside Deck Shelves stay square on the current Steam Client Beta until the theme loader supports it.
+
+- **A dot on the Deck Shelves icon when something needs you**: blue when an update is available, amber in Safe Mode and red when the Home shelves or the recents replacement failed, the same colours as the notices in the panel. It shows on the plugin's Quick Access tab and on its entry in the plugins list, and goes away when the notice does.
+
+- **The first card keeps its focus after the Home opens**: a few seconds after start the first card could lose its focus for up to three seconds, and a D-pad press in that moment did nothing.
+
+- **A game's menu opens on the first press**: with Steam's recent games row showing above the shelves, the first press of the menu button on a shelf card after Steam started only dimmed the Home, with no menu until you pressed B. It opens right away now.
+
 - **Simpler text**: tips, descriptions and help pages are shorter and plainer in every language, and the Filters help no longer says that Store tag, Friends and Achievements filters don't work yet.
 
 - **A new filter editor**: each condition is a section that opens to edit it. Closed, its header shows the type, the value, whether it is negated, and a check mark or an X beside the arrow for complete or not. Negate, remove and add are icon buttons, choosing whether all or any of the conditions must match takes one press, and the focus stays in the list as you add or remove conditions.
@@ -38,7 +48,7 @@ release, the Decky store update and the announcements. Technical detail is in
 
 - **Arrange each source by hand**: set a source of a multi-source shelf to Manual, choose Arrange games and move its games in the preview, for example four chosen launchers first and then a collection by last played. The source's game limit keeps the first ones.
 
-- **The Quick Access side panel opens again**: on the current Steam client the extra settings column next to Quick Access shows up again. Its dropdowns show their options over the Home, and the side panel comes back on that setting once you pick one or go back.
+- **The Quick Access side panel opens again**: on the current Steam client the extra settings column next to Quick Access shows up again. Its dropdowns show their options over the Home, and the side panel comes back on that setting once you pick one or go back. The eye button of each section is centred on its row.
 
 - **Hidden gems is back**: never-played games with a high review score, best first.
 

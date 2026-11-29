@@ -10,7 +10,7 @@ import {
 } from "./menu/menuContext";
 import { getInjectedMenuComponent, injectDeckShelvesIntoTree } from "./menu/menuTreeInjection";
 import { showFallbackMenu } from "./menu/fallbackMenu";
-import { isGameMenuItemList, locateLibraryMenuClass } from "./menu/libraryMenuLocator";
+import { isGameMenuItemList, locateLibraryMenuClass, locateLibraryMenuRenderer } from "./menu/libraryMenuLocator";
 import { installGameMenuEntries, type GameMenuEntriesEvent, type GameMenuListContext } from "./menu/gameMenuEntries";
 import { registerDisposer } from "../runtime/runtimeDisposer";
 
@@ -301,7 +301,8 @@ export function prewarmMenuExtraction(): () => void {
   const timers: any[] = [];
   for (const ms of delays) {
     timers.push(setTimeout(() => {
-      if (cachedMenuComponent) return;
+      // With Steam's menu class located, its wrapper draws the menu: no tile's menu is opened to copy it.
+      if (cachedMenuComponent || _libraryContextMenuClass) return;
       lastExtractionAttempt = 0;
       try { extractAppContextMenu(); } catch {}
     }, ms));
@@ -600,7 +601,9 @@ function presentMenuElement(menuElement: any, cardEl: HTMLElement): void {
 
 function buildFreshMenuElement(overview: any, anchorDoc: Document | undefined, shelfId: string | undefined): any {
   const React = getSteamReact();
-  const baseTarget = shelfId ? getInjectedMenuComponent(cachedMenuComponent) : cachedMenuComponent;
+  // The located wrapper gets the plugin's entries through the menu class; the tree injection emptied its menu.
+  const inject = !!shelfId && cachedMenuComponent !== locatedRenderer;
+  const baseTarget = inject ? getInjectedMenuComponent(cachedMenuComponent) : cachedMenuComponent;
   // createElement, not a direct call: the captured menu is a class on some clients, and calling it skips the patched render.
   const renderTarget = function DsFreshMenu(props: any) { return React.createElement(baseTarget, props); };
   const props = buildMenuProps(overview, resolveOwnerWindow(anchorDoc), shelfId, cachedMenuTemplateProps);
@@ -628,10 +631,25 @@ function renderCachedMenuOnce(appid: number, shelfId?: string): boolean {
   }
 }
 
+// Steam's own wrapper draws the menu as one of its tiles would. It comes before a capture from a tile:
+// a capture opens that tile's menu and closes it with Escape, which closes a menu shown in the same press too.
+let locatedRenderer: unknown = null;
+let rendererLookupDone = false;
+function adoptLocatedRenderer(): void {
+  if (cachedMenuComponent || rendererLookupDone) return;
+  rendererLookupDone = true;
+  const renderer = locateLibraryMenuRenderer();
+  if (typeof renderer !== "function") return;
+  locatedRenderer = renderer;
+  cachedMenuComponent = renderer;
+  cachedMenuTemplateProps = {};
+}
+
 function tryShowGameMenuNative(appid: number, shelfId?: string): boolean {
   try {
-    installPassiveMenuHook();
+    adoptLocatedRenderer();
     if (!cachedMenuComponent) extractAppContextMenu();
+    installPassiveMenuHook();
     if (renderCachedMenuOnce(appid, shelfId)) return true;
     if (!cachedMenuComponent) {
       lastExtractionAttempt = 0;

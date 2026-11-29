@@ -33,7 +33,7 @@ type HeroSlotProps = {
   zoomClass: string | null;
   imgClass: string | null;
   onLoaded: (src: string) => void;
-  onError: () => void;
+  onError: (src: string) => void;
 };
 
 export function HeroSlot({ src, active, loaded, innerClass, zoomClass, imgClass, onLoaded, onError }: HeroSlotProps) {
@@ -45,7 +45,7 @@ export function HeroSlot({ src, active, loaded, innerClass, zoomClass, imgClass,
   const onLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
     if ((img.naturalWidth || 0) > 0 && (img.naturalHeight || 0) > 0) onLoaded(src);
-    else onError();
+    else onError(src);
   };
   return (
     <div className={innerClass ?? undefined} style={{
@@ -56,7 +56,7 @@ export function HeroSlot({ src, active, loaded, innerClass, zoomClass, imgClass,
     }}>
       <div className={zoomClass ?? undefined} style={{ position: 'absolute', inset: 0, overflow: 'hidden' }}>
         {/* Large hero images would otherwise decode on the main thread. */}
-        <img src={src} onError={onError} decoding="async" ref={eagerLoaded} onLoad={onLoad}
+        <img src={src} onError={() => onError(src)} decoding="async" ref={eagerLoaded} onLoad={onLoad}
           className={`ds-per-shelf-hero-img${loaded ? ' is-loaded' : ''}${imgClass ? ' ' + imgClass : ''}`}
           style={{
             width: '100%', height: '100%', display: 'block',

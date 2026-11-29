@@ -1,4 +1,4 @@
-import { findModule } from "./host/decky";
+import { findModule, findVar } from "./host/decky";
 import { steamUIStore } from "../steam/internals";
 import { isObject, type Fiber, type Installation, type TabList } from "./ownQamTabBase";
 
@@ -153,7 +153,24 @@ function isKeyTable(v: unknown): v is Record<string, unknown> {
   return typeof name === "string" && v[name] === perf;
 }
 
-function scanModules(known: Set<object>): { memos: object[]; table: Record<string, unknown> } | null {
+type Scanned = { memos: object[]; table: Record<string, unknown> };
+
+// The ES-module client exports nothing of the panel: its key table and views are module variables.
+function scanVariables(known: Set<object>): Scanned | null {
+  const memos: object[] = [];
+  let table: Record<string, unknown> | null = null;
+  const visit = (value: unknown): boolean => {
+    try {
+      if (isObject(value) && known.has(value)) { if (!memos.includes(value)) memos.push(value); }
+      else if (!table && isKeyTable(value)) table = value;
+    } catch {}
+    return !!table && memos.length === known.size;
+  };
+  try { findVar(visit); } catch {}
+  return memos.length && table ? { memos, table } : null;
+}
+
+function scanModules(known: Set<object>): Scanned | null {
   let memos: object[] | null = null;
   let table: Record<string, unknown> | null = null;
   const visit = (mod: unknown): boolean => {
@@ -168,7 +185,7 @@ function scanModules(known: Set<object>): { memos: object[]; table: Record<strin
     }
   };
   try { findModule(visit); } catch {}
-  return memos && table ? { memos, table } : null;
+  return memos && table ? { memos, table } : scanVariables(known);
 }
 
 export function locate(inst: Installation): Located | null {

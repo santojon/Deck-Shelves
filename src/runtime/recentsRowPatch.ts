@@ -373,10 +373,24 @@ function replaceElement(node: any, edit: Edit): any {
     edit.listDone = true;
     return copyElement(node, { games: edit.games, showFeaturedItem: edit.large, onItemFocus: edit.relay });
   }
-  if (node.props?.games === edit.from) return copyElement(node, { games: edit.games });
+  if (node.props?.games === edit.from) return { ...copyElement(node, { games: edit.games }), key: artKey(edit.games) };
   if (edit.heading || !isTextElement(node)) return null;
   edit.heading = copyElement(node, {});
   return edit.heading;
+}
+
+// One key per list: on the ES-module client the art keeps the game it first showed, so a new list mounts it again.
+const artKeys = new WeakMap<number[], string>();
+let artSeq = 0;
+
+function artKey(games: number[]): string {
+  let key = artKeys.get(games);
+  if (!key) {
+    artSeq += 1;
+    key = `ds-art-${artSeq}`;
+    artKeys.set(games, key);
+  }
+  return key;
 }
 
 function rebuildChildren(node: any, edit: Edit, depth: number): any {

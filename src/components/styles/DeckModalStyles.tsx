@@ -1,35 +1,16 @@
-import { gamepadDialogClasses } from '../../runtime/host/decky'
-
-// quickAccessControlsClasses is undefined in SharedJSContext, so read the tokens the QAM saved.
-const FALLBACK_PANEL_SECTION = '_10BxjeNEe7t7ZWYcnl3-J6'
-const FALLBACK_PANEL_SECTION_ROW = 'JAewWdUpiV3X2NTJykahD'
-const FALLBACK_PANEL_SECTION_TITLE = '_321l150NTQBTsPZ9NnzZIz'
-
-function strOr(v: unknown, fallback: string, key: string): string {
-  return typeof v === 'string' && v && v !== key ? v : fallback
-}
-
-function getPanelClasses(): { section: string; row: string; title: string } {
-  try {
-    const raw = (typeof window !== 'undefined' && window.localStorage)
-      ? window.localStorage.getItem('ds_qam_panel_classes')
-      : null
-    if (raw) {
-      const parsed = JSON.parse(raw) ?? {}
-      return {
-        section: strOr(parsed.PanelSection, FALLBACK_PANEL_SECTION, 'PanelSection'),
-        row:     strOr(parsed.PanelSectionRow, FALLBACK_PANEL_SECTION_ROW, 'PanelSectionRow'),
-        title:   strOr(parsed.PanelSectionTitle, FALLBACK_PANEL_SECTION_TITLE, 'PanelSectionTitle'),
-      }
-    }
-  } catch {}
-  return { section: FALLBACK_PANEL_SECTION, row: FALLBACK_PANEL_SECTION_ROW, title: FALLBACK_PANEL_SECTION_TITLE }
-}
+import { gamepadDialogClasses, quickAccessControlsClasses } from '../../runtime/host/decky'
+import { THEMED_RADIUS, themedRadius, useThemeRadius } from '../../themes'
 
 export function DeckModalStyles() {
-  const { section: _panelSection, row: _panelSectionRow, title: _panelSectionTitle } = getPanelClasses()
+  const { PanelSection: _panelSection, PanelSectionRow: _panelSectionRow, PanelSectionTitle: _panelSectionTitle } = quickAccessControlsClasses
+  const [styleRef, themed] = useThemeRadius()
   return (
-    <style>{`
+    <style ref={styleRef}>{`
+      .deck-shelves-dialog {
+        --ds-radius-sm: ${themedRadius('4px')};
+        --ds-radius-md: ${themedRadius('6px')};
+        --ds-radius-lg: ${themedRadius('8px')};
+      }
       .deck-shelves-dialog .ds-tour-modal .DialogHeader {
         display: none;
       }
@@ -191,6 +172,7 @@ export function DeckModalStyles() {
       }
 
 
+      ${themed ? `.deck-shelves-dialog .DialogButton { border-radius: ${THEMED_RADIUS} !important; }` : ''}
     `}</style>
   )
 }

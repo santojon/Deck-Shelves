@@ -92,6 +92,5 @@ plus the Decky SDK packages the loader provides (`@decky/ui`, `@decky/api`), eac
 under its own license; see the packages for details. The Python backend uses
 only the standard library, plus `psutil` (BSD 3-Clause) for performance
 readings when the system already provides it; it is not bundled. Build and test tooling (Vite, esbuild, TypeScript,
-ESLint, Vitest) never ships. `@deck-shelves/api` and `@deck-shelves/host` are the author's own sibling
-projects (the public plugin API and the host contract), consumed as npm packages
-with their own notices.
+ESLint, Vitest) never ships. `@deck-shelves/api` is the author's own sibling
+project (the public plugin API), consumed as an npm package with its own notice.

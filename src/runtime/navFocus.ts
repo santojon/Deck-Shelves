@@ -33,6 +33,14 @@ function getActiveNavRoot(el: HTMLElement): NavNode | null {
   return null;
 }
 
+// Steam's own cards on the ES-module client hold the focus without the focus class, and a stale class can
+// linger elsewhere, so the document's active element is asked first.
+export function focusedElement(doc: Document): HTMLElement | null {
+  const active = doc.activeElement as HTMLElement | null;
+  if (active && active !== doc.body && active !== doc.documentElement) return active;
+  return doc.querySelector<HTMLElement>(".gpfocus");
+}
+
 export function takeNavTreeFocus(el: HTMLElement): boolean {
   try {
     const root = getActiveNavRoot(el);

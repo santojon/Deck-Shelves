@@ -58,8 +58,11 @@ export function subscribeRecentsReplaceFailed(cb: () => void): () => void {
   return () => { failedListeners.delete(cb); };
 }
 export function getRecentsReplaceActiveShelfId(): string | null { return cachedShelfId; }
+// Steam drew the row through the patch at least once. A Home that was on screen before the patch draws it
+// only when it opens again, and until then the shelf stays in the plugin's area.
+let rowApplied = false;
 export function isRecentsReplaceInjecting(): boolean {
-  if (replaceFailed) return false;
+  if (replaceFailed || !rowApplied) return false;
   const shelf = activeFirstShelf();
   return !!shelf && !!cachedAppIds && cachedAppIds.length > 0;
 }
@@ -367,7 +370,12 @@ function onRowTileFocus(appId: number): void {
 }
 
 function onRowReport(report: RecentsRowReport): void {
-  if (report.kind === "applied") { silentPatchFailures = 0; return; }
+  if (report.kind === "applied") {
+    silentPatchFailures = 0;
+    // Reported from inside Steam's render, so the listeners hear it afterwards.
+    if (!rowApplied) { rowApplied = true; queueMicrotask(notifyInjectingChange); }
+    return;
+  }
   if (report.kind === "error") { markReplaceFailed(report.detail); return; }
   silentPatchFailures++;
   if (silentPatchFailures >= 10) markReplaceFailed(report.detail);
@@ -523,6 +531,7 @@ export function installRecentsReplace(routerHook: any): PatchHandle {
       cachedAppIds = null; cachedShelfId = null; cachedTitle = null;
       lastResolveKey = ""; overlayFocusedAppId = 0;
       sameShelfRetryCount = 0; lastFailedShelfId = null;
+      rowApplied = false;
       notifyInjectingChange();
     },
   };

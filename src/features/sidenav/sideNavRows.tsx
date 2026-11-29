@@ -1,5 +1,5 @@
 import { forwardRef, useRef } from "react";
-import { Focusable, findModule } from "../../runtime/host/decky";
+import { Focusable, findClassModule, findModule } from "../../runtime/host/decky";
 
 type PageListClasses = { item: string; scaled: string; title: string; icon: string };
 let pageListClasses: PageListClasses | null | undefined;
@@ -9,7 +9,9 @@ function steamPageListClasses(): PageListClasses | null {
   if (pageListClasses !== undefined) return pageListClasses;
   pageListClasses = null;
   try {
-    const m: any = findModule((mod: any) => typeof mod?.PagedSettingsDialog_PageListItem === "string" && typeof mod?.ScaledChildren === "string" && "EnterActive" in mod);
+    const isPageList = (mod: any) => typeof mod?.PagedSettingsDialog_PageListItem === "string" && typeof mod?.ScaledChildren === "string" && "EnterActive" in mod;
+    // The ES-module client keeps its class tables out of the exports; the library lists them.
+    const m: any = findClassModule(isPageList) ?? findModule(isPageList);
     if (m) pageListClasses = { item: m.PagedSettingsDialog_PageListItem, scaled: m.ScaledChildren, title: m.PageListItem_Title ?? "", icon: m.PageListItem_Icon ?? "" };
   } catch {}
   return pageListClasses;

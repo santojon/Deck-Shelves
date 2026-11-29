@@ -37,7 +37,6 @@ export default defineConfig(({ mode }) => {
         { find: /^react-dom\/client$/, replacement: path.resolve(import.meta.dirname, "src/shims/react-dom-client.ts") },
         { find: /^@host\/api$/, replacement: path.resolve(import.meta.dirname, "src/shims/host-api.ts") },
         { find: /^@host\/ui$/, replacement: path.resolve(import.meta.dirname, "src/shims/host-ui.ts") },
-        { find: /^@host\/manifest$/, replacement: path.resolve(import.meta.dirname, "src/shims/host-manifest.ts") },
       ],
     },
     build: {

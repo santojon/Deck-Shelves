@@ -2,13 +2,12 @@ import { getPreferredSteamDocument, getAllSteamDocuments } from "../../runtime/s
 import { discoverNativeCardDimensions, getRuntimeClassMap, type NativeCardDims } from "../../core/webpackCompat";
 import { logInfo } from "../../runtime/logger";
 import { subscribeShelfRefresh } from "../../core/shelfRefresh";
-import { isFocusRoundCompatActive } from "../../core/cssLoaderDetect";
 import { applyDocumentThemeFlags } from "../../themes/registry";
+import { themeDeclaredRadius } from "../../themes";
 import { CARD_W, CARD_ART_H, CARD_GAP } from "./types";
 import { buildShelfStylesheet, type ShelfStylesheetCtx } from "./shelfStylesheetTemplate";
 import { homeBehindGame } from "../home/mountUtils";
 
-const FOCUS_RING_STYLE_ID = "deck-shelves-focus-ring-suppress";
 
 function collectStyleDocs(): Document[] {
   const docs: Document[] = [];
@@ -22,41 +21,6 @@ function collectStyleDocs(): Document[] {
   add(getPreferredSteamDocument());
   for (const d of getAllSteamDocuments()) add(d);
   return docs;
-}
-
-function removeFocusRingStyle(docs: Document[]) {
-  for (const d of docs) {
-    const s = d.getElementById(FOCUS_RING_STYLE_ID);
-    if (s) s.remove();
-  }
-}
-
-function applyFocusRingStyle(docs: Document[], cssText: string) {
-  for (const d of docs) {
-    let s = d.getElementById(FOCUS_RING_STYLE_ID) as HTMLStyleElement | null;
-    if (!s) {
-      s = d.createElement("style");
-      s.id = FOCUS_RING_STYLE_ID;
-      d.head.appendChild(s);
-    }
-    if (s.textContent !== cssText) s.textContent = cssText;
-  }
-}
-
-function ensureFocusRingSuppress() {
-  try {
-    const docs = collectStyleDocs();
-    if (!isFocusRoundCompatActive()) {
-      removeFocusRingStyle(docs);
-      return;
-    }
-    const map = getRuntimeClassMap(getPreferredSteamDocument() ?? document);
-    const ringClass = map?.nativeFocusRing;
-    if (!ringClass) return;
-    applyFocusRingStyle(docs, `[class~="${ringClass}"]{animation:none !important;border:none !important;opacity:0 !important;}`);
-  } catch (e) {
-    logInfo("HOME", "ensureFocusRingSuppress failed", String(e));
-  }
 }
 
 const STYLE_ID = "deck-shelves-row-style";
@@ -205,6 +169,16 @@ function panelBorderRadius(panel: HTMLElement): string | null {
   return null;
 }
 
+function visibleNativeCard(doc: Document): HTMLElement | null {
+  const cls = getRuntimeClassMap(doc)?.nativeCard;
+  if (!cls) return null;
+  for (const el of Array.from(doc.querySelectorAll<HTMLElement>(`[class~="${cls}"]:not(.ds-card)`))) {
+    const r = el.getBoundingClientRect();
+    if (r.width > 0 && r.height > 0) return el;
+  }
+  return null;
+}
+
 function detectNativeCardRadius(): string {
   try {
     const doc = getPreferredSteamDocument();
@@ -214,6 +188,10 @@ function detectNativeCardRadius(): string {
       const r = panelBorderRadius(panels[i] as HTMLElement);
       if (r) return r;
     }
+    // With one of Steam's cards on screen its corners are the ones to match; without one, the theme's own radius.
+    const native = visibleNativeCard(doc);
+    if (native) return getComputedStyle(native).borderRadius || "0px";
+    return themeDeclaredRadius(doc) ?? "0px";
   } catch {
     logInfo("HOME", "detectNativeCardRadius failed");
   }
@@ -337,7 +315,6 @@ function ensureStyles() {
     cachedNewBadgeRadius = newBadgeRadius;
     const steamDoc = getPreferredSteamDocument();
     const dimsChanged = updateNativeDims(steamDoc);
-    ensureFocusRingSuppress();
     const docs = [document, steamDoc];
     for (const doc of docs) {
       if (!doc) continue;
@@ -635,7 +612,6 @@ export function removeGlobalStyles(): void {
     try { doc.getElementById(STYLE_ID)?.remove(); } catch {}
     try { for (const k of vars) doc.documentElement.style.removeProperty(k); } catch {}
   }
-  try { removeFocusRingStyle(docs); } catch {}
 }
 
 export function formatPlaytime(minutes: number | undefined): string | null {

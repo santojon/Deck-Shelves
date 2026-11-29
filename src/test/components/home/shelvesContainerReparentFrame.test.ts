@@ -106,8 +106,54 @@ afterEach(async () => {
 const mutateMount = async () => { await act(async () => { mountEl.append(document.createElement('span')) }) }
 const focusInside = () => { mountEl.dispatchEvent(new FocusEvent('focusin', { bubbles: true })) }
 const nextFrame = async () => { await act(async () => { vi.advanceTimersByTime(FRAME_MS) }) }
+const toggleClass = async (el: Element, name: string) => { await act(async () => { el.classList.toggle(name) }) }
+async function cardInTheMount(): Promise<HTMLDivElement> {
+  const card = document.createElement('div')
+  card.className = 'ds-card'
+  const label = document.createElement('span')
+  card.append(label)
+  await act(async () => { mountEl.append(card) })
+  await nextFrame()
+  reparent.mockClear()
+  return card
+}
 
 describe('ShelvesContainer nav-tree reparent scheduling', () => {
+  it('reparents when a card loses or gains a class with no focus event and no DOM change', async () => {
+    const card = await cardInTheMount()
+    await toggleClass(card, 'gpfocus')
+    await nextFrame()
+    expect(reparent).toHaveBeenCalledTimes(1)
+    await toggleClass(card, 'gpfocus')
+    await nextFrame()
+    expect(reparent).toHaveBeenCalledTimes(2)
+  })
+
+  it('reparents once in a frame where that class change comes with a focus move', async () => {
+    const card = await cardInTheMount()
+    focusInside()
+    await toggleClass(card, 'gpfocus')
+    await nextFrame()
+    expect(reparent).toHaveBeenCalledTimes(1)
+  })
+
+  it('leaves class changes of anything that is not a card alone', async () => {
+    const card = await cardInTheMount()
+    await toggleClass(card.firstElementChild!, 'is-loaded')
+    await toggleClass(mountEl, 'ds-idle')
+    await nextFrame()
+    expect(reparent).not.toHaveBeenCalled()
+  })
+
+  it('stops watching the cards when the shelves leave', async () => {
+    const card = await cardInTheMount()
+    await act(async () => root.unmount())
+    await toggleClass(card, 'gpfocus')
+    await nextFrame()
+    expect(reparent).not.toHaveBeenCalled()
+    root = createRoot(host)
+  })
+
   it('reparents once in a frame that has a full patch pass and a reparent pending, apply first', async () => {
     await mutateMount()
     focusInside()

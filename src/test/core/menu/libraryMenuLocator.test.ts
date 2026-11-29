@@ -7,6 +7,7 @@ const host = vi.hoisted(() => ({
   MenuItem: function MenuItem() { return null; },
   MenuGroup: function MenuGroup() { return null; },
   findModule: undefined as undefined | ((filter: (variant: unknown) => unknown) => unknown),
+  findVar: undefined as undefined | ((filter: (value: unknown) => unknown) => unknown),
   fakeRenderComponent: undefined as undefined | ((fn: unknown, hooks?: unknown) => unknown),
   read: new Set<string>(),
 }));
@@ -16,6 +17,7 @@ vi.mock("../../../runtime/host/decky", () => {
     get MenuItem() { return host.MenuItem; },
     get MenuGroup() { return host.MenuGroup; },
     findModule: (filter: (variant: unknown) => unknown) => host.findModule!(filter),
+    findVar: (filter: (value: unknown) => unknown) => host.findVar!(filter),
     fakeRenderComponent: (fn: unknown, hooks?: unknown) => host.fakeRenderComponent!(fn, hooks),
   };
   return new Proxy(exports, {
@@ -26,7 +28,7 @@ vi.mock("../../../runtime/host/decky", () => {
   });
 });
 
-import { isGameMenuItemList, locateLibraryMenuClass } from "../../../core/menu/libraryMenuLocator";
+import { isGameMenuItemList, locateLibraryMenuClass, locateLibraryMenuRenderer } from "../../../core/menu/libraryMenuLocator";
 
 const { MenuItem, MenuGroup } = host;
 
@@ -128,6 +130,16 @@ function useRegistry(...modules: object[]): void {
   };
 }
 
+function useVariables(...values: unknown[]): void {
+  host.findVar = (filter: (value: unknown) => unknown) => {
+    for (const value of values) {
+      log.push("variable");
+      if (filter(value)) return value;
+    }
+    return undefined;
+  };
+}
+
 function useRender(result: (fn: unknown) => unknown): void {
   host.fakeRenderComponent = (fn: unknown) => {
     log.push("render");
@@ -155,6 +167,7 @@ describe("locateLibraryMenuClass", () => {
     log.length = 0;
     rendered.length = 0;
     host.findModule = hostStubs.findModule;
+    host.findVar = hostStubs.findVar;
     host.fakeRenderComponent = hostStubs.fakeRenderComponent;
   });
 
@@ -227,6 +240,46 @@ describe("locateLibraryMenuClass", () => {
     expect(calls).toEqual([]);
   });
 
+  it("finds the class through a module variable when the registry exports no wrapper", () => {
+    useRegistry(decoyModule);
+    useVariables(plainComponent, twoParams, menuRenderer, "text", menuRenderer);
+    useRender(renderByType);
+    expect(locateLibraryMenuClass()).toBe(LibraryMenu);
+    expect(rendered).toEqual([menuRenderer]);
+    expect(calls).toEqual([]);
+  });
+
+  it("leaves the module variables alone when the registry exports the wrapper", () => {
+    useRegistry(menuModule);
+    useVariables(otherRenderer);
+    useRender(renderByType);
+    expect(locateLibraryMenuClass()).toBe(LibraryMenu);
+    expect(log.filter((e) => e === "variable")).toHaveLength(0);
+  });
+
+  it("returns null without any render when two distinct module variables match", () => {
+    useRegistry(decoyModule);
+    useVariables(menuRenderer, otherRenderer);
+    useRender(renderByType);
+    expect(locateLibraryMenuClass()).toBeNull();
+    expect(rendered).toEqual([]);
+  });
+
+  it("hands out the wrapper itself without rendering it, or nothing when there is not exactly one", () => {
+    useRender(renderByType);
+    useRegistry(decoyModule, menuModule);
+    expect(locateLibraryMenuRenderer()).toBe(menuRenderer);
+    useRegistry(decoyModule);
+    useVariables(menuRenderer);
+    expect(locateLibraryMenuRenderer()).toBe(menuRenderer);
+    useRegistry(menuModule, otherModule);
+    expect(locateLibraryMenuRenderer()).toBeNull();
+    host.findModule = () => { throw new Error("registry"); };
+    expect(locateLibraryMenuRenderer()).toBeNull();
+    expect(rendered).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   it("returns null without any render when nothing matches", () => {
     useRegistry(decoyModule);
     useRender(renderByType);
@@ -283,7 +336,7 @@ describe("locateLibraryMenuClass", () => {
     expect(isGameMenuItemList(topList(GAME), { props: classProps(GAME), appid: GAME.appid })).toBe(true);
     const checkReads = exportsRead();
     expect(locatorReads.length).toBeGreaterThan(0);
-    expect(locatorReads.filter((name) => !["fakeRenderComponent", "findModule"].includes(name))).toEqual([]);
+    expect(locatorReads.filter((name) => !["fakeRenderComponent", "findModule", "findVar"].includes(name))).toEqual([]);
     expect(checkReads.length).toBeGreaterThan(0);
     expect(checkReads.filter((name) => !["Focusable", "Menu", "MenuGroup", "MenuItem"].includes(name))).toEqual([]);
   });

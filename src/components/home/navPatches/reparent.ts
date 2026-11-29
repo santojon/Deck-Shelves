@@ -1,5 +1,5 @@
 import { logInfo } from "../../../runtime/logger";
-import { navNodeFromFiber } from "../../../core/focusRestore";
+import { focusElementAuto, navNodeFromFiber } from "../../../core/focusRestore";
 import { findMainNavRoot, navNodeElement, resolveFocusNavController } from "./focusNav";
 
 function findOurNavNodes(root: any): any[] {
@@ -40,6 +40,13 @@ function focusIsInsideOurNodes(ctrl: any, context: any, ourNodes: any[]): boolea
   const activeEl = ctrl.m_ActiveContext?.ActiveElementNavNode?.m_element
     ?? context?.ActiveElementNavNode?.m_element;
   return !!activeEl && ourNodes.some((n) => navNodeElement(n)?.contains?.(activeEl));
+}
+
+// A client that names no active node gets spliced with the focus inside and drops it; the card that
+// still holds the document's focus takes it back.
+function retakeFocusInside(ourNodes: any[], doc: Document | null): void {
+  const active = doc?.activeElement as HTMLElement | null;
+  if (active && ourNodes.some((n) => navNodeElement(n)?.contains?.(active))) focusElementAuto(active);
 }
 
 function findDeepestContainer(node: any, refEl: HTMLElement): any | null {
@@ -141,6 +148,15 @@ export function releaseDetachedNavNodes(mountEl: HTMLElement): number {
   return released;
 }
 
+function moveAllUnder(ourNodes: any[], target: any, doc: Document | null): number {
+  let moved = 0;
+  for (const ourNode of ourNodes) {
+    if (moveNodeUnder(ourNode, target)) moved++;
+  }
+  if (moved) retakeFocusInside(ourNodes, doc);
+  return moved;
+}
+
 export function reparentNavTreeNodes(mountEl: HTMLElement): number {
   const ctrl = resolveFocusNavController();
   if (!ctrl) return -1;
@@ -158,9 +174,5 @@ export function reparentNavTreeNodes(mountEl: HTMLElement): number {
 
   if (ourNodes.every((n) => n.m_Parent === target && listedUnder(n, target))) return 0;
 
-  let moved = 0;
-  for (const ourNode of ourNodes) {
-    if (moveNodeUnder(ourNode, target)) moved++;
-  }
-  return moved;
+  return moveAllUnder(ourNodes, target, mountEl.ownerDocument);
 }

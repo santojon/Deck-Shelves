@@ -402,6 +402,20 @@ describe("installRecentsRowPatch: renders", () => {
     expect(hooks.writeTitle).not.toHaveBeenCalled();
   });
 
+  it("mounts the art again for a new list of games, and keeps it while the games stay", () => {
+    const { f, hooks } = ready();
+    const first = findByType(renderRow(f), f.art.type);
+    const again = findByType(renderRow(f), f.art.type);
+    expect(first.key).not.toBe(f.art.key);
+    expect(again.key).toBe(first.key);
+
+    hooks.getContent.mockReturnValue(content({ appIds: [440] }));
+    const changed = findByType(renderRow(f), f.art.type);
+    expect(changed.props.games).toEqual([440]);
+    expect(changed.key).not.toBe(first.key);
+    expect(f.art.key).toBeNull();
+  });
+
   it("hands the list the same games and relay while the content and Steam's callback stay the same", () => {
     const { f, hooks } = ready();
     const first = findByType(renderRow(f), f.TileList);

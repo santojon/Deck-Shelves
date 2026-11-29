@@ -1,4 +1,5 @@
 import { getAllStyleText } from "../detect";
+import { focusRingClasses } from "../../runtime/host/decky";
 import type { ThemeAdapter } from "../types";
 
 // The theme removes the native focus indicator, so ours goes too.
@@ -16,7 +17,7 @@ export const focusRoundCompatTheme: ThemeAdapter = {
   // The FocusRing sits outside our root, so the flag goes on <html>.
   htmlFlags: ["data-ds-theme-focus-round-compat"],
   read: () => ({ "data-ds-theme-focus-round-compat": isFocusRoundCompatActive() }),
-  // The FocusRing class hash below comes from the class map; a Steam release that renames it needs it here too.
+  // The ring's class is the one the library reads from this client.
   css: () => `
     #deck-shelves-home-root .deck-shelves-root[data-ds-theme-focus-round-compat="true"] .ds-card:focus,
     #deck-shelves-home-root .deck-shelves-root[data-ds-theme-focus-round-compat="true"] .ds-card.gpfocus,
@@ -29,7 +30,7 @@ export const focusRoundCompatTheme: ThemeAdapter = {
       opacity: 0 !important;
       animation: none !important;
     }
-    html[data-ds-theme-focus-round-compat="true"] ._1wPplsegQqCoe06wXPhzKT {
+    html[data-ds-theme-focus-round-compat="true"] .${focusRingClasses.FocusRing} {
       animation: none !important;
       border: none !important;
       outline: none !important;

@@ -1,5 +1,7 @@
 import { devStamp } from "../../runtime/devStamps";
 import { focusElement, focusElementAuto } from "../../core/focusRestore";
+import { anchoredRecentsEl } from "../../runtime/homePatchRecents";
+import { focusedElement } from "../../runtime/navFocus";
 
 export const NATIVE_RECENTS_ID = "__ds_native_recents__";
 
@@ -35,6 +37,8 @@ function collectNativeShelfCandidates(doc: Document, map: Record<string, string>
   };
   push(map.nativeShelfContainer);
   push(map.shelfSection);
+  const anchored = anchoredRecentsEl(doc);
+  if (anchored && !seen.has(anchored)) candidates.push(anchored);
   return candidates;
 }
 
@@ -91,7 +95,7 @@ export function focusNativeRecentsFirstCard(doc: Document | null, auto = true): 
 }
 
 export function nativeRecentsHoldsFocus(doc: Document): boolean {
-  const focused = doc.querySelector<HTMLElement>(".gpfocus") ?? (doc.activeElement as HTMLElement | null);
-  if (!focused || focused === doc.body) return false;
+  const focused = focusedElement(doc);
+  if (!focused) return false;
   return !!findNativeRecentsEl(doc)?.contains(focused);
 }

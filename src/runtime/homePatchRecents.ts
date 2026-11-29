@@ -124,6 +124,12 @@ export function applyHideRecents(hidden: boolean): void {
 
 export function getPendingHideRecents(): boolean { return pendingHideRecents; }
 
+// The row found by Steam's own label, for callers that cannot tell it by a class of this client.
+export function anchoredRecentsEl(doc: Document): HTMLElement | null {
+  const el = cachedRecentsEl;
+  return el && el.isConnected && el.ownerDocument === doc ? el : null;
+}
+
 function isDsOwn(el: HTMLElement | null, mountEl: HTMLElement): boolean {
   if (!el) return false;
   if (el === mountEl || el.id === ROOT_ID) return true;

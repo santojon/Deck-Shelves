@@ -140,6 +140,9 @@ const walkWithChildSearch = (filter: (variant: any) => unknown): any => {
 };
 export const findModule = frontendLib.findModule ?? walkWithChildSearch;
 export const findModuleByExport = frontendLib.findModuleByExport ?? ((_filter: any, _minExports?: number) => undefined);
+// Module variables the client does not export; only the library for the ES-module client reads them.
+export const findVar = frontendLib.findVar ?? ((_filter: (value: any, name?: any) => boolean) => undefined);
+export const findClassModule = frontendLib.findClassModule ?? ((_filter: (classes: any) => boolean) => undefined);
 export const fakeRenderComponent = frontendLib.fakeRenderComponent ?? ((_fn: any, _customHooks?: any) => null);
 export const staticClasses = frontendLib.staticClasses ?? {};
 
@@ -161,6 +164,10 @@ export const gamepadContextMenuClasses =
 
 export const quickAccessMenuClasses =
   frontendLib.quickAccessMenuClasses ??
+  classProxy;
+
+export const focusRingClasses =
+  frontendLib.focusRingClasses ??
   classProxy;
 
 export type SingleDropdownOption = {

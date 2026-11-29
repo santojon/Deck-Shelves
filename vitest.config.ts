@@ -8,7 +8,6 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@host/manifest': fileURLToPath(new URL('./src/test/stubs/host-manifest.ts', import.meta.url)),
       '@host/api': fileURLToPath(new URL('./src/test/stubs/host-api.ts', import.meta.url)),
       '@host/ui': fileURLToPath(new URL('./src/test/stubs/host-ui.ts', import.meta.url)),
     },

@@ -44,17 +44,12 @@ import { evaluateBootOutcome } from "./runtime/safeMode";
 import { markBootStart, recordBootCritical } from "./core/perfMetrics";
 import { installStartupWatchdog, startLazyPhases, installUpdateProbes, scheduleBootToasts, logSystemEnvironment } from "./runtime/bootPhases";
 import { Navigation, Focusable, DialogButton, quickAccessMenuClasses } from "./runtime/host/decky";
-import { resolveHost } from "./runtime/host/resolve";
-import { setHostHandshake } from "./runtime/hostHandshake";
 import { SetupWizardEntry } from "./features/setup/SetupWizardEntry";
+import { PANEL_NOTICE_COLOR, usePanelNotice } from "./components/qam/panelNotice";
 import { AboutPage } from "./components/AboutPage";
 import { SettingsPage } from "./components/SettingsPage";
 import { ShelfEditRoute, ShelfDeleteRoute, ShelfComposeRoute, GameTagsRoute } from "./components/ShelfModalRoute";
-import type { HostApi } from "./runtime/host/contract";
 initI18n();
-
-let _hostApi: HostApi | null = null;
-export function getHostApi(): HostApi { if (!_hostApi) throw new Error("HostApi not booted"); return _hostApi; }
 
 const ABOUT_ROUTE = "/deck-shelves/about";
 const SETTINGS_ROUTE = "/deck-shelves/settings";
@@ -63,14 +58,16 @@ const DELETE_ROUTE = "/deck-shelves/delete/:shelfId";
 const COMPOSE_ROUTE = "/deck-shelves/compose/:sourceId/:targetId";
 const TAGS_ROUTE = "/deck-shelves/tags/:appid";
 
-// Same mark as assets/tab-icon.svg; keep the two in sync.
+// Same mark as assets/tab-icon.svg; keep the two in sync. The dot is drawn while the panel has a notice, in its colour.
 function DeckShelvesIcon({ fixedSize = true }: { fixedSize?: boolean }) {
+  const notice = usePanelNotice();
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="currentColor" style={fixedSize ? { width: 18, height: 18 } : undefined}>
       <rect x="3.1" y="7.15" width="4.9" height="11.35" rx="0.8" />
       <rect x="9.5" y="3.4" width="4.95" height="15.1" rx="0.8" />
       <rect x="16.7" y="6.65" width="4.35" height="11.85" rx="0.77" transform="rotate(-6 18.6 18.5)" />
       <rect x="2.2" y="19.75" width="19.6" height="2.65" rx="0.78" />
+      {notice ? <circle data-ds-notice-dot={notice} cx="20" cy="4" r="4" fill={PANEL_NOTICE_COLOR[notice]} /> : null}
     </svg>
   );
 }
@@ -87,7 +84,7 @@ export function openSettingsPage(tab?: string) {
 }
 
 // Sized like the host's own tab so the title stays on one line.
-const titleIconButton = { height: 28, width: 28, minWidth: 0, padding: 0, borderRadius: 4, flex: "0 0 auto", display: "flex", justifyContent: "center", alignItems: "center" } as const;
+const titleIconButton = { height: 28, width: 28, minWidth: 0, padding: 0, borderRadius: "var(--ds-radius-sm, 4px)", flex: "0 0 auto", display: "flex", justifyContent: "center", alignItems: "center" } as const;
 
 function TitleView() {
   return (
@@ -113,10 +110,6 @@ function TitleView() {
 function loaderRouterHookOf(serverAPI: any): any {
   const g = globalThis as any;
   return serverAPI?.routerHook ?? g.window?.DFL?.routerHook ?? g.DFL?.routerHook;
-}
-
-function cacheHostHandshake(host: HostApi): void {
-  try { setHostHandshake(host.handshake?.() ?? null); } catch { setHostHandshake(null); }
 }
 
 // The loader's instance key; perf metrics read it from the stashed entry.
@@ -232,8 +225,6 @@ const __ds_entry = definePlugin((serverAPI?: any) => {
   // The user account isn't always `deck`.
   void prewarmUserPaths();
   const routerHook = loaderRouterHookOf(serverAPI);
-  _hostApi = resolveHost(serverAPI, routerHook);
-  cacheHostHandshake(_hostApi);
   disposePreviousInstance();
   // Before anything periodic registers with it.
   const uninstallPowerGate = installPowerGate();

@@ -6,6 +6,11 @@ import { steamUIStore } from "../../steam/internals";
 
 export const NATIVE_ROW_FOCUS: NativeRowFocus = { holdsFocus: nativeRecentsHoldsFocus, focusFirst: focusNativeRecentsFirstCard };
 
+// Ours carry the focus class once the nav tree holds them; Steam's own row may hold only the document's focus.
+export function homeCardHoldsFocus(doc: Document): boolean {
+  return !!doc.querySelector(".ds-card.gpfocus, .ds-card .gpfocus") || nativeRecentsHoldsFocus(doc);
+}
+
 // While Steam's own row is on screen above our shelves, the first focus stays there.
 export function nativeRowOnScreen(doc: Document | null, hideRecents: boolean): boolean {
   return !hideRecents && !!doc && !!findNativeRecentsEl(doc);

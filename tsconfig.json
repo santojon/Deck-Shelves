@@ -18,8 +18,7 @@
     ],
     "paths": {
       "@host/api": ["./src/shims/host-api.ts"],
-      "@host/ui": ["./src/shims/host-ui.ts"],
-      "@host/manifest": ["./src/shims/host-manifest.ts"]
+      "@host/ui": ["./src/shims/host-ui.ts"]
     }
   },
   "include": [

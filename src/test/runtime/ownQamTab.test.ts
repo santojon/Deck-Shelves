@@ -5,11 +5,12 @@ import { act, createElement, Fragment, memo, useEffect, useLayoutEffect, useMemo
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 
-const reg = vi.hoisted(() => ({ modules: [] as unknown[], scans: 0, lib: null as unknown }));
+const reg = vi.hoisted(() => ({ modules: [] as unknown[], vars: [] as unknown[], scans: 0, lib: null as unknown }));
 const logs = vi.hoisted(() => [] as Array<{ level: string; message: string }>);
 
 vi.mock("../../runtime/host/decky", () => ({
   findModule: (filter: (m: unknown) => boolean) => { reg.scans += 1; return reg.modules.find((m) => filter(m)); },
+  findVar: (filter: (v: unknown) => boolean) => { reg.scans += 1; return reg.vars.find((v) => filter(v)); },
   getFrontendLib: () => reg.lib,
 }));
 vi.mock("../../runtime/logger", () => {
@@ -229,7 +230,7 @@ async function newSession(opts: { mount?: boolean } = {}): Promise<void> {
   win = { document };
   vi.stubGlobal("window", win);
   fx = makeSteam(win);
-  Object.assign(reg, { modules: fx.modules, scans: 0 }); mountedFixtures.push(fx);
+  Object.assign(reg, { modules: fx.modules, vars: [], scans: 0 }); mountedFixtures.push(fx);
   if (opts.mount !== false) fx.mount();
   mod = await freshModule();
 }
@@ -330,6 +331,28 @@ describe("ownQamTab — the entry and its place", () => {
     others.forEach((x, i) => { expect(x).toBe(before[i]); expect({ ...x }).toEqual(fields[i]); });
     await flush();
     expect(firstDrawReports).toBe(role === "host" ? 1 : 0);
+  });
+
+  inBothRoles("a client that exports nothing of the panel: the tab comes from its module variables, through the mounted view", async () => {
+    await newSession(); fx.installLoader();
+    reg.modules = [{ x: 1 }];
+    reg.vars = [{ y: 1 }, memo(() => null), fx.inlineView, fx.panelView, fx.table];
+    const inlineType = fx.inlineView.type;
+    begin(); fx.openPanel();
+    const draw: Draw = fx.lastDraw(), e = mine(draw)[0];
+    expect(mine(draw)).toHaveLength(1);
+    expect(draw.keys[draw.keys.indexOf(e.key) - 1]).toBe(5);
+    expect([fx.inlineView.type === inlineType, fx.panelView.type === viewFiber().type]).toEqual([true, true]);
+    expect(count("warn")).toBe(0);
+  });
+
+  inBothRoles("module variables without the mounted view or without the key table give no tab", async () => {
+    for (const vars of [(f: any) => [f.inlineView, f.table], (f: any) => [f.panelView]]) {
+      await newSession();
+      reg.modules = [{ x: 1 }]; reg.vars = vars(fx); logs.length = 0;
+      install(on()); vi.advanceTimersByTime(60000); fx.openPanel();
+      expect([mine().length, count("warn"), vi.getTimerCount()]).toEqual([0, 1, 0]);
+    }
   });
 
   inBothRoles("the entry is in the list drawn at the opening that mounts the root again", async () => {

@@ -12,6 +12,9 @@ const edge = vi.hoisted(() => {
   return {
     installs,
     settings: null as Record<string, unknown> | null,
+    lastCheck: null as unknown,
+    mountFailed: false,
+    safeMode: false,
     storeListeners: new Set<(settings: unknown) => void>(),
     subscribeSettings: (listener: (settings: unknown) => void) => {
       edge.storeListeners.add(listener)
@@ -34,6 +37,10 @@ const edge = vi.hoisted(() => {
 })
 
 vi.mock('../../runtime/ownQamTab', () => ({ installOwnQamTab: edge.installOwnQamTab, restartSteam: () => {} }))
+vi.mock('../../core/updateNotifier', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLastUpdateCheck: () => edge.lastCheck,
+}))
 vi.mock('../../store/settingsStore', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getCurrentSettings: () => edge.settings,
@@ -43,7 +50,7 @@ vi.mock('../../store/settingsStore', async (importOriginal) => ({
   requestSettingsFileRead: edge.requestSettingsFileRead,
 }))
 vi.mock('../../runtime/deckyPlatform', async (importOriginal) => ({ ...(await importOriginal<object>()), createDeckyPlatform: () => ({}) }))
-vi.mock('../../runtime/homePatch', async (importOriginal) => ({ ...(await importOriginal<object>()), installHomePatch: () => null }))
+vi.mock('../../runtime/homePatch', async (importOriginal) => ({ ...(await importOriginal<object>()), installHomePatch: () => null, getMountFailed: () => edge.mountFailed }))
 vi.mock('../../runtime/recentsReplace', async (importOriginal) => ({ ...(await importOriginal<object>()), installRecentsReplace: () => null }))
 vi.mock('../../core/shelfRefresh', async (importOriginal) => ({ ...(await importOriginal<object>()), installShelfRefreshEmitter: edge.off }))
 vi.mock('../../runtime/powerGate', async (importOriginal) => ({ ...(await importOriginal<object>()), installPowerGate: edge.off }))
@@ -58,7 +65,7 @@ vi.mock('../../runtime/cloudSync', async (importOriginal) => ({ ...(await import
 vi.mock('../../core/pluginApi', async (importOriginal) => ({ ...(await importOriginal<object>()), installPluginApi: edge.off }))
 vi.mock('../../core/steamOSVersion', async (importOriginal) => ({ ...(await importOriginal<object>()), prefetchSteamOSVersion: async () => null }))
 vi.mock('../../core/userPaths', async (importOriginal) => ({ ...(await importOriginal<object>()), prewarmUserPaths: async () => {} }))
-vi.mock('../../runtime/safeMode', async (importOriginal) => ({ ...(await importOriginal<object>()), evaluateBootOutcome: () => false }))
+vi.mock('../../runtime/safeMode', async (importOriginal) => ({ ...(await importOriginal<object>()), evaluateBootOutcome: () => false, isSafeModeActive: () => edge.safeMode }))
 vi.mock('../../runtime/bootPhases', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   installStartupWatchdog: edge.off,
@@ -106,6 +113,9 @@ beforeEach(() => {
   edge.installs.length = 0
   edge.installOwnQamTab.mockClear()
   edge.settings = null
+  edge.lastCheck = null
+  edge.mountFailed = false
+  edge.safeMode = false
   edge.fileRead = false
   edge.fileReadListeners.clear()
   edge.requestSettingsFileRead.mockReset()
@@ -129,6 +139,31 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(options.title).toBe('Deck Shelves')
     expect(markup(entry.icon)).toContain(' style="width:18px;height:18px"')
     expect(markup(options.icon)).toBe(markup(entry.icon).replace(' style="width:18px;height:18px"', ''))
+  })
+
+  it("the plugin's icon draws a dot, in the strip and in the plugins list, while the panel has a notice, in that notice's colour", async () => {
+    const entry = await startUnderLoader()
+    const { options } = edge.installs[0]
+    const dot = (node: ReactNode) => /<circle [^>]*>/.exec(markup(node))?.[0] ?? null
+    expect(dot(entry.icon)).toBeNull()
+    edge.lastCheck = { hasUpdate: true, latestVersion: '99.0.0' }
+    expect(dot(entry.icon)).toBe('<circle data-ds-notice-dot="update" cx="20" cy="4" r="4" fill="#4a90e2">')
+    expect(markup(options.icon)).toBe(markup(entry.icon).replace(' style="width:18px;height:18px"', ''))
+    edge.safeMode = true
+    expect(dot(options.icon)).toBe('<circle data-ds-notice-dot="warning" cx="20" cy="4" r="4" fill="#fbbf24">')
+    edge.mountFailed = true
+    expect(dot(entry.icon)).toBe('<circle data-ds-notice-dot="error" cx="20" cy="4" r="4" fill="#f87171">')
+    edge.mountFailed = false
+    edge.safeMode = false
+    edge.settings = { ...defaultSettings(), updateNotifyDismissedVersion: '99.0.0' }
+    expect(dot(entry.icon)).toBeNull()
+    expect(dot(options.icon)).toBeNull()
+  })
+
+  it("every button of the title row takes its corners from the theme's radius", async () => {
+    const entry = await startUnderLoader()
+    const corners = markup(entry.titleView).match(/border-radius:[^;"]+/g)
+    expect(corners).toEqual(Array(3).fill('border-radius:var(--ds-radius-sm, 4px)'))
   })
 
   it('the subscription waits for the settings file, then reports every change', async () => {

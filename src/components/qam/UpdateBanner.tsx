@@ -6,7 +6,7 @@ import { installOrDownloadUpdate } from "../../runtime/updateDownload";
 import { isOnline } from "../../core/connectivity";
 import { logInfo } from "../../runtime/logger";
 
-const BOX_STYLE = { margin: "8px 16px", padding: "12px 14px", background: "rgba(74,144,226,0.12)", border: "1px solid rgba(74,144,226,0.5)", borderRadius: 6 };
+const BOX_STYLE = { margin: "8px 16px", padding: "12px 14px", background: "rgba(74,144,226,0.12)", border: "1px solid rgba(74,144,226,0.5)", borderRadius: "var(--ds-radius-md, 6px)" };
 const TITLE_STYLE = { fontWeight: 700, fontSize: 14, marginBottom: 12 };
 const UPDATE_BUTTON_STYLE = { flex: 1, minWidth: 0, padding: "10px 8px" };
 

@@ -8,7 +8,6 @@ import {
 } from "../core/cssLoaderDetect";
 import { activeThemeLabels } from "../themes";
 import * as pluginRegistry from "../integrations/registry";
-import { getHostHandshake } from "./hostHandshake";
 import { getPerfSnapshot, type PerfSnapshot } from "../core/perfMetrics";
 import { accountSwitchSeen } from "./steamAccount";
 
@@ -21,11 +20,6 @@ export interface RuntimeInfo {
   tabMaster: boolean;
   unifiDeck: boolean;
   nonSteamBadges: boolean;
-  hostHandshake: {
-    hostKind: string; hostVersion: string; hostApiVersion: string; capabilities: string[];
-    device?: { kind: string; arch: string; model?: string | null };
-    bundleVersion?: string;
-  } | null;
 }
 
 function deckyLoader(): unknown {
@@ -273,7 +267,6 @@ export function collectBootInfo(snap: PerfSnapshot = getPerfSnapshot(), cache: S
 }
 
 export function collectRuntimeInfo(): RuntimeInfo {
-  const hs = getHostHandshake();
   return {
     version: (pkg as any).version ?? "0.0.0",
     steamOS: getSteamOSVersion(),
@@ -283,14 +276,6 @@ export function collectRuntimeInfo(): RuntimeInfo {
     tabMaster: pluginRegistry.isTabMasterInstalled(),
     unifiDeck: pluginRegistry.isUnifiDeckInstalled(),
     nonSteamBadges: pluginRegistry.isNonSteamBadgesInstalled(),
-    hostHandshake: hs ? {
-      hostKind: hs.hostKind,
-      hostVersion: hs.hostVersion,
-      hostApiVersion: hs.hostApiVersion,
-      capabilities: Object.keys(hs.capabilities).filter((k) => hs.capabilities[k]).sort(),
-      ...(hs.device ? { device: { kind: hs.device.kind, arch: hs.device.arch, model: hs.device.model ?? null } } : {}),
-      ...(hs.bundleVersion ? { bundleVersion: hs.bundleVersion } : {}),
-    } : null,
   };
 }
 

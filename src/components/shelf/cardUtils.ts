@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { buildSelectorFromToken, getRuntimeClassMap } from "../../core/webpackCompat";
+import { shippedClass } from "../../runtime/embeddedClassMap";
 
 function readForceThemes(): boolean {
   try {
@@ -47,6 +48,8 @@ export function resolveNativeCardClass(doc: Document | null): string | null {
     if (map.nativeCard) out.add(map.nativeCard);
     addSplitTokens(map.nativeCardMods, out);
   }
+  // A theme whose rules still carry the shipped card class reaches our cards through it.
+  addSplitTokens(shippedClass('nativeCard'), out);
   if (readForceThemes()) addForceThemeExtras(map, out);
   return Array.from(out).join(' ');
 }

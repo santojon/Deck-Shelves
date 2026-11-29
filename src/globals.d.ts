@@ -28,6 +28,7 @@ interface Window {
   DFL?: any;
   deckyFrontendLib?: any;
   SteamClient?: any;
+  __SHELVES_QAM_OWNER__?: string;
 }
 
 declare module "*.png" { const src: string; export default src; }

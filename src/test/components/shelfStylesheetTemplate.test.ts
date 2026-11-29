@@ -19,7 +19,8 @@ describe('buildShelfStylesheet — controller focus invalidation', () => {
     // A root :has() on card focus recalculates the whole document on every move.
     expect(css).not.toMatch(/(?:html|body|:root)\s*:has\([^)]*\.ds-card/)
     expect(css).toContain('#deck-shelves-home-root .ds-card.gpfocus')
-    expect(css).toContain('html[data-ds-theme-focus-round-compat="true"] ._1wPplsegQqCoe06wXPhzKT')
+    expect(css).toContain('html[data-ds-theme-focus-round-compat="true"] .FocusRing')
+    expect(css).not.toMatch(/data-ds-round[^{]*:has\(/)
   })
 })
 

@@ -14,7 +14,7 @@ export function SetupWizardEntry({ controller }: { controller?: SettingsControll
   const open = () => openSetupWizard(controller)
   return (
     <DialogButton
-      style={{ height: 28, width: 28, minWidth: 0, padding: 0, borderRadius: 4, flex: '0 0 auto', display: 'flex', justifyContent: 'center', alignItems: 'center' }}
+      style={{ height: 28, width: 28, minWidth: 0, padding: 0, borderRadius: 'var(--ds-radius-sm, 4px)', flex: '0 0 auto', display: 'flex', justifyContent: 'center', alignItems: 'center' }}
       onClick={open}
       onOKButton={open}
       onOKActionDescription={label}

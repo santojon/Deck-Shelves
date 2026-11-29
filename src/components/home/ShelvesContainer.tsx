@@ -14,7 +14,7 @@ import { installPassiveMenuHook, installPassiveShowContextMenuHook, installLibra
 import { tryRestoreFocus, hasPendingFocus, beginFocusRestoreLoop, beginColdBootFocusGuard, focusElementAuto, startFocusFirstPoll } from "../../core/focusRestore";
 import { getPowerState } from "../../runtime/powerGate";
 import { allShelvesWarm, isShelfResolved, subscribeShelfResolved } from "../shelf/shelfWarmState";
-import { focusNativeRecentsFirstCard, findNativeRecentsEl } from "../../features/sidenav/ShelfSideNav";
+import { focusNativeRecentsFirstCard } from "../../features/sidenav/ShelfSideNav";
 import { patchShelfEdgeNavigation, patchMenuButton, installVerticalFocusBridge, reparentNavTreeNodes } from "./navPatches";
 import { useHeroIdlePause } from "./heroIdlePause";
 import { pickFirstVisibleShelfId, interleaveSmartShelves, isShelfSetSettled } from "../../domain/shelfOrder";
@@ -26,7 +26,7 @@ import { FriendsAvatarOverlay } from "../shelf/FriendsAvatarOverlay";
 import { dispatchHideRecentsDisabled, anyShelfHasItems } from "./homeInjectHelpers";
 import { timerCreated, timerDisposed, observerCreated, observerDisposed } from "../../core/perfMetrics";
 import { withDefaults } from "../withDefaults";
-import { NATIVE_ROW_FOCUS, nativeRowOnScreen, watchHomeLeave } from "./homeFocusNav";
+import { NATIVE_ROW_FOCUS, homeCardHoldsFocus, nativeRowOnScreen, watchHomeLeave } from "./homeFocusNav";
 import { settleHideCheck, shelfIdsOf, applyProgressiveReveal, anyShelfWarmWithItems, computeAutoCollapse } from "./homeReveal";
 
 export const homePlatform = createDeckyPlatform();
@@ -66,6 +66,15 @@ const SHELVES_CONTAINER_DEFAULTS = {
   interleaveSmart: false,
   autoCollapseEnabled: false,
 } as const satisfies Partial<ShelvesContainerProps>;
+
+// Steam can put our nav node back with no DOM change; the focused card then loses its focus class.
+function watchCardClasses(mountEl: HTMLElement, onChange: () => void): () => void {
+  const obs = new MutationObserver((records) => {
+    if (records.some((r) => (r.target as Element).classList?.contains("ds-card"))) onChange();
+  });
+  obs.observe(mountEl, { attributes: true, attributeFilter: ["class"], subtree: true });
+  return () => obs.disconnect();
+}
 
 export function ShelvesContainer(props: ShelvesContainerProps) {
   const { mountEl, shelves, onSettleChange, globalMatchNativeSize, globalHighlightFirst, globalHighlightAll, globalHighlightRandom, globalHideStatusLine, globalHideNewBadge, globalHideDiscountBadge, globalHideCompatIcons, globalHideNonSteamBadge, globalHideShelfTitle, globalHideGameNames, globalHideInstallIndicator, globalHideSeeMore, globalHideRefreshCard, globalDedupeByName, globalHeroEnabled, globalGameInfoAbove, globalFriendsPlayingOverlay, globalFriendsPlayingOverlayRecent, globalEnableLogo, globalEnableIcon, globalEnableDescription, globalDescriptionBelowLogo, globalLogoBelowShelf, globalLogoPosition, globalDescriptionPosition, globalLogoSize, globalLogoTopOffset, globalFullPageShelf, globalIconVerticalAlign, globalShelfTitlePosition, globalGameNamePosition, globalPlaytimePosition, globalDescriptionHeight, shelfHeroBackground, perShelfHeroAllowed, hideRecentsSetting, forceCssLoaderThemes, interleaveSmart, autoCollapseEnabled } = withDefaults(props, SHELVES_CONTAINER_DEFAULTS);
@@ -143,6 +152,8 @@ export function ShelvesContainer(props: ShelvesContainerProps) {
       parentObs.observe(mountEl.parentElement, { childList: true });
     }
 
+    const stopCardClassWatch = watchCardClasses(mountEl, scheduleReparentOnly);
+
     const poll = window.setInterval(() => { if (!homeBehindGame()) reparentOnly(); }, 3000);
 
     const doc = mountEl.ownerDocument;
@@ -160,6 +171,7 @@ export function ShelvesContainer(props: ShelvesContainerProps) {
       stopHomeLeaveWatch();
       obs.disconnect();
       parentObs?.disconnect();
+      stopCardClassWatch();
       window.clearInterval(poll);
       for (const t of menuRetryTimers) { try { clearTimeout(t); } catch {} }
       disposePrewarm();
@@ -200,12 +212,7 @@ export function ShelvesContainer(props: ShelvesContainerProps) {
 
     const aRealCardHasFocus = (): boolean => {
       const doc = mountEl.ownerDocument;
-      if (!doc) return false;
-      const gp = doc.querySelector<HTMLElement>('.gpfocus');
-      if (!gp) return false;
-      if (gp.closest('.ds-card')) return true;
-      const native = findNativeRecentsEl(doc);
-      return !!(native && native.contains(gp));
+      return !!doc && homeCardHoldsFocus(doc);
     };
 
     const focusFirstVisibleShelf = (): boolean => {

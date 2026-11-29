@@ -4,6 +4,7 @@ import { focusElement, saveFocusTarget, beginFocusRestoreLoop } from "../../core
 import { getPreferredSteamDocument } from "../../runtime/steamHost";
 import { getCurrentSettings } from "../../store/settingsStore";
 import { readRegistry } from "./shelfRegistry";
+import { anchoredRecentsEl } from "../../runtime/homePatchRecents";
 
 interface ShelfHit { appid: number; name: string; shelfId: string | null; shelfTitle: string }
 
@@ -41,6 +42,8 @@ function collectClassCandidates(doc: Document, map: Record<string, string>): HTM
   };
   push(map.nativeShelfContainer);
   push(map.shelfSection);
+  const anchored = anchoredRecentsEl(doc);
+  if (anchored && !seen.has(anchored)) candidates.push(anchored);
   return candidates;
 }
 

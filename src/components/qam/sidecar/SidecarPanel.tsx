@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { Focusable } from '../../../runtime/host/decky'
+import { Focusable, quickAccessMenuClasses } from '../../../runtime/host/decky'
 import { getActiveFocusedElement } from '../../../core/focusRestore'
 
 // Some clients never apply .gpfocus, so read the active nav context first.
@@ -25,7 +25,7 @@ function rectEdges(rect: DOMRect | undefined, win: Window): { right: number; bot
   return { right: rect?.right ?? win.innerWidth, bottom: rect?.bottom ?? win.innerHeight };
 }
 
-function sidecarFrame(
+export function sidecarFrame(
   main: HTMLElement | null, anchor: HTMLElement | null, panel: HTMLElement | null, win: Window,
 ): { left: number; top: number; width: number; height: number } {
   const mainRect = main ? main.getBoundingClientRect() : undefined;
@@ -37,6 +37,11 @@ function sidecarFrame(
   const top = Math.round(base.top);
   const { right, bottom } = rectEdges(panel ? panel.getBoundingClientRect() : undefined, win);
   return { left, top, width: Math.max(280, Math.round(right - left)), height: Math.max(320, Math.round(bottom - top)) };
+}
+
+// The panel's outer box, by the class the library reads from this client; without it the window is the limit.
+export function panelOuterBox(doc: Document): HTMLElement | null {
+  return (doc.getElementsByClassName(String(quickAccessMenuClasses.PanelOuterNav))[0] ?? null) as HTMLElement | null;
 }
 
 // Inside a menu the containing block is the menu's panel, not the window, so the offset is measured back out.
@@ -179,10 +184,8 @@ export function SidecarPanel({ controller, onCollapse, scope }: { controller: Se
       if (!sideEl) return;
       const area = scope ?? (sideEl.closest('.deck-shelves-qam-panel') as HTMLElement | null);
       const main = (area?.querySelector('.deck-shelves-qam-main') ?? null) as HTMLElement | null;
-      // Obfuscated class; falls back to the viewport if Steam renames it.
       const content = (area?.closest('[id^="quickaccess_content_"]') ?? null) as HTMLElement | null;
-      const panel = (doc.querySelector('._2BB6uf--jFaAmdnwLOqMU7') as HTMLElement | null) ?? content;
-      placeSidecar(sideEl, sidecarFrame(main, content ?? area, panel, win));
+      placeSidecar(sideEl, sidecarFrame(main, content ?? area, panelOuterBox(doc), win));
     };
     measure();
     const ro = new ResizeObserver(measure);

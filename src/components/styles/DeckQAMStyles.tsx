@@ -1,21 +1,17 @@
-import { gamepadDialogClasses, quickAccessControlsClasses } from '../../runtime/host/decky'
+import { gamepadDialogClasses } from '../../runtime/host/decky'
+import { THEMED_RADIUS, themedRadius, useThemeRadius } from '../../themes'
 
-// quickAccessControlsClasses only exists in the QAM context, so save its tokens for the modal styles.
-try {
-  const w: any = (typeof window !== 'undefined') ? window : null
-  const cls: any = quickAccessControlsClasses as any
-  if (w?.localStorage && cls?.PanelSection && cls.PanelSection !== 'PanelSection') {
-    w.localStorage.setItem('ds_qam_panel_classes', JSON.stringify({
-      PanelSection: cls.PanelSection,
-      PanelSectionRow: cls.PanelSectionRow,
-      PanelSectionTitle: cls.PanelSectionTitle,
-    }))
-  }
-} catch {}
+// A theme reaches Steam's buttons by class name; inside our screens they follow its radius directly.
+const THEMED_BUTTONS = `
+      :is(.deck-shelves-qam-panel, .deck-shelves-settings-page, .deck-shelves-info-page) .DialogButton {
+        border-radius: ${THEMED_RADIUS} !important;
+      }
+`
 
 export function DeckQAMStyles() {
+  const [styleRef, themed] = useThemeRadius()
   return (
-    <style>{`
+    <style ref={styleRef}>{`
       :where(:root, .deck-shelves-qam-panel, .deck-shelves-settings-page, .deck-shelves-root, .deck-shelves-info-page, .deck-shelves-dialog) {
         --ds-surface:        rgba(255, 255, 255, 0.04);
         --ds-surface-hi:     rgba(255, 255, 255, 0.08);
@@ -37,9 +33,9 @@ export function DeckQAMStyles() {
         --ds-callout-tip-soft:    rgba(76, 175, 80, 0.10);
         --ds-callout-caution:     #f0a742;
         --ds-callout-caution-soft:rgba(240, 167, 66, 0.10);
-        --ds-radius-sm: 4px;
-        --ds-radius-md: 6px;
-        --ds-radius-lg: 8px;
+        --ds-radius-sm: ${themedRadius('4px')};
+        --ds-radius-md: ${themedRadius('6px')};
+        --ds-radius-lg: ${themedRadius('8px')};
         --ds-gap-xs:  4px;
         --ds-gap-sm:  6px;
         --ds-gap-md:  8px;
@@ -207,7 +203,7 @@ export function DeckQAMStyles() {
       .deck-shelves-settings-page .ds-collapsible-box {
         background: var(--ds-surface, rgba(255,255,255,0.04));
         border: 1px solid var(--ds-border, rgba(255,255,255,0.08));
-        border-radius: 10px;
+        border-radius: ${themedRadius('10px')};
         overflow: hidden;
         margin-bottom: 12px;
       }
@@ -369,7 +365,7 @@ export function DeckQAMStyles() {
         width: 36px;
         height: 32px;
         flex: 0 0 auto;
-        border-radius: 4px;
+        border-radius: var(--ds-radius-sm, 4px);
         background: rgba(255, 255, 255, 0.08);
         color: #ffffff;
         cursor: pointer;
@@ -427,7 +423,7 @@ export function DeckQAMStyles() {
         height: 36px;
         min-width: 44px;
         flex: 0 0 auto;
-        border-radius: 6px;
+        border-radius: var(--ds-radius-md, 6px);
         background: rgba(255, 255, 255, 0.04);
         color: var(--ds-text-dim, #b8bcbf);
         cursor: pointer;
@@ -445,8 +441,9 @@ export function DeckQAMStyles() {
         opacity: 0.55;
       }
       .ds-eye-btn-section {
-        margin: 8px 8px 0 0;
+        margin: 4px 8px 4px 0;
       }
+      ${themed ? THEMED_BUTTONS : ''}
     `}</style>
   )
 }
