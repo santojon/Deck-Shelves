@@ -6,6 +6,8 @@ release, the Decky store update and the announcements. Technical detail is in
 
 ## [Unreleased]
 
+## [3.4.2] - 2026-12-01
+
 - **Works on the current Steam Client Beta with the newest Decky Loader prerelease**: Deck Shelves' own Quick Access tab shows again, the settings sidecar uses the whole panel width, the first focus stays on Steam's recent games row when it is shown and on the first shelf when that row is hidden, one press moves from there, a card's menu is Steam's own game menu with the Deck Shelves entries (also with the recent games row hidden), the art behind a shelf used as the recents row is that shelf's first game, closing the shelf list without a pick returns to the card you were on, and the art behind a shelf shows the first time you select a game after a restart instead of only after moving away and back.
 
 - **The Round theme reaches all of Deck Shelves**: cards, the selection marks in the editor preview, the focus ring, and the boxes and buttons of the Quick Access panel (the three buttons beside its title too), the settings pages and the dialogs follow the theme's corner radius. Steam's own controls outside Deck Shelves stay square on the current Steam Client Beta until the theme loader supports it.

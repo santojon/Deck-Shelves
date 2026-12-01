@@ -9,6 +9,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.4.2] - 2026-12-01
+
 ### Added
 
 - **A dot on the plugin's icon while its panel has a notice.** The dot takes the colour of the notice the panel shows, the most serious first: red for an error (the Home failed to mount, or the recents replacement failed), amber for Safe Mode, blue for a waiting update (the last check found a newer version, update notices are on and that version was not dismissed). It shows in the plugin's own Quick Access tab and in the plugins list. The icon follows state the plugin already keeps and never starts an update check (`getLastUpdateCheck` and `subscribeUpdateCheck` in [`updateNotifier.ts`](src/core/updateNotifier.ts), `panelNotice` and `usePanelNotice` in [`panelNotice.ts`](src/components/qam/panelNotice.ts)).
