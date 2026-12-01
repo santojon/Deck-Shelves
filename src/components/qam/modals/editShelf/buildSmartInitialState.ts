@@ -1,19 +1,14 @@
-// Initial editor state for the smart-shelf modal, extracted from
-// EditSmartShelfModal to keep that file under the code-line cap and its
-// component function readable. Pure derivation from the persisted shelf.
-import type { FilterGroup, SmartShelf, SmartShelfMode } from '../../../../types'
-import { SMART_PARAM_DEFAULTS, DEFAULT_SORT_FOR_MODE } from '../../../../steam/smartParams'
+import type { FilterGroup, SmartShelf } from '../../../../types'
 import { SPARE_TIME_WINDOWS } from '../../../../steam/smartShelves'
+import { defaultSortForMode, smartModeDefaults } from './smartModes'
 
-// Effective TTL when `refreshIntervalMinutes` is unset on a shelf — must
-// match `DEFAULT_SMART_TTL_MS` in `src/steam/smartShelves.ts`. Used to
-// pre-fill the edit field so users see the actual current cadence.
+// Must match DEFAULT_SMART_TTL_MS in the smart-shelf resolver.
 export const DEFAULT_REFRESH_MINUTES = 60
 
 export type EditState = {
   title: string
-  mode: SmartShelfMode
-  compositeModes: SmartShelfMode[]
+  mode: string
+  compositeModes: string[]
   compositeCombine: 'union' | 'intersection'
   limit: number
   sort: string | string[]
@@ -85,7 +80,7 @@ function initCoreA(shelf: SmartShelf): Partial<EditState> {
     compositeModes: Array.isArray(s.compositeModes) ? s.compositeModes : [],
     compositeCombine: s.compositeCombine === 'intersection' ? 'intersection' : 'union',
     limit: shelf.limit ?? 20,
-    sort: s.sort ?? DEFAULT_SORT_FOR_MODE[shelf.mode] ?? 'alphabetical',
+    sort: s.sort ?? defaultSortForMode(shelf.mode),
     sortReverse: s.sortReverse ?? false,
   }
 }
@@ -98,7 +93,7 @@ function initCoreB(shelf: SmartShelf): Partial<EditState> {
     manualOrder: s.manualOrder ?? [],
     filterGroup: s.filterGroup ?? { mode: 'and', items: [] },
     refreshIntervalMinutes: s.refreshIntervalMinutes ?? DEFAULT_REFRESH_MINUTES,
-    smartParams: { ...(SMART_PARAM_DEFAULTS[shelf.mode] ?? {}), ...(s.smartParams ?? {}) },
+    smartParams: { ...smartModeDefaults(shelf.mode), ...(s.smartParams ?? {}) },
     visibility: s.visibility,
     autoPin: s.autoPin,
     autoCollapse: s.autoCollapse,

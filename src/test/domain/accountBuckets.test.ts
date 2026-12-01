@@ -27,6 +27,12 @@ describe("whose settings a signed-in account gets", () => {
     expect(decideAccount(doc(), A, B)).toBe("ask-legacy");
   });
 
+  it("a clean install with nothing to adopt is taken without asking", () => {
+    expect(decideAccount(defaultSettings() as any, A, undefined)).toBe("assign");
+    expect(decideAccount({ ...defaultSettings(), theme: "dark" } as any, A, B)).toBe("assign");
+    expect(decideAccount(doc({ shelves: [], profiles: [], smartShelves: [{ id: "s" }] }), A, undefined)).toBe("ask-legacy");
+  });
+
   it("another account: its own settings come back, or it is asked when it has none", () => {
     expect(decideAccount(doc({ accountSettings: { owner: A, buckets: { [B]: {} } } }), B, A)).toBe("restore");
     expect(decideAccount(doc({ accountSettings: { owner: A } }), B, A)).toBe("ask-new");
@@ -43,7 +49,6 @@ describe("moving settings between accounts", () => {
     expect(next.accountSettings.owner).toBe(B);
     expect(next.accountSettings.buckets[A].shelves.map((x: any) => x.id)).toEqual(["a1"]);
     expect(next.accountSettings.buckets[B]).toBeUndefined();
-    // And back again, nothing lost.
     const back: any = restoreAccount(next, A);
     expect(back.shelves.map((x: any) => x.id)).toEqual(["a1"]);
     expect(back.accountSettings.buckets[B].shelves.map((x: any) => x.id)).toEqual(["b1"]);
@@ -76,7 +81,7 @@ describe("moving settings between accounts", () => {
     expect(back.accountSettings.mode).toBeUndefined();
     expect(back.accountSettings.owner).toBe(A);
     expect(otherAccountCount(back)).toBe(1);
-    expect(otherAccountCount(setPerAccount(shared, true, B))).toBe(0); // the owner is not "another" account
+    expect(otherAccountCount(setPerAccount(shared, true, B))).toBe(0);
     expect(assignOwner(doc(), A)).toMatchObject({ accountSettings: { owner: A } });
   });
 });

@@ -12,7 +12,6 @@ const edge = vi.hoisted(() => ({
   listeners: new Set<(settings: any) => void>(),
 }))
 
-// Host adapter doubles: plain elements that expose their handlers and props.
 vi.mock('../../../runtime/host/decky', async (importOriginal) => {
   const actual = await importOriginal<Record<string, unknown>>()
   const { createElement: el } = await import('react')
@@ -58,7 +57,6 @@ vi.mock('../../../runtime/ownQamTab', () => ({
   restartSteam: edge.restartSteam,
   installOwnQamTab: () => () => {},
 }))
-// Persistence: what the store would write to the backend, and what it hands back.
 vi.mock('../../../store/settingsStore', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getCurrentSettings: () => edge.stored,
@@ -74,7 +72,6 @@ vi.mock('../../../store/settingsStore', async (importOriginal) => ({
     return true
   },
 }))
-// Environment probes: no theme loader, no screensaver hook, no cloud sync, no badge plugin.
 vi.mock('../../../core/cssLoaderDetect', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   isCssLoaderActive: () => false,
@@ -99,7 +96,6 @@ import { PlatformProvider } from '../../../runtime/platformContext'
 import { DeckQAMSettings } from '../../../components/DeckQAMSettings'
 import { GeneralTab } from '../../../components/qam/sidecar/GeneralTab'
 import { useSettingsController } from '../../../features/settings/controller'
-import { claimHomeOwnership } from '../../../runtime/host/ownerGuard'
 
 const LABEL = 'Own Quick Access tab (experimental)'
 const SHOWCASE_LABEL = 'Showcase mode'
@@ -112,10 +108,6 @@ const LATER = 'Later'
 type Panel = { name: string; component: ComponentType<{ controller: any }> }
 const PANEL: Panel = { name: 'panel', component: DeckQAMSettings as ComponentType<{ controller: any }> }
 const SIDE_PANEL: Panel = { name: 'side panel', component: GeneralTab as ComponentType<{ controller: any }> }
-const NEUTRAL_HOST_SIGNALS = [
-  { signal: 'bridge', name: '__SHELVES_QAM__', value: { registerPanel: () => {} } },
-  { signal: 'runtime', name: '__SHELVES_HOST__', value: {} },
-]
 
 const platform = { resolveShelfAppIds: async () => [], listCollections: async () => [], listLibraryTabs: async () => [] } as any
 let root: Root
@@ -152,7 +144,6 @@ afterEach(() => {
 
 type Controller = ReturnType<typeof makeController>
 
-// The controller the panels receive: real settings shape, a spy for every action.
 function makeController(patch: Record<string, unknown> = {}) {
   const settings = { ...defaultSettings(), enabled: true, ...patch } as any
   const spies: Record<string, ReturnType<typeof vi.fn>> = {}
@@ -166,7 +157,6 @@ function makeController(patch: Record<string, unknown> = {}) {
   return { t: i18next.t.bind(i18next), settings, shelves: settings.shelves, collections: [], tabs: [], actions, spies }
 }
 
-// Same controller, settings as saved by the last action (what the store hands back).
 const withSettings = (controller: Controller, patch: Record<string, unknown>): Controller =>
   ({ ...controller, settings: { ...controller.settings, ...patch } })
 
@@ -182,7 +172,6 @@ function setSectionOpen(id: string, open: boolean) {
   expect(isOpen(id)).toBe(open)
 }
 const badge = (id: string) => box(id)?.querySelector('.ds-collapsible-badge')?.textContent ?? null
-// Compare the attribute exactly: here a class-plus-attribute selector matches values in any case.
 const withAttr = <T extends Element>(nodes: NodeListOf<T> | undefined, name: string, value: string) =>
   Array.from(nodes ?? []).find((node) => node.getAttribute(name) === value) ?? null
 const toggle = (label = LABEL) =>
@@ -209,48 +198,13 @@ function prompt(index: number) {
 
 for (const panel of [PANEL, SIDE_PANEL]) {
   describe(`own Quick Access tab option, ${panel.name}`, () => {
-    it('U43 — shows in the Experimental section, with its label, when no neutral host is present', () => {
+    it('shows in the Experimental section, with its label', () => {
       renderOpen(panel, makeController())
       expect(toggle()?.textContent).toBe(LABEL)
       expect(toggle()?.getAttribute('aria-pressed')).toBe('false')
     })
 
-    for (const { signal, name, value } of NEUTRAL_HOST_SIGNALS) {
-      it(`U43 — hidden while the neutral host's ${signal} is present`, () => {
-        vi.stubGlobal(name, value)
-        renderOpen(panel, makeController())
-        expect(toggle(SHOWCASE_LABEL)).not.toBeNull()
-        expect(toggle()).toBeNull()
-      })
-
-      it(`U43 — hidden from the next render once the neutral host's ${signal} appears`, () => {
-        const controller = makeController()
-        renderOpen(panel, controller)
-        expect(toggle()).not.toBeNull()
-
-        vi.stubGlobal(name, value)
-        render(panel, controller)
-        expect(toggle(SHOWCASE_LABEL)).not.toBeNull()
-        expect(toggle()).toBeNull()
-      })
-    }
-
-    it('U43 — hidden in a copy that does not own the renderer', () => {
-      const scope = window as any
-      scope.__DECK_SHELVES_OWNER__ = 'shelveshub'
-      try {
-        expect(claimHomeOwnership('decky')).toBe(false)
-        renderOpen(panel, makeController())
-        expect(toggle(SHOWCASE_LABEL)).not.toBeNull()
-        expect(toggle()).toBeNull()
-      } finally {
-        scope.__DECK_SHELVES_OWNER__ = 'decky'
-        claimHomeOwnership('decky')
-        delete scope.__DECK_SHELVES_OWNER__
-      }
-    })
-
-    it('U43 — the Experimental count includes the option while it is on', () => {
+    it('the Experimental count includes the option while it is on', () => {
       const controller = makeController()
       render(panel, controller)
       setSectionOpen('experimental', false)
@@ -266,7 +220,7 @@ for (const panel of [PANEL, SIDE_PANEL]) {
       expect(badge('experimental')).toBe('1')
     })
 
-    it('U44 — on, then off: each change saves the new value and asks for the restart with the body for it', async () => {
+    it('on, then off: each change saves the new value and asks for the restart with the body for it', async () => {
       const controller = makeController()
       renderOpen(panel, controller)
 
@@ -291,11 +245,10 @@ for (const panel of [PANEL, SIDE_PANEL]) {
       act(() => { off.cancel.click() })
       expect(edge.restartSteam).toHaveBeenCalledTimes(1)
       expect(off.entry.closes).toBe(1)
-      // The answer never changes what was saved.
       expect(controller.spies.setOwnQamTabEnabled.mock.calls).toEqual([[true], [false]])
     })
 
-    it('U44 — "Later" only closes the prompt, and "Restart now" restarts once, for either new value', async () => {
+    it('"Later" only closes the prompt, and "Restart now" restarts once, for either new value', async () => {
       const controller = makeController()
       renderOpen(panel, controller)
 
@@ -316,7 +269,7 @@ for (const panel of [PANEL, SIDE_PANEL]) {
       expect(controller.spies.setOwnQamTabEnabled.mock.calls).toEqual([[true], [false]])
     })
 
-    it('U44 — "Restart now" waits until the new value is saved: a restart before that would drop it', async () => {
+    it('"Restart now" waits until the new value is saved: a restart before that would drop it', async () => {
       const controller = makeController()
       let finishSave: () => void = () => {}
       controller.spies.setOwnQamTabEnabled = vi.fn(() => new Promise<void>((resolve) => { finishSave = resolve }))
@@ -330,7 +283,7 @@ for (const panel of [PANEL, SIDE_PANEL]) {
       expect(edge.restartSteam).toHaveBeenCalledTimes(1)
     })
 
-    it('U44 — through the settings controller, the store receives each new value whatever the answer', async () => {
+    it('through the settings controller, the store receives each new value whatever the answer', async () => {
       edge.stored = { ...defaultSettings(), enabled: true, showcaseSeen: true }
       const Component = panel.component
       function WithController() { return h(Component, { controller: useSettingsController() }) }
@@ -358,7 +311,7 @@ for (const panel of [PANEL, SIDE_PANEL]) {
 }
 
 describe('own Quick Access tab option, hiding it like the other options', () => {
-  it('U43 — the panel leaves it out when it is hidden, as it does for another hidden option', () => {
+  it('the panel leaves it out when it is hidden, as it does for another hidden option', () => {
     renderOpen(PANEL, makeController({ qamHiddenToggles: ['ownQamTabEnabled'] }))
     expect(toggle()).toBeNull()
     expect(toggle(SHOWCASE_LABEL)).not.toBeNull()
@@ -368,7 +321,7 @@ describe('own Quick Access tab option, hiding it like the other options', () => 
     expect(toggle(SHOWCASE_LABEL)).toBeNull()
   })
 
-  it('U43 — the side panel gives it the same hide control as the other options', () => {
+  it('the side panel gives it the same hide control as the other options', () => {
     const eye = (key: string) =>
       withAttr(box('experimental')?.querySelectorAll<HTMLElement>('[data-ds-eye-toggle]'), 'data-ds-eye-toggle', key)
     const shown = makeController()

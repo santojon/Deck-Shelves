@@ -19,7 +19,7 @@ describe("settings schemaVersion migration (§4B)", () => {
     const newer = { ...base(), schemaVersion: SCHEMA_VERSION + 5 } as any;
     const out = migrate(newer);
     expect(out.schemaVersion).toBe(SCHEMA_VERSION + 5);
-    expect(out).toBe(newer); // returned untouched, no migration applied
+    expect(out).toBe(newer);
   });
 
   it("still applies forward migrations for an older document", () => {
@@ -27,6 +27,13 @@ describe("settings schemaVersion migration (§4B)", () => {
     const out = migrate(old);
     expect(out.schemaVersion).toBe(SCHEMA_VERSION);
     expect((out.shelves[0].source as any).type).toBe("filter");
+  });
+
+  it("loads a shelf saved as an external source naming a built-in list as that list", () => {
+    const old = { ...base(), shelves: [{ id: "a", title: "A", enabled: true, updatedAt: 40, source: { type: "external", sourceId: "pinned_games" } }] } as any;
+    const out = migrate(old);
+    expect(out.shelves[0].source).toEqual({ type: "builtin", sourceId: "pinned_games" });
+    expect(out.shelves[0].updatedAt).toBe(41);
   });
 
   it("dedupes shelves and smart shelves by id, keeping the first", () => {

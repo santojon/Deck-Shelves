@@ -1,137 +1,178 @@
-import { gamepadDialogClasses } from '../../runtime/host/decky'
-
-// Last-known fallback values for the QAM panel classes. `quickAccessControlsClasses`
-/* is undefined in SharedJSContext (where this style block renders), so we read
-   the live tokens from localStorage — written by `DeckQAMStyles` on module
-   load (QAM context HAS the classes). When the user has never opened the QAM,
-   we still need a working CSS string, so the constants below are the seed.
-   They will drift on Steam updates; the QAM-side bridge keeps them current. */
-const FALLBACK_PANEL_SECTION = '_10BxjeNEe7t7ZWYcnl3-J6'
-const FALLBACK_PANEL_SECTION_ROW = 'JAewWdUpiV3X2NTJykahD'
-const FALLBACK_PANEL_SECTION_TITLE = '_321l150NTQBTsPZ9NnzZIz'
-
-function strOr(v: unknown, fallback: string): string {
-  return typeof v === 'string' && v ? v : fallback
-}
-
-function getPanelClasses(): { section: string; row: string; title: string } {
-  try {
-    const raw = (typeof window !== 'undefined' && window.localStorage)
-      ? window.localStorage.getItem('ds_qam_panel_classes')
-      : null
-    if (raw) {
-      const parsed = JSON.parse(raw) ?? {}
-      return {
-        section: strOr(parsed.PanelSection, FALLBACK_PANEL_SECTION),
-        row:     strOr(parsed.PanelSectionRow, FALLBACK_PANEL_SECTION_ROW),
-        title:   strOr(parsed.PanelSectionTitle, FALLBACK_PANEL_SECTION_TITLE),
-      }
-    }
-  } catch {}
-  return { section: FALLBACK_PANEL_SECTION, row: FALLBACK_PANEL_SECTION_ROW, title: FALLBACK_PANEL_SECTION_TITLE }
-}
+import { gamepadDialogClasses, quickAccessControlsClasses } from '../../runtime/host/decky'
+import { THEMED_RADIUS, themedRadius, useThemeRadius } from '../../themes'
 
 export function DeckModalStyles() {
-  const { section: _panelSection, row: _panelSectionRow, title: _panelSectionTitle } = getPanelClasses()
+  const { PanelSection: _panelSection, PanelSectionRow: _panelSectionRow, PanelSectionTitle: _panelSectionTitle } = quickAccessControlsClasses
+  const [styleRef, themed] = useThemeRadius()
   return (
-    <style>{`
-      .deck-shelves-modal-scope .${gamepadDialogClasses.GamepadDialogContent} .DialogHeader {
-        margin-left: 15px;
+    <style ref={styleRef}>{`
+      .deck-shelves-dialog {
+        --ds-radius-sm: ${themedRadius('4px')};
+        --ds-radius-md: ${themedRadius('6px')};
+        --ds-radius-lg: ${themedRadius('8px')};
       }
-      /* Title-less dialogs (the first-run tour): the native header still renders
-         an empty 28 px band when no title is given — collapse it. */
-      .deck-shelves-modal-scope .ds-tour-modal .DialogHeader {
+      .deck-shelves-dialog .ds-tour-modal .DialogHeader {
         display: none;
       }
-
-      .deck-shelves-modal-scope .name-field .${gamepadDialogClasses.Field} {
-        padding-bottom: 16px;
-        padding-top: 0px;
+      .deck-shelves-dialog .DialogHeader {
+        padding-inline-start: var(--ds-pad-row, 16px);
       }
 
-      .deck-shelves-modal-scope .${gamepadDialogClasses.Field}.${gamepadDialogClasses.WithBottomSeparatorStandard}::after {
-        left: 0;
-        right: 0;
-      }
-
-      /* Toggle rows: re-skin the native Decky slate to the themed row surface
-         (matches the config/Shortcuts rows) and drop the native separator. */
-      .deck-shelves-modal-scope .${gamepadDialogClasses.Field}:has([role="checkbox"]) {
+      .deck-shelves-dialog .${gamepadDialogClasses.Field}:has([role="checkbox"]) {
         background: var(--ds-surface, rgba(255, 255, 255, 0.04)) !important;
         border: 1px solid var(--ds-border, rgba(255, 255, 255, 0.06));
         border-radius: var(--ds-radius-md, 6px);
       }
-      .deck-shelves-modal-scope .${gamepadDialogClasses.Field}:has([role="checkbox"]).${gamepadDialogClasses.WithBottomSeparatorStandard}::after {
+      .deck-shelves-dialog .${gamepadDialogClasses.Field}:has([role="checkbox"]).${gamepadDialogClasses.WithBottomSeparatorStandard}::after {
         display: none;
       }
 
-      .deck-shelves-modal-scope .field-item-container .${gamepadDialogClasses.Field} {
-        padding-left: 0;
-        padding-right: 0;
+      .deck-shelves-dialog .${gamepadDialogClasses.Field}:is(.${gamepadDialogClasses.WithBottomSeparatorStandard}, .${gamepadDialogClasses.WithBottomSeparatorThick})::after {
+        display: none;
+      }
+      .deck-shelves-dialog .${gamepadDialogClasses.Field}.${gamepadDialogClasses.WithBottomSeparatorStandard}:not(:has([role="checkbox"])) {
+        box-shadow: inset 0 -1px 0 var(--ds-border-strong, rgba(255, 255, 255, 0.1));
+      }
+      .deck-shelves-dialog .${gamepadDialogClasses.Field}.${gamepadDialogClasses.WithBottomSeparatorThick}:not(:has([role="checkbox"])) {
+        box-shadow: inset 0 -2px 0 var(--ds-border-strong, rgba(255, 255, 255, 0.1));
       }
 
-      .deck-shelves-modal-scope .field-item-container .${gamepadDialogClasses.FieldLabel} {
-        color: #8b929a;
+      .deck-shelves-dialog .deck-shelves-editor-fields .${gamepadDialogClasses.Field} {
+        margin-inline: 0;
+        width: auto;
+        padding-inline: var(--ds-pad-row, 16px);
+      }
+      .deck-shelves-dialog .deck-shelves-title-input {
+        padding-inline: var(--ds-pad-row, 16px);
+        margin-block: var(--ds-gap-sm, 6px);
+      }
+      .deck-shelves-dialog .deck-shelves-title-input .${gamepadDialogClasses.Field} {
+        margin-inline: 0;
+        width: auto;
+        padding-inline: 0;
+      }
+      .deck-shelves-dialog:has(.ds-editor-header) .DialogHeader,
+      .deck-shelves-dialog .ds-editor-header .deck-shelves-title-input {
+        padding-inline: 0;
+      }
+
+      .deck-shelves-dialog .ds-collapsible-box {
+        margin-top: var(--ds-gap-sm, 6px);
+        background: var(--ds-surface, rgba(255, 255, 255, 0.04));
+        border: 1px solid var(--ds-border, rgba(255, 255, 255, 0.06));
+        border-radius: var(--ds-radius-md, 6px);
+      }
+      .deck-shelves-dialog .ds-collapsible-row {
+        display: flex;
+        align-items: center;
+        min-height: 40px;
+        border-radius: var(--ds-radius-md, 6px);
+      }
+      .deck-shelves-dialog .ds-collapsible-row:is(.gpfocuswithin, :focus-within) {
+        background: rgba(255, 255, 255, 0.1);
+        box-shadow: inset 0 0 0 2px var(--ds-accent, #4a9eff);
+      }
+      .deck-shelves-dialog .ds-collapsible-header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--ds-gap-md, 8px);
+        padding: 8px var(--ds-pad-row, 16px);
+        font-weight: 600;
+        cursor: pointer;
+        user-select: none;
+        box-sizing: border-box;
+      }
+      .deck-shelves-dialog .ds-collapsible-badge {
+        padding: 1px 7px;
+        border-radius: var(--ds-radius-lg, 8px);
+        background: var(--ds-surface-hi, rgba(255, 255, 255, 0.14));
+        font-size: 10px;
+        font-weight: 700;
+      }
+      .deck-shelves-dialog .ds-collapsible-content {
+        padding: 2px 0 var(--ds-gap-md, 8px);
+      }
+      .deck-shelves-dialog .deck-shelves-divider {
+        margin-inline: var(--ds-pad-row, 16px);
+        border-top: 1px solid var(--ds-border-strong, rgba(255, 255, 255, 0.1));
+      }
+
+      .deck-shelves-dialog .ds-editor-tabbar {
+        display: flex;
+        align-items: flex-start;
+        gap: var(--ds-gap-md, 8px);
+      }
+      .deck-shelves-dialog .ds-editor-tab-hint {
+        flex-shrink: 0;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 26px;
+        height: 20px;
+        margin-top: 11px;
+        padding: 0 5px;
+        border-radius: 4px;
+        box-sizing: border-box;
+        font-size: 11px;
+        font-weight: 700;
+        color: #dcdedf;
+        background: var(--gpSystemLighterStill, rgba(255, 255, 255, 0.18));
+        cursor: pointer;
+        user-select: none;
+      }
+      .deck-shelves-dialog .ds-editor-tabs {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: var(--ds-gap-xs, 4px);
+        padding: var(--ds-gap-xs, 4px) 0 var(--ds-gap-md, 8px);
+      }
+      .deck-shelves-dialog .ds-editor-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 17px;
+        box-sizing: border-box;
         font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+        text-transform: uppercase;
+        color: #dcdedf;
+        cursor: pointer;
+        user-select: none;
+      }
+      .deck-shelves-dialog .ds-editor-tab[data-active="1"] {
+        color: #ffffff;
+        background: rgba(255, 255, 255, 0.15);
+      }
+      .deck-shelves-dialog .ds-editor-tab:is(.gpfocus, :focus-visible) {
+        box-shadow: inset 0 0 0 2px var(--ds-accent, #4a9eff);
       }
 
-      .deck-shelves-modal-scope .field-item-container .${_panelSection} {
+      .deck-shelves-dialog .deck-shelves-editor-fields .${_panelSection} {
         padding: 0;
       }
-      .deck-shelves-modal-scope .field-item-container .${_panelSectionTitle} {
+      .deck-shelves-dialog .deck-shelves-editor-fields .${_panelSectionTitle} {
         padding-left: 0;
         padding-right: 0;
       }
-      .deck-shelves-modal-scope .field-item-container .${_panelSectionRow} {
+      .deck-shelves-dialog .deck-shelves-editor-fields .${_panelSectionRow} {
         padding: 0;
         margin: 0;
       }
-      .deck-shelves-modal-scope .field-item-container .${_panelSectionRow} input[type="text"] {
+      .deck-shelves-dialog .deck-shelves-editor-fields .${_panelSectionRow} input[type="text"] {
         width: 100%;
         min-width: 0;
         box-sizing: border-box;
       }
 
-      .deck-shelves-modal-scope .deck-shelves-wide-field,
-      .deck-shelves-modal-scope .deck-shelves-wide-field > div,
-      .deck-shelves-modal-scope .deck-shelves-wide-field input {
-        width: 100%;
-        min-width: 0;
-      }
 
-      .deck-shelves-modal-scope .deck-shelves-extra-wide-field {
-        width: calc(100% + 56px);
-        margin-right: -56px;
-        min-width: 0;
-      }
-      .deck-shelves-modal-scope .deck-shelves-extra-wide-field > div,
-      .deck-shelves-modal-scope .deck-shelves-extra-wide-field input {
-        width: 100%;
-        min-width: 0;
-      }
-
-      .deck-shelves-modal-scope .deck-shelves-filter-text-field {
-        width: calc(100% - 6px);
-        min-width: 0;
-      }
-      .deck-shelves-modal-scope .deck-shelves-filter-text-field > div,
-      .deck-shelves-modal-scope .deck-shelves-filter-text-field input {
-        width: 100%;
-        min-width: 0;
-      }
-
-      /* Reduce the save/cancel button footer so tab content has more room. */
-      .deck-shelves-modal-scope .${gamepadDialogClasses.BottomButtons} {
-        padding-top: 4px;
-        padding-bottom: 4px;
-        gap: 6px;
-      }
-      .deck-shelves-modal-scope .${gamepadDialogClasses.BottomButtons} .${gamepadDialogClasses.Button} {
-        padding-top: 6px;
-        padding-bottom: 6px;
-        min-height: 0;
-      }
-
+      ${themed ? `.deck-shelves-dialog .DialogButton { border-radius: ${THEMED_RADIUS} !important; }` : ''}
     `}</style>
   )
 }

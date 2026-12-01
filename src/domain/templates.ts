@@ -1,6 +1,6 @@
-import type { ShelfSource } from "../types";
+import type { FilterGroup, FilterItem, ShelfSource } from "../types";
 
-export type ShelfTemplateCategory = "status" | "time" | "platform" | "online";
+export type ShelfTemplateCategory = "status" | "time" | "platform" | "together" | "online";
 
 export type ShelfTemplate = {
   id: string;
@@ -9,7 +9,27 @@ export type ShelfTemplate = {
   source: ShelfSource;
   requiresOnline?: boolean;
   defaultSort?: string;
+  // Its filter also reads Store games, so the picker asks where the games come from.
+  chooseOrigin?: boolean;
 };
+
+export type TemplateOrigin = "library" | "store" | "both";
+
+function playTogetherTemplate(id: string, kind: string): ShelfTemplate {
+  return {
+    id,
+    titleKey: `template_${id}`,
+    category: "together",
+    chooseOrigin: true,
+    source: {
+      type: "filter",
+      filter: {
+        filterGroup: { mode: "and", items: [{ type: "multiplayerType", inverted: false, params: { kind } }] },
+        sort: "alphabetical",
+      },
+    },
+  };
+}
 
 export const SHELF_TEMPLATES: ShelfTemplate[] = [
   {
@@ -22,23 +42,14 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
     id: "recent",
     titleKey: "template_recent",
     category: "time",
-    /* listLibraryTabs() exposes [all, favorites, installed, hidden, nonsteam]
-       — no "recent" tab. A tab-source shelf with tab="recent" can't be
-       matched in the edit modal's dropdown and visibly falls back to the
-       first option. Filter source with sort="recent" reproduces "recently
-       played" semantically and round-trips cleanly through the modal. */
+    // There is no "recent" library tab, so a sorted filter stands in for it.
     source: { type: "filter", filter: { sort: "recent" } },
   },
   {
     id: "installed",
     titleKey: "template_installed",
     category: "status",
-    // Use the legacy `installed: true` filter directly — Steam's tab
-    /* store reliably populates LATE (or sometimes not at all on certain
-       theme combinations), and chasing it through the tab→fallback path
-       produced empty shelves for some users. The filter reads off the
-       same `installed` field every shelf already consults, so the result
-       is identical to what Steam's "Installed" tab would return. */
+    // Steam's tab store can fill in late or never, so read the installed field directly.
     source: { type: "filter", filter: { installed: true, sort: "alphabetical" } },
   },
   {
@@ -75,10 +86,6 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
     id: "steam_cloud",
     titleKey: "template_steam_cloud",
     category: "platform",
-    /* cloudAvailable / controllerSupport / deckCompatibility aren't on the
-       flat ShelfFilter schema — wrap them in a filterGroup so the resolver
-       routes through evaluateFilterGroup. Same pattern works in the Edit
-       modal Filters tab without any schema migration. */
     source: {
       type: "filter",
       filter: {
@@ -91,8 +98,6 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
     id: "deck_verified",
     titleKey: "template_deck_verified",
     category: "platform",
-    // "Verified on this device": the rating of the device in use (Deck,
-    // Machine or Frame), which is the Deck rating on a Deck.
     source: {
       type: "filter",
       filter: {
@@ -105,7 +110,6 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
     id: "vr_games",
     titleKey: "template_vr_games",
     category: "platform",
-    // Titles that run in VR — VR-only and VR-supported alike (Steam Frame).
     source: {
       type: "filter",
       filter: {
@@ -118,7 +122,6 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
     id: "vr_only",
     titleKey: "template_vr_only",
     category: "platform",
-    // Titles that require a headset.
     source: {
       type: "filter",
       filter: {
@@ -137,15 +140,12 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
     id: "never_played",
     titleKey: "template_never_played",
     category: "status",
-    // Backlog: maps to the `never_played_games` statistic. maxPlaytimeMinutes:0
-    // means playtime_forever <= 0 — games you own but never launched.
     source: { type: "filter", filter: { maxPlaytimeMinutes: 0, sort: "alphabetical" } },
   },
   {
     id: "deck_playable",
     titleKey: "template_deck_playable",
     category: "platform",
-    // Pairs with deck_verified; maps to the `deck_playable` statistic.
     source: {
       type: "filter",
       filter: {
@@ -154,7 +154,35 @@ export const SHELF_TEMPLATES: ShelfTemplate[] = [
       },
     },
   },
+  playTogetherTemplate("local_multiplayer", "local"),
+  playTogetherTemplate("local_coop", "local_coop"),
+  playTogetherTemplate("local_versus", "local_versus"),
+  {
+    id: "borrowed_games",
+    titleKey: "template_borrowed_games",
+    category: "together",
+    source: {
+      type: "filter",
+      filter: {
+        filterGroup: { mode: "and", items: [{ type: "familySharing", inverted: false, params: {} }] },
+        sort: "alphabetical",
+      },
+    },
+  },
 ];
+
+const BORROWED_ITEM: FilterItem = { type: "familySharing", inverted: false, params: {} };
+
+// "Only borrowed" narrows the library part alone: Store games are never borrowed.
+export function templateSourceForOrigin(tpl: ShelfTemplate, origin: TemplateOrigin, borrowedOnly = false): ShelfSource {
+  if (tpl.source.type !== "filter") return tpl.source;
+  const group: FilterGroup = tpl.source.filter.filterGroup ?? { mode: "and", items: [] };
+  const libraryGroup: FilterGroup = borrowedOnly ? { ...group, items: [...group.items, BORROWED_ITEM] } : group;
+  const library: ShelfSource = { ...tpl.source, filter: { ...tpl.source.filter, filterGroup: libraryGroup } };
+  if (origin === "library") return library;
+  if (origin === "store") return { type: "store", childFilter: group };
+  return { type: "composite", combine: "union", sources: [library, { type: "store", childFilter: group, excludeOwned: true }] };
+}
 
 export const ONLINE_SHELF_TEMPLATES: ShelfTemplate[] = [
   {
@@ -209,7 +237,8 @@ export const DEFAULT_SHELF_TEMPLATES: ShelfTemplate[] = [
 ];
 
 function levelsSuffix(it: any): string {
-  return it?.params?.levels ? `=${[...it.params.levels].sort().join(",")}` : "";
+  const kind = typeof it?.params?.kind === "string" ? `:${it.params.kind}` : "";
+  return (it?.params?.levels ? `=${[...it.params.levels].sort().join(",")}` : "") + kind;
 }
 
 function filterSignatureParts(f: any): string[] {
@@ -223,8 +252,6 @@ function filterSignatureParts(f: any): string[] {
   return parts;
 }
 
-// Stable signature for a shelf source (sort excluded, so a re-sorted shelf
-// still matches its template). Used to detect "already have this template".
 export function shelfSourceSignature(source: any): string {
   if (!source || typeof source !== "object") return "";
   if (source.type === "tab") return `tab:${source.tab}`;
@@ -232,8 +259,6 @@ export function shelfSourceSignature(source: any): string {
   return String(source.type ?? "");
 }
 
-// Template ids whose signature matches an existing shelf + the smart modes
-// already present, so suggestions can skip duplicates.
 export function coveredTemplateIds(
   shelves: ReadonlyArray<{ source?: any }>,
   smartModes: ReadonlyArray<string>,

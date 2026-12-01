@@ -5,7 +5,6 @@ import {
   DropdownItem,
   Field,
   Focusable,
-  Tabs,
   TextField,
   ToggleField,
   type SingleDropdownOption,
@@ -14,10 +13,10 @@ import { flowChildrenProps } from '../../../core/steamOSVersion'
 import { TIME_OF_DAY_WINDOWS, invalidateSmartShelfCache } from '../../../steam/smartShelves'
 import { SHELF_LIMIT_MAX } from '../../../domain/shelfLimits'
 import type { SettingsController } from '../../../features/settings/controller'
-import type { SmartShelf, SmartShelfMode } from '../../../types'
-import { FilterPanel } from '../../FilterPanel'
+import type { SmartShelf } from '../../../types'
+import { ConditionEditor } from '../../conditions/ConditionEditor'
 import { FieldContainer, DSSliderField} from '../../ui'
-import { resolveShelfAppIds, invalidateRandomSortCache } from '../../../steam'
+import { resolveShelfAppIds, invalidateRandomSortCache, manualResolveLimit } from '../../../steam'
 import { isNonSteamBadgesAvailable } from '../../../integrations'
 import { usePlatform } from '../../../runtime/platformContext'
 import { SORT_OPTIONS } from './editShelf/constants'
@@ -27,43 +26,24 @@ import { DisplayTabContent } from './editShelf/DisplayTabContent'
 import { VisibilityRulesEditor } from './editShelf/VisibilityRulesEditor'
 import type { PlatformAppMeta } from '../../../runtime/platform'
 import { PreviewPanel } from './editShelf/PreviewPanel'
-// SmartShelfModal also supports a modal-driven `create` mode that persists
-// only on Save (opened by the create picker in CreateShelfModal).
 import { EditShelfFrame } from './editShelf/EditShelfFrame'
+import { EditorTabs } from './editShelf/EditorTabs'
 import { FunnelIcon, EyeIcon, SparkleIcon, OnlineIcon } from '../../icons'
 import { TabLabel } from './editShelf/TabLabel'
 import { SortField } from './editShelf/SortField'
 import { SavedFiltersBar } from './editShelf/SavedFiltersBar'
 import { SavedSmartFiltersBar } from './editShelf/SavedSmartFiltersBar'
 import { textFromDeckyChange } from './modalUtils'
-import { SMART_PARAM_DEFAULTS, SMART_PARAM_META, paramKeysForMode, DEFAULT_SORT_FOR_MODE } from '../../../steam/smartParams'
 import { buildInitialSmartState, DEFAULT_REFRESH_MINUTES, type EditState } from './editShelf/buildSmartInitialState'
 import { persistSmartShelf } from './editShelf/buildSmartSavePatch'
+import { pluginSortChoices } from './editShelf/SourceSortField'
+import { defaultSortForMode, smartModeChoices, smartModeDefaults, smartModeName, smartParamControl, smartParamKeys } from './editShelf/smartModes'
 import { visualFlagsOf, applyVisualPatch, previewHideFlags, removableTail } from './editShelf/sharedEditProps'
 
 
-/* Ordered list of every internal smart-shelf mode, used by the Source-tab
-   mode dropdown + the composite-mixing picker. Order mirrors the catalogue
-   in `smartTemplates.ts` (highest-result-probability first); `custom`
-   is excluded — it's a special-purpose mode for filter-only shelves and
-   switching INTO it would silently strip the user's smart-mode tuning. */
-const SMART_MODE_OPTIONS: SmartShelfMode[] = [
-  'daily_pick', 'deck_picks', 'on_deck', 'recently_played',
-  'long_session', 'long_session_night', 'random_pick', 'not_started',
-  'best_unplayed', 'quick_play', 'short_battery', 'low_battery_mode',
-  'interrupted', 'non_steam', 'spare_time', 'time_of_day',
-  'rediscover', 'forgotten',
-  'backlog_rescue', 'forgotten_gems', 'hidden_gems', 'almost_finished',
-  'couch_gaming', 'coop_ready', 'party_games', 'friends_playing',
-  'travel_mode', 'never_touched_classics', 'recent_hidden_installs',
-  'weekly_rotation', 'monthly_spotlight', 'seasonal_rotation',
-]
 
-type Tab = 'source' | 'smart_filters' | 'overrides' | 'filters' | 'visual' | 'display'
+type Tab = 'source' | 'smart_filters' | 'overrides' | 'filters' | 'visual' | 'display' | 'behavior'
 
-// First element of a multi-key value (or the scalar itself), falling back
-// when absent — used when applying a saved smart filter whose sort fields
-// may be single or multi-key.
 function firstOr<T>(v: T | T[] | undefined, fallback: T): T {
   return ((Array.isArray(v) ? v[0] : v) ?? fallback)
 }
@@ -72,28 +52,20 @@ function firstOr<T>(v: T | T[] | undefined, fallback: T): T {
 
 export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edit' }: { closeModal?: () => void; controller: SettingsController; shelf: SmartShelf; mode?: 'create' | 'edit' }) {
   const { t, actions, settings } = controller
-  // Matches EditShelfModal's source-gating semantics exactly (not the
-  // resolver's offlineModeEnabled-aware check) — genres/categories/franchise
-  // need it the same way wishlist/store sources already do.
+  const tm = (key: string, options?: Record<string, unknown>) => String(t(key as any, options as any))
   const onlineOn = (settings as { onlineFeaturesEnabled?: boolean } | null | undefined)?.onlineFeaturesEnabled === true
   const platform = usePlatform()
   const hasNonSteamBadges = useMemo(() => isNonSteamBadgesAvailable(), [])
   const [activeTab, setActiveTab] = useState<Tab>('source')
   const [state, setState] = useState<EditState>(() => buildInitialSmartState(shelf))
-  // Buffered text representation of the refresh-interval field — keeps the
-  // user free to clear / partially edit the input without immediately
-  // collapsing it back to the default. Committed to numeric state on blur.
+  // Text buffer so the field can be cleared while typing; committed on blur.
   const [refreshDraft, setRefreshDraft] = useState<string>(String((shelf as any).refreshIntervalMinutes ?? DEFAULT_REFRESH_MINUTES))
 
-  const paramKeys = useMemo(() => paramKeysForMode(state.mode), [state.mode])
+  const paramKeys = useMemo(() => smartParamKeys(state.mode, (shelf as any).smartParams), [state.mode])
   const setSmartParam = (key: string, value: number) => setState((prev) => ({ ...prev, smartParams: { ...prev.smartParams, [key]: value } }))
-  /* Switching mode resets smartParams + drafts to the new mode's defaults.
-     The mode field on a smart shelf is the "data source" — picking another
-     mode means picking a different candidate-set heuristic, so the previous
-     mode's tuning knobs no longer apply. */
-  const handleModeChange = (nextMode: SmartShelfMode) => {
+  const handleModeChange = (nextMode: string) => {
     if (nextMode === state.mode) return
-    const nextDefaults = SMART_PARAM_DEFAULTS[nextMode] ?? {}
+    const nextDefaults = smartModeDefaults(nextMode)
     const nextDrafts: Record<string, string> = {}
     for (const k of Object.keys(nextDefaults)) nextDrafts[k] = String((nextDefaults as any)[k] ?? 0)
     setParamDrafts(nextDrafts)
@@ -101,14 +73,10 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
       ...prev,
       mode: nextMode,
       smartParams: { ...nextDefaults },
-      // Sort default also tracks mode — only reset if the previous sort was
-      // the previous mode's default (i.e. user hadn't overridden it).
-      sort: prev.sort === DEFAULT_SORT_FOR_MODE[prev.mode] ? (DEFAULT_SORT_FOR_MODE[nextMode] ?? 'alphabetical') : prev.sort,
+      // Only reset the sort if it was still the previous mode's default.
+      sort: prev.sort === defaultSortForMode(prev.mode) ? defaultSortForMode(nextMode) : prev.sort,
     }))
   }
-  // Buffered text representations of `kind === 'text'` params (e.g. playtime
-  // minutes). Kept separate from `state.smartParams` so the user can clear /
-  // partially edit the input without committing intermediate values.
   const [paramDrafts, setParamDrafts] = useState<Record<string, string>>(() => {
     const out: Record<string, string> = {}
     for (const k of paramKeys) {
@@ -136,9 +104,6 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
   const effectiveManualOrder = useMemo(() => {
     if (!isManual) return resolvedIds
     const idSet = new Set(resolvedIds)
-    // See EditShelfModal — hidden cards stay in the preview (overlaid
-    // with the ✕ marker by ShelfPreview); home filters them via
-    // applyManualOrder.
     const out: number[] = []
     const tail: number[] = []
     const seen = new Set<number>()
@@ -159,22 +124,24 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
       ? <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><OnlineIcon size={14} style={{ opacity: 0.7 }} />{t(item.labelKey)}</span>
       : t(item.labelKey)
   ) as any
-  // Smart shelves resolve against the local library — no price cache, so
-  // online-only sorts (price_low, discount_high, original_price_high) are
-  // excluded from both pickers.
+  // Smart shelves read the local library, so price sorts never apply.
   const sortOptions = useMemo<SingleDropdownOption[]>(
-    () => SORT_OPTIONS
-      .filter((item) => !(item as any).requiresOnline)
-      .map((item) => ({ data: item.value, label: sortLabel(item) })),
+    () => [
+      ...SORT_OPTIONS
+        .filter((item) => !(item as any).requiresOnline)
+        .map((item) => ({ data: item.value, label: sortLabel(item) })),
+      ...pluginSortChoices(),
+    ],
     [t],
   )
-  // `random` is excluded under a manual sort: re-shuffling the manual order
-  // every render would defeat the user's explicit ordering. Persisted values
-  // stay intact — only the option is hidden from this dropdown.
+  // No random under manual sort: it would reshuffle the user's order on every render.
   const baseSortOptions = useMemo<SingleDropdownOption[]>(
-    () => SORT_OPTIONS
-      .filter((item) => item.value !== 'manual' && item.value !== 'random' && !(item as any).requiresOnline)
-      .map((item) => ({ data: item.value, label: sortLabel(item) })),
+    () => [
+      ...SORT_OPTIONS
+        .filter((item) => item.value !== 'manual' && item.value !== 'random' && !(item as any).requiresOnline)
+        .map((item) => ({ data: item.value, label: sortLabel(item) })),
+      ...pluginSortChoices(),
+    ],
     [t],
   )
 
@@ -198,9 +165,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
     let cancelled = false
     setPreviewCount(null)
     const timer = setTimeout(() => {
-      // Mirror Shelf.tsx wiring: forward asc/desc inversion to the resolver
-      // and substitute `alphabetical` for an unset sort when reverse is on
-      // (so applySortToIds runs and the reverse flag has somewhere to apply).
+      // An unset sort becomes alphabetical when reversed, so the reverse has an order to flip.
       const isManualSort = primarySortKey === 'manual'
       const previewReverse: boolean | boolean[] = isManualSort
         ? !!state.manualBaseSortReverse
@@ -212,7 +177,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
         .then((ids) => {
           if (cancelled) return
           setPreviewCount(ids.length)
-          setResolvedIds(ids.slice(0, state.limit))
+          setResolvedIds(ids.slice(0, isManualSort ? manualResolveLimit(state.limit, state.manualOrder) : state.limit))
         })
         .catch(() => {
           if (cancelled) return
@@ -221,7 +186,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
         })
     }, 500)
     return () => { cancelled = true; clearTimeout(timer) }
-  }, [previewSource, state.limit, state.sort, state.manualBaseSort, state.sortReverse, state.manualBaseSortReverse, previewRefreshNonce])
+  }, [previewSource, state.limit, state.manualOrder.length, state.sort, state.manualBaseSort, state.sortReverse, state.manualBaseSortReverse, previewRefreshNonce])
 
   useEffect(() => {
     let cancelled = false
@@ -236,10 +201,6 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
     return () => { cancelled = true }
   }, [platform, resolvedIds.join(',')])
 
-  /* Meta for menu-added games (state.manualOrder entries NOT in
-     resolvedIds — see EditShelfModal for the rationale). Without this
-     the preview's `meta.get(tailId)` returns undefined and menu-added
-     cards never render in non-source tabs. */
   useEffect(() => {
     const resolvedSet = new Set(resolvedIds)
     const tail = state.manualOrder.filter((id) => !resolvedSet.has(id) && id > 0)
@@ -281,10 +242,6 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
     </Focusable>
   )
 
-  /* Preview card-selection wiring — the preview doubles as the highlight
-     picker (Visual tab) and the hidden picker (Display tab). Which mode is
-     active, its current set, and the per-card toggle are derived together
-     from the open picker so the modal render stays flat. */
   const previewSel = (() => {
     const mode: 'highlight' | 'hidden' | undefined =
       activeTab === 'visual' && highlightPickerOpen ? 'highlight'
@@ -312,15 +269,14 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
   return (
     <EditShelfFrame
       t={t}
-      heading={`${t('editing')}: ${shelf.title}`}
+      heading={t('editing', { name: shelf.title })}
       title={state.title}
       onTitleChange={(next) => setState((prev) => ({ ...prev, title: next }))}
       previewCount={previewCount}
       onSave={handleSave}
       onClose={closeModal}
-      tabsOverflow='hidden'
       tabs={(
-            <Tabs
+            <EditorTabs
               activeTab={activeTab}
               onShowTab={(id: string) => setActiveTab(id as Tab)}
               tabs={[
@@ -328,30 +284,21 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                   id: 'source',
                   title: t('edit_tab_source'),
                   content: (() => (
-                    <FieldContainer scrollable>
-                      {/* Smart-mode picker + inline saved-smart-filter dropdown.
-                          The mode IS the smart shelf's "data source"; saved
-                          smart filters are full configurations the user has
-                          previously stored. Both live side-by-side per the
-                          Source-tab UX. */}
+                    <FieldContainer>
                       <Field label={t('smart_mode')}>
                         <Focusable {...flowChildrenProps('horizontal')} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <Dropdown
-                              rgOptions={SMART_MODE_OPTIONS.map((opt) => ({ data: opt, label: t(`smart_template_${opt}` as any) }))}
+                              rgOptions={smartModeChoices(tm, state.mode)}
                               selectedOption={state.mode}
                               onChange={(opt: unknown) => {
-                                const next = String(optionData(opt) ?? state.mode) as SmartShelfMode
+                                const next = String(optionData(opt) ?? state.mode)
                                 handleModeChange(next)
                               }}
                             />
                           </div>
                         </Focusable>
                       </Field>
-                      {/* Composite mode mixing — optional. When at least one
-                          additional mode is added, the resolver evaluates each
-                          mode and merges (union / intersection). Same mental
-                          model as regular shelves' composite source. */}
                       <Field label={t('smart_composite_label' as any)} description={t('smart_composite_desc' as any)} bottomSeparator='standard'>
                         <Focusable style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -375,7 +322,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                                   style={{ height: 32, minWidth: 0, padding: '0 10px', display: 'flex', alignItems: 'center', gap: 6 }}
                                   onClick={() => setState((prev) => ({ ...prev, compositeModes: prev.compositeModes.filter((x) => x !== m) }))}
                                   onOKActionDescription={t('smart_composite_remove' as any)}
-                                >{t(`smart_template_${m}` as any)} ✕</DialogButton>
+                                >{smartModeName(tm, m)} ✕</DialogButton>
                               ))}
                             </Focusable>
                           )}
@@ -383,29 +330,24 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                             <Dropdown
                               rgOptions={[
                                 { data: '__add_placeholder__', label: t('smart_composite_add' as any) },
-                                ...SMART_MODE_OPTIONS
-                                  .filter((m) => m !== state.mode && !state.compositeModes.includes(m))
-                                  .map((m) => ({ data: m, label: t(`smart_template_${m}` as any) })),
+                                ...smartModeChoices(tm).filter((o) => o.data !== state.mode && !state.compositeModes.includes(String(o.data))),
                               ]}
                               selectedOption={'__add_placeholder__'}
                               onChange={(opt: unknown) => {
                                 const v = String(optionData(opt) ?? '__add_placeholder__')
                                 if (v === '__add_placeholder__') return
-                                setState((prev) => ({ ...prev, compositeModes: [...prev.compositeModes, v as SmartShelfMode] }))
+                                setState((prev) => ({ ...prev, compositeModes: [...prev.compositeModes, v] }))
                               }}
                             />
                           )}
                         </Focusable>
                       </Field>
-                      {/* Saved smart filter picker — applies a previously-saved
-                          full configuration (mode + smartParams + filterGroup +
-                          sort + limit + visibility) to the current shelf. */}
                       <SavedSmartFiltersBar
                         controller={controller}
                         currentPayload={{
                           mode: state.mode,
                           smartParams: (() => {
-                            const defaults = SMART_PARAM_DEFAULTS[state.mode] ?? {}
+                            const defaults = smartModeDefaults(state.mode)
                             const out: Record<string, number> = {}
                             for (const k of paramKeys) {
                               if (state.smartParams[k] !== defaults[k]) out[k] = state.smartParams[k]
@@ -441,11 +383,11 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                               }
                             }
                           }
-                          const nextMode = (filter.mode || state.mode) as SmartShelfMode
+                          const nextMode = filter.mode || state.mode
                           setState((prev) => ({
                             ...prev,
                             mode: nextMode,
-                            smartParams: { ...(SMART_PARAM_DEFAULTS[nextMode] ?? {}), ...(filter.smartParams ?? {}) },
+                            smartParams: { ...smartModeDefaults(nextMode), ...(filter.smartParams ?? {}) },
                             filterGroup: filter.filterGroup ?? { mode: 'and', items: [] },
                             sort: firstOr(filter.sort, prev.sort),
                             sortReverse: firstOr(filter.sortReverse, false),
@@ -458,6 +400,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                           }))
                         }}
                       />
+                      <ToggleField label={t('edit_dedupe_by_name' as any)} checked={state.dedupeByExactName} onChange={(v: boolean) => setState((prev) => ({ ...prev, dedupeByExactName: v }))} />
                       <DSSliderField
                         label={t('limit')}
                         value={state.limit}
@@ -497,8 +440,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                               value={refreshDraft}
                               onChange={(value: unknown) => {
                                 const text = textFromDeckyChange(value)
-                                // Strip any non-digit so the input stays purely numeric on
-                                // gamepad/touch keyboards that allow letters through.
+                                // Gamepad and touch keyboards can let letters through.
                                 const digits = text.replace(/[^0-9]/g, '')
                                 setRefreshDraft(digits)
                                 if (digits === '') return
@@ -506,8 +448,6 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                                 setState((prev) => ({ ...prev, refreshIntervalMinutes: n }))
                               }}
                               onBlur={() => {
-                                // Normalize empty / out-of-range input back to the default
-                                // when the user leaves the field.
                                 const n = parseInt(refreshDraft, 10)
                                 const clamped = Number.isFinite(n) ? Math.max(1, Math.min(43200, n)) : DEFAULT_REFRESH_MINUTES
                                 setRefreshDraft(String(clamped))
@@ -523,9 +463,9 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                 },
                 {
                   id: 'smart_filters',
-                  title: (<TabLabel icon={<SparkleIcon />} text={t('edit_tab_smart_filters' as any)} />) as unknown as string,
+                  title: (<TabLabel icon={<SparkleIcon />} text={t('edit_tab_smart_short' as any)} />) as unknown as string,
                   content: (() => (
-                    <FieldContainer scrollable>
+                    <FieldContainer>
                       {shelf.mode === 'time_of_day' && (
                         <Field
                           label={t('smart_time_of_day_info_label' as any)}
@@ -533,16 +473,16 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                         />
                       )}
                       {paramKeys.map((key) => {
-                        const meta = SMART_PARAM_META[key]
+                        const meta = smartParamControl(tm, state.mode, key)
                         if (!meta) return null
                         const value = state.smartParams[key] ?? 0
-                        const unit = meta.unitKey ? t(meta.unitKey as any) : ''
+                        const unit = meta.unit
                         if (meta.kind === 'dropdown' && meta.options) {
-                          const opts = meta.options.map((o) => ({ data: o.value, label: t(o.labelKey as any) }))
+                          const opts = meta.options
                           return (
                             <DropdownItem
                               key={key}
-                              label={t(meta.labelKey as any)}
+                              label={meta.label}
                               rgOptions={opts}
                               selectedOption={value}
                               onChange={(opt: unknown) => {
@@ -556,7 +496,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                         if (meta.kind === 'text') {
                           const draft = paramDrafts[key] ?? String(value)
                           return (
-                            <Field key={key} label={t(meta.labelKey as any)} bottomSeparator='thick'>
+                            <Field key={key} label={meta.label} bottomSeparator='thick'>
                               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 180 }}>
                                 <div style={{ flex: 1, minWidth: 140 }}>
                                   <TextField
@@ -585,7 +525,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                         return (
                           <DSSliderField
                             key={key}
-                            label={t(meta.labelKey as any)}
+                            label={meta.label}
                             value={value}
                             unit={unit ? ` ${unit}` : ''}
                             min={meta.min}
@@ -654,25 +594,6 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                         onChange={(v) => setState((prev) => ({ ...prev, visibility: v }))}
                         t={t as any}
                       />
-                      <Field label={t('visibility_autopin_label' as any)} description={t('visibility_autopin_desc' as any)} />
-                      <VisibilityRulesEditor
-                        value={(state as any).autoPin}
-                        onChange={(v) => setState((prev) => ({ ...prev, autoPin: v } as any))}
-                        t={t as any}
-                        idPrefix="pin"
-                      />
-                      <Field label={t('visibility_autocollapse_label' as any)} description={t('visibility_autocollapse_desc' as any)} />
-                      <ToggleField
-                        label={t('visibility_autocollapse_empty' as any)}
-                        checked={(state as any).autoCollapseWhenEmpty === true}
-                        onChange={(v: boolean) => setState((prev) => ({ ...prev, autoCollapseWhenEmpty: v } as any))}
-                      />
-                      <VisibilityRulesEditor
-                        value={(state as any).autoCollapse}
-                        onChange={(v) => setState((prev) => ({ ...prev, autoCollapse: v } as any))}
-                        t={t as any}
-                        idPrefix="col"
-                      />
                     </FieldContainer>
                   ))(),
                 },
@@ -686,7 +607,7 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                     if (state.visibleHoursEnabled && state.defaultHours.length > 0)
                       infoLines.push(`${t('smart_schedule_default_hours' as any)}: ${state.defaultHours.map((r) => `${String(r.start).padStart(2, '0')}:00–${String(r.end).padStart(2, '0')}:00`).join(', ')}`)
                     return (
-                      <FieldContainer scrollable>
+                      <FieldContainer>
                         {infoLines.length > 0 && (
                           <Field label={t('smart_overrides_info_label' as any)} description={infoLines.join('  ·  ')} />
                         )}
@@ -740,13 +661,13 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                   id: 'filters',
                   title: (<TabLabel icon={<FunnelIcon />} text={t('edit_tab_additional_filters' as any)} />) as unknown as string,
                   content: (
-                    <FieldContainer scrollable>
+                    <FieldContainer>
                       <SavedFiltersBar
                         controller={controller}
                         currentGroup={state.filterGroup}
                         onApply={(group) => setState((prev) => ({ ...prev, filterGroup: { ...group } }))}
                       />
-                      <FilterPanel group={state.filterGroup} onChange={(group) => setState((prev) => ({ ...prev, filterGroup: group }))} controller={controller} allowOnlineFilters={false} onlineFeaturesOn={onlineOn} />
+                      <ConditionEditor group={state.filterGroup} onChange={(group) => setState((prev) => ({ ...prev, filterGroup: group }))} controller={controller} allowOnlineFilters={false} onlineFeaturesOn={onlineOn} />
                     </FieldContainer>
                   ),
                 },
@@ -778,12 +699,37 @@ export function EditSmartShelfModal({ closeModal, controller, shelf, mode = 'edi
                       display={{ hideStatusLine: state.hideStatusLine, hideNewBadge: state.hideNewBadge, hideDiscountBadge: state.hideDiscountBadge, hideCompatIcons: state.hideCompatIcons, hideNonSteamBadge: state.hideNonSteamBadge, hideShelfTitle: state.hideShelfTitle, hideGameNames: state.hideGameNames === true, hideInstallIndicator: state.hideInstallIndicator === true, hideSeeMore: state.hideSeeMore === true, hideRefreshCard: state.hideRefreshCard === true }}
                       setDisplay={(patch: any) => setState((prev) => { const next = { ...prev, ...patch }; if (patch.hideShelfTitle === false && (prev as any).gameInfoAbove) next.gameInfoAbove = false; return next; })}
                       hasNonSteamBadges={hasNonSteamBadges}
-                      dedupeByExactName={state.dedupeByExactName}
-                      setDedupeByExactName={(v) => setState((prev) => ({ ...prev, dedupeByExactName: v }))}
                       setHiddenAppIds={(next) => setState((prev) => ({ ...prev, hiddenAppIds: next }))}
                       hiddenPickerOpen={hiddenPickerOpen}
                       setHiddenPickerOpen={setHiddenPickerOpen}
                     />
+                  ),
+                },
+                {
+                  id: 'behavior',
+                  title: t('edit_tab_auto' as any),
+                  content: (
+                    <FieldContainer>
+                      <Field label={t('visibility_autopin_label' as any)} description={t('visibility_autopin_desc' as any)} />
+                      <VisibilityRulesEditor
+                        value={(state as any).autoPin}
+                        onChange={(v) => setState((prev) => ({ ...prev, autoPin: v } as any))}
+                        t={t as any}
+                        idPrefix="pin"
+                      />
+                      <Field label={t('visibility_autocollapse_label' as any)} description={t('visibility_autocollapse_desc' as any)} />
+                      <ToggleField
+                        label={t('visibility_autocollapse_empty' as any)}
+                        checked={(state as any).autoCollapseWhenEmpty === true}
+                        onChange={(v: boolean) => setState((prev) => ({ ...prev, autoCollapseWhenEmpty: v } as any))}
+                      />
+                      <VisibilityRulesEditor
+                        value={(state as any).autoCollapse}
+                        onChange={(v) => setState((prev) => ({ ...prev, autoCollapse: v } as any))}
+                        t={t as any}
+                        idPrefix="col"
+                      />
+                    </FieldContainer>
                   ),
                 },
               ]}

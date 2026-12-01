@@ -14,6 +14,11 @@ function saveSections(state: Record<string, boolean>) {
 
 const _sectionOpen: Record<string, boolean> = loadSections()
 
+function initiallyOpen(id: string | undefined, initialOpen: boolean | undefined, count: number): boolean {
+  if (id !== undefined && id in _sectionOpen) return _sectionOpen[id]
+  return initialOpen ?? count > 0
+}
+
 export function CollapsibleSection({
   id,
   title,
@@ -21,41 +26,39 @@ export function CollapsibleSection({
   initialOpen,
   icon,
   headerExtra,
+  status,
   children,
 }: {
-  id: string;
+  id?: string;
   title: string;
   count: number;
   initialOpen?: boolean;
   icon?: React.ReactNode;
   headerExtra?: React.ReactNode;
+  status?: React.ReactNode;
   children: React.ReactNode;
 }) {
-  const defaultOpen = id in _sectionOpen ? _sectionOpen[id] : (initialOpen !== undefined ? initialOpen : count > 0)
-  const [open, setOpen] = useState(defaultOpen)
+  const [open, setOpen] = useState(() => initiallyOpen(id, initialOpen, count))
   const toggle = () => setOpen((o) => {
     const next = !o
-    _sectionOpen[id] = next
-    saveSections(_sectionOpen)
+    if (id !== undefined) {
+      _sectionOpen[id] = next
+      saveSections(_sectionOpen)
+    }
     return next
   })
   const chevron = <span style={{ fontSize: 9, color: 'var(--ds-text-dim, #b8bcbf)' }}>{open ? '▲' : '▼'}</span>
-  // The box (border/rounded background) + content padding only apply in the
-  // settings page; the QAM keeps the flat look. Both are CSS-scoped (see
-  // DeckQAMStyles) so the class here is the only difference.
   return (
     <div className='ds-collapsible-box'>
-      {/* The whole row highlights as one focus unit (CSS `.gpfocuswithin`),
-          whether the title toggle or the inline action button is focused. A on
-          the title toggles. */}
       <Focusable className='ds-collapsible-row' {...flowChildrenProps('vertical')} noFocusRing focusWithinClassName='gpfocuswithin' style={{ display: 'flex', alignItems: 'center' }}>
         <Focusable className='ds-collapsible-header' data-ds-section={id} onClick={toggle} onOKButton={toggle} noFocusRing style={{ flex: 1, minWidth: 0 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
             {icon}
-            {title}
+            <span style={{ minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}>{title}</span>
           </span>
           <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             {!open && count > 0 ? <span className='ds-collapsible-badge'>{count}</span> : null}
+            {status}
             {!headerExtra ? chevron : null}
           </span>
         </Focusable>
@@ -66,7 +69,7 @@ export function CollapsibleSection({
           </div>
         ) : null}
       </Focusable>
-      {open ? <div className='deck-shelves-separator' /> : null}
+      {open ? <div className='deck-shelves-divider' /> : null}
       {open ? <div className='ds-collapsible-content'>{children}</div> : null}
     </div>
   )

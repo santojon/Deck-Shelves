@@ -1,7 +1,5 @@
 # Smart Shelves
 
-*[Leia em português](pt-BR/smart-shelves.md)*
-
 Smart shelves are a shelf type whose content is generated automatically by library heuristics. They differ from normal shelves in a fundamental way: **they appear on the home screen only when the heuristic returns results**. When no games match, the shelf simply does not render — no CSS hiding, no placeholder row.
 
 <p align="center">
@@ -39,7 +37,7 @@ Missing entries always fall back to the defaults — partial overrides are valid
 Smart shelves whose result can change between two clicks of the trailing card get a **Refresh** card instead of "view more in library":
 
 - **`REFRESHABLE_SMART_MODES`** (in `src/components/shelf/types.ts`): `random_pick`, `time_of_day`, `spare_time`, `recently_played`. Clicking the refresh card invalidates the resolver cache and re-resolves only that shelf.
-- **Deterministic modes** (the remaining 11) drop the trailing card entirely — view-more would mislead (smart resolvers can't be opened in the library directly), and refresh would be a no-op against stable app data.
+- **Every other mode** drops the trailing card entirely — view-more would mislead (smart resolvers can't be opened in the library directly), and refresh would be a no-op against stable app data.
 
 ### Visibility window
 
@@ -58,7 +56,7 @@ this — both optional, both fully backwards-compatible:
 **Editor layout** (smart shelf modal):
 
 - The visibility-hours toggle, default hour ranges and weekday picker live in
-  the **Smart filters** tab.
+  the **Smart** tab.
 - An **Allow per-day schedule** toggle in the same tab gates a separate
   **Overrides** tab. When on, the Overrides tab shows the configured days/hours
   as an info summary, then per-weekday hour-range editors below — each weekday
@@ -93,8 +91,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **When it disappears:** when every installed Deck-compatible game has been played for 2 h or more, or when no Deck-compatible games are installed.
 
-**Use case:** games you own, can run well on the Deck, and have barely touched — perfect for a quick session.
-
 ---
 
 ### Not Started — `not_started`
@@ -109,8 +105,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **Sort:** Deck Verified first, then Playable, then others.
 
 **When it disappears:** when all games in the library have been started at least once.
-
-**Use case:** the ever-growing backlog of games you bought but never opened.
 
 ---
 
@@ -127,8 +121,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **Reliability:** high for most Steam Deck users; Valve certifies many popular titles.
 
-**Use case:** the curated shortlist of titles that work best on Deck hardware.
-
 ---
 
 ### Rediscover — `rediscover`
@@ -144,8 +136,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **Sort:** most played first (resurfaces the titles you spent the most time on).
 
 **When it disappears:** when no compatible game with >1 h playtime was last played more than 6 months ago (e.g. a new library, or an active player who revisits everything regularly).
-
-**Use case:** games you genuinely enjoyed but drifted away from — good for a nostalgia session.
 
 ---
 
@@ -164,8 +154,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **Difference from Not Started:** restricts to installed games only; Not Started includes all library games regardless of install state.
 
-**Use case:** games sitting on the SSD waiting to be tried.
-
 ---
 
 ### Interrupted — `interrupted`
@@ -178,8 +166,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **Sort:** most recently played first.
 
 **When it disappears:** when no game has playtime in that 30–180 min range (every game is either untouched or deeply played).
-
-**Use case:** games you started, played for an hour or two, then put down — good candidates for a second look.
 
 ---
 
@@ -199,11 +185,7 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **When it disappears:** when the delegate for the current time slot returns an empty list.
 
-**Note:** the time is evaluated at resolve time (no background timer). The shelf updates naturally on the next home render / refresh cycle when the hour crosses a boundary.
-
-> **Note:** `time_of_day` and `spare_time` do not run on a background timer — the transition between time slots happens on the next natural refresh, which may be a few minutes after the clock boundary.
-
-**Use case:** a single adaptive shelf that suggests different things depending on when you play.
+**Note:** the time slot is read when the shelf resolves; there is no timer, so the switch shows on the next refresh after the boundary.
 
 ---
 
@@ -220,8 +202,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **Reliability: very high.** This shelf will appear for virtually every user with any library content. If you don't want it to show unconditionally, use the **hide** option.
 
-**Use case:** a different curated suggestion every day, without any randomness or server dependency.
-
 ---
 
 ### On Deck — `on_deck`
@@ -236,8 +216,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **When it disappears:** when no compatible game is installed.
 
-**Use case:** your active Deck-ready rotation — installed and ready to go, with the best-supported titles first.
-
 ---
 
 ### Recently Played — `recently_played`
@@ -250,8 +228,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **Sort:** most recently played first.
 
 **When it disappears:** when no game has been played in the last 30 days (rare for active users).
-
-**Use case:** your current active rotation — what you've actually been playing this month.
 
 ---
 
@@ -267,8 +243,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **When it disappears:** when no installed game has more than 3 hours of playtime.
 
-**Use case:** the games you've committed to — good picks when you have time for a real session.
-
 ---
 
 ### Roulette — `random_pick`
@@ -283,8 +257,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 
 **When it disappears:** only when the library is completely empty.
 
-**Use case:** pure serendipity — surfaces anything from the library, useful when you can't decide what to play.
-
 ---
 
 ### Non-Steam — `non_steam`
@@ -297,8 +269,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **Sort:** most recently played first.
 
 **When it disappears:** when there are no non-Steam entries.
-
-**Use case:** quick access to emulators and other launchers without browsing the full library.
 
 ---
 
@@ -316,8 +286,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **When it disappears:** outside the defined time windows (always empty), or when no installed game has ≤2 h of playtime.
 
 **Note:** the time is evaluated at resolve time. Outside the three windows the resolver returns an empty list immediately, so no shelf row is rendered.
-
-**Use case:** short-session suggestions during natural break points in the day — morning coffee, lunch, or after dinner.
 
 ---
 
@@ -337,8 +305,6 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 **When it disappears:** when every game in the "never played" backlog was acquired less than 3 years ago, or when all games have been started at least once.
 
 **Reliability: Low.** Requires at least 3 years of library history with unplayed games. New accounts and active players will rarely see this shelf.
-
-**Use case:** surfaces the deepest backlog — games bought long ago and completely forgotten.
 
 ---
 
@@ -387,22 +353,34 @@ since it needs the filter group and sort keys.
 | `rediscover` | no compat game with >1 h untouched for 6 months | Low–Medium |
 | `forgotten` | no 3+ year old unplayed game in library | Low |
 | `backlog_rescue` | no installed-but-stale games (cooldown 14d) | Low–Medium |
-| `forgotten_gems` | no owned-but-never-played with review ≥ 85% | Low |
+| `forgotten_gems` | no owned-but-never-played with review ≥ 85% or metacritic ≥ 80 | Low |
 | `hidden_gems` | no never-played with review ≥ 85% | Low |
 | `short_battery` | no Deck-friendly games ≤ 4 GB + ≤ 2h | Low |
-| `long_session_night` | no installed games with >3 h playtime | Low |
 | `travel_mode` | no Deck-friendly games ≤ 5 GB | Low |
-| `never_touched_classics` | no Steam games acquired 3+ years ago + never played | Low |
 | `recent_hidden_installs` | no Steam games installed in last 30 days + never played | Low |
-| `weekly_rotation` / `monthly_spotlight` / `seasonal_rotation` | no installed games | Low (rotation slice may be empty between cycles) |
+| `weekly_rotation` | no installed games | Low (rotation slice may be empty between cycles) |
 | `low_battery_mode` | falls back to `short_battery` candidates when battery OK / unknown | Low |
-| `almost_finished` | Steam achievements cache empty OR no game ≥ threshold | High first paint; resolves once cache warms |
-| `couch_gaming` / `coop_ready` / `party_games` | Steam category cache empty OR no game with matching category | High first paint; resolves once cache warms |
 | `friends_playing` | `onlineFeaturesEnabled` is off OR no friend in-game (+ recent if enabled) OR no overlap with your library | Medium — depends on friend activity at the moment |
+| `almost_finished` | no played Steam game with achievement progress between the threshold (70%) and 100% | Low–Medium |
+| `couch_gaming` / `party_games` | no game with a shared-screen category | Low |
+| `coop_ready` | no game with a co-op category (local, online or LAN) | Low |
+
+The size, review and metacritic data these read come from the Steam client's
+own library records, so `forgotten_gems`, `hidden_gems`, `short_battery`, `travel_mode` and
+`low_battery_mode` work offline. `weekly_rotation` takes its length from the
+`rotateEveryDays` parameter (7 by default); the `monthly_spotlight` and
+`seasonal_rotation` templates of older versions become this one with 30 and 90
+days when the settings load, as `long_session_night` becomes `long_session`
+and `never_touched_classics` becomes `forgotten`. `almost_finished` reads the client's own achievement list for the
+Steam games you have played, and `couch_gaming`, `coop_ready` and `party_games`
+read the store categories the client keeps for each game, so all four work
+offline too.
 
 > `daily_pick`, `deck_picks`, `on_deck`, `recently_played`, and `random_pick` are the most likely to always be visible. The template picker lists templates from highest to lowest probability.
 
 ---
+
+A regular shelf can also take a smart mode as its own source, with the shelf's sort, limit and display options.
 
 ## Composite smart shelves
 
@@ -414,20 +392,18 @@ A smart shelf can combine multiple modes into a single result via the **Combine 
   - **Intersection** — `all of` semantics. Result is appids that appear in every child's output.
 - **filterGroup + sort + limit** apply once after the merge (same way they do for a single-mode shelf).
 - **Cache:** each composite child's resolver result is cached under `${shelfId}:${childMode}`. Refreshing the shelf via the UI invalidates every branch at once.
-- **Per-child smartParams** is a follow-up; for now all children share the parent's tuning.
+- All children share the parent's `smartParams`; there is no per-child tuning.
 
 ---
 
 ## Runtime-aware templates
 
-Three families consult runtime state outside `AppOverview`:
+Two templates consult runtime state outside `AppOverview`:
 
 - **`low_battery_mode`** — reads battery state from `SteamClient.System.RegisterForBatteryStateChanges` (via `src/runtime/batteryState.ts`). When the device is actually on battery below the threshold (default 30%), hoists smallest + shortest-playtime games first. On AC / unknown battery, falls back to the short_battery candidates so the shelf isn't empty in any state.
-- **`almost_finished`** — reads achievement progress from `SteamClient.Apps.RegisterForAppDetails` via the lazy `src/steam/appDetailsCache.ts`. First paint may be partial (cache is empty for unread apps); subsequent refresh ticks populate the shelf.
-- **`couch_gaming` / `coop_ready` / `party_games`** — read Steam store categories from the same `appDetailsCache`. Substring-matched against canonical English category names; localized installs may need keyword expansion (filed for follow-up).
 - **`friends_playing`** — reads friend presence from `friendStore.allFriends` via `src/runtime/friendsState.ts` (polls every 90 s on the home, no network calls). Surfaces apps any friend is in-game RIGHT NOW; when `includeRecentlyPlayed` = 1 (default), also includes apps any friend played in the last 14 days. **Online-gated**: hidden from the template picker AND returns empty from the resolver when `onlineFeaturesEnabled` is off. Reuses the existing master toggle — no new toggle needed since friend presence is conceptually network-sourced.
 
-All families return an **empty shelf** gracefully when the runtime data isn't reachable (older SteamOS, desktop dev environment, offline, or no matching activity). They follow the natural null-render path — the shelf simply doesn't appear until data is available.
+Both return an **empty shelf** gracefully when the runtime data isn't reachable (older SteamOS, desktop dev environment, offline, or no matching activity). They follow the natural null-render path — the shelf simply doesn't appear until data is available.
 
 ---
 
@@ -439,8 +415,7 @@ When **Surprise Me** is enabled (sub-toggle under Smart Shelves in the QAM), the
 
 > **Note:** the count is the **maximum** number of shelves, not a guarantee. Templates that return no games for your library follow the normal null-render path and simply don't appear — the actual number of visible shelves may be lower.
 
-**Selection:** the 15 surprise modes are shuffled with the daily seed. The first `count` entries from the shuffled list are used. Templates that return no games still follow the natural null-render path and disappear from the home screen — the count is the maximum, not a guarantee.
+**Selection:** the 15 game-focused modes (from Daily Pick to Forgotten in the list above) are shuffled with the daily seed, and the first `count` are used.
 
 **Reset time:** the seed is derived from the local calendar date (`YYYYMMDD`). The selection resets at **local midnight** — when the device clock rolls over to a new day.
 
-**Use case:** hands-off mode — let the plugin decide what to surface each day without any configuration.

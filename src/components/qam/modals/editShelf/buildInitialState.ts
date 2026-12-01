@@ -1,10 +1,8 @@
-// Initial form-state derivation for EditShelfModal. Extracted from
-// the component body to keep the file under 1000 lines and to make
-// the shape inspectable independently of React.
 import type { Shelf, FilterGroup } from '../../../../types';
 import { normalizeFilter, getEffectiveFilterGroup } from '../../../../domain/settings';
-import type { EditableShelfState } from './types';
+import type { EditableShelfState, SourceOrder } from './types';
 import { V3_SOURCE_OPTIONS, type SourceType } from './constants';
+import { DISCOUNT_BADGE_MODES, isDiscountBadgeMode } from '../../../shelf/discountBadge';
 
 type Ctx = {
   shelf: Shelf;
@@ -14,24 +12,16 @@ type Ctx = {
   externalSources: ReadonlyArray<{ id: string }>;
 };
 
-/* Composite shelves load by promoting `sources[0]` into the primary
-   fields; remaining children populate `additionalSources`. Older saves
-   carried a single composite-level childFilter slot — when present,
-   propagate it onto each online child so the per-child editor matches
-   what the resolver actually applies. */
+// A composite-level childFilter from older saves stays on the shelf as saved, never copied onto the sources.
 function hydrateCompositeChildren(shelf: Shelf): any[] {
   if (shelf.source.type !== 'composite') return [];
-  const compositeChildren: any[] = Array.isArray((shelf.source as any).sources)
-    ? (shelf.source as any).sources : [];
-  const legacyChildFilter = (shelf.source as any).childFilter;
-  const hasLegacy = legacyChildFilter && Array.isArray(legacyChildFilter.items) && legacyChildFilter.items.length > 0;
-  if (!hasLegacy) return compositeChildren;
-  return compositeChildren.map((c: any) => {
-    if (c?.type !== 'wishlist' && c?.type !== 'store') return c;
-    const existing = c.childFilter;
-    if (existing && Array.isArray(existing.items) && existing.items.length > 0) return c;
-    return { ...c, childFilter: legacyChildFilter };
-  });
+  return Array.isArray((shelf.source as any).sources) ? (shelf.source as any).sources : [];
+}
+
+function compositeGroup(shelf: Shelf, key: 'childFilter' | 'postFilter'): FilterGroup | undefined {
+  if (shelf.source.type !== 'composite') return undefined;
+  const group = (shelf.source as any)[key];
+  return group && Array.isArray(group.items) && group.items.length > 0 ? group : undefined;
 }
 
 function deriveInitialTab(_shelf: Shelf, mode: 'create' | 'edit', primarySource: any, platformTabs: ReadonlyArray<{ id: string }>): string {
@@ -97,10 +87,20 @@ function readHideFlags(shelf: Shelf): Record<typeof HIDE_FLAG_KEYS[number], bool
   return out;
 }
 
+function keepsSourceOrder(shelf: Shelf): boolean {
+  return shelf.source.type === 'builtin' || shelf.source.type === 'smart';
+}
+
+function readPrimaryOrder(shelf: Shelf, primarySource: any): SourceOrder | undefined {
+  if (shelf.source.type !== 'composite') return undefined;
+  const { sort, sortReverse, limit, manualOrder } = primarySource ?? {};
+  return sort === undefined && sortReverse === undefined && !limit ? undefined : { sort, sortReverse, limit: limit || undefined, manualOrder };
+}
+
 function readSortFields(shelf: Shelf) {
   const s = shelf as any;
   return {
-    sort: s.sort ?? 'alphabetical',
+    sort: s.sort ?? (keepsSourceOrder(shelf) ? 'source_order' : 'alphabetical'),
     sortReverse: s.sortReverse ?? false,
     manualBaseSort: s.manualBaseSort ?? 'alphabetical',
     manualBaseSortReverse: s.manualBaseSortReverse ?? false,
@@ -119,12 +119,10 @@ function readOwnedToggles(primarySource: any) {
 const POS3 = ['left', 'center', 'right'] as const;
 const ALIGN3 = ['top', 'center', 'bottom'] as const;
 
-// Keep `v` if it's one of `allowed`, else fall back to `def`.
 function pickOr<T extends string>(v: any, allowed: readonly T[], def: T): T {
   return (allowed as readonly string[]).includes(v) ? (v as T) : def;
 }
 
-// A finite number clamped to [min, max], else `def`.
 function numOr(v: any, min: number, max: number, def: number): number {
   return typeof v === 'number' ? Math.max(min, Math.min(max, v)) : def;
 }
@@ -146,6 +144,8 @@ function readVisualFlags(shelf: Shelf) {
     logoSize: numOr(s.logoSize, 50, 200, 100),
     logoTopOffset: numOr(s.logoTopOffset, -50, 100, 20),
     iconVerticalAlign: pickOr(s.iconVerticalAlign, ALIGN3, 'top'),
+    discountBadgeMode: pickOr(s.discountBadgeMode, DISCOUNT_BADGE_MODES, 'percent'),
+    discountBadgeFocusMode: isDiscountBadgeMode(s.discountBadgeFocusMode) ? s.discountBadgeFocusMode : null,
     shelfTitlePosition: pickOr(s.shelfTitlePosition, POS3, 'left'),
     gameNamePosition: pickOr(s.gameNamePosition, POS3, 'left'),
     playtimePosition: pickOr(s.playtimePosition, POS3, 'left'),
@@ -182,6 +182,10 @@ function deriveBuiltinSourceId(primarySource: any): string {
   return fallback;
 }
 
+function deriveSmartMode(primarySource: any): string {
+  return primarySource?.type === 'smart' ? String(primarySource.mode ?? '') : '';
+}
+
 function readCompositeCombine(shelf: Shelf): 'union' | 'intersection' {
   if (shelf.source.type !== 'composite') return 'union';
   return (shelf.source as any).combine === 'intersection' ? 'intersection' : 'union';
@@ -206,14 +210,18 @@ export function buildInitialShelfState(ctx: Ctx): EditableShelfState {
     tab: deriveInitialTab(shelf, mode, primarySource, platformTabs),
     externalSourceId: deriveExternalSourceId(primarySource, externalSources),
     builtinSourceId: deriveBuiltinSourceId(primarySource),
+    smartMode: deriveSmartMode(primarySource),
     filter: initialFilter,
     filterGroup: getEffectiveFilterGroup(initialFilter),
     ...readSortFields(shelf),
+    primaryOrder: readPrimaryOrder(shelf, primarySource),
     limit: shelf.limit,
     ...readVisualFlags(shelf),
     ...readHideFlags(shelf),
     ...readOwnedToggles(primarySource),
     childFilterGroup: deriveInitialChildFilterGroup(shelf, primarySource),
+    postFilterGroup: compositeGroup(shelf, 'postFilter') ?? { mode: 'and', items: [] },
+    legacyCompositeChildFilter: compositeGroup(shelf, 'childFilter'),
     compositeCombine: readCompositeCombine(shelf),
     additionalSources: hydratedCompositeChildren.slice(1) as any[],
     syntheticCards: readSyntheticCards(shelf),

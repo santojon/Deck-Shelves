@@ -11,8 +11,8 @@ vi.mock("../../store/settingsStore", () => ({
   saveSettings: (n: any) => { saved.push(n); store.current = n; return Promise.resolve(true); },
   subscribeSettings: () => () => {},
 }));
-vi.mock("../../runtime/host/ownerGuard", () => ({ isHomeOwner: () => true }));
-vi.mock("../../runtime/notify", () => ({ notifyUser: () => {} }));
+const toasts: string[] = [];
+vi.mock("../../runtime/notify", () => ({ notifyUser: (_t: string, body: string) => { toasts.push(body); } }));
 vi.mock("../../i18n", () => ({ default: { t: (k: string) => k } }));
 vi.mock("../../qa/harness", () => ({ get qaOverrideActive() { return qa.active; } }));
 vi.mock("../../runtime/steamAccount", () => ({
@@ -30,7 +30,6 @@ function cloudDoc(settings: any): string {
   return JSON.stringify({ updatedAt: 1000, settings });
 }
 
-// Real time: the last-synced stamp lands behind a 200 ms verify delay.
 async function settle(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 300));
 }
@@ -58,6 +57,39 @@ describe("cloud sync on an empty device", () => {
     expect(saved[0].shelves.map((s: any) => s.id)).toEqual(["s1"]);
   });
 
+  it("tells the user when it adopts something they can see, and stays quiet when only the clocks moved", async () => {
+    toasts.length = 0;
+    store.current = { cloudSyncEnabled: true, shelves: [], smartShelves: [], preferencesUpdatedAt: 0 };
+    cloud.raw = cloudDoc({ shelves: [SHELF], smartShelves: [], preferencesUpdatedAt: 900 });
+    let mod = await import("../../runtime/cloudSync");
+    let dispose = mod.installCloudSync();
+    await settle();
+    dispose();
+    expect(toasts).toEqual(["cloud_sync_applied"]);
+
+    toasts.length = 0; saved.length = 0; vi.resetModules();
+    store.current = { cloudSyncEnabled: true, shelves: [{ ...SHELF, updatedAt: 400 }], smartShelves: [], preferencesUpdatedAt: 0 };
+    cloud.raw = cloudDoc({ shelves: [SHELF], smartShelves: [], preferencesUpdatedAt: 900 });
+    mod = await import("../../runtime/cloudSync");
+    dispose = mod.installCloudSync();
+    await settle();
+    dispose();
+    expect(saved.length).toBeGreaterThan(0);
+    expect(toasts).toEqual([]);
+  });
+
+  it("stays quiet when the cloud holds false fields the local copy leaves out", async () => {
+    toasts.length = 0;
+    store.current = { cloudSyncEnabled: true, shelves: [SHELF], smartShelves: [], preferencesUpdatedAt: 900 };
+    cloud.raw = cloudDoc({ shelves: [{ ...SHELF, heroEnabled: false, sortReverse: [false] }], smartShelves: [], preferencesUpdatedAt: 900 });
+    const { installCloudSync } = await import("../../runtime/cloudSync");
+    const dispose = installCloudSync();
+    await settle();
+    dispose();
+    expect(toasts).toEqual([]);
+    expect(store.current.shelves[0]).toEqual(SHELF);
+  });
+
   it("never pushes an empty snapshot when the cloud is empty too", async () => {
     store.current = { cloudSyncEnabled: true, shelves: [], smartShelves: [], preferencesUpdatedAt: 0 };
     cloud.raw = null;
@@ -71,7 +103,6 @@ describe("cloud sync on an empty device", () => {
 
   it("stamps the last-synced time when it adopts a cloud copy it did not need to rewrite", async () => {
     store.current = { cloudSyncEnabled: true, shelves: [], smartShelves: [], preferencesUpdatedAt: 0 };
-    // Every synced list present, as a real settings document always has them.
     cloud.raw = cloudDoc({ shelves: [SHELF], smartShelves: [], preferencesUpdatedAt: 900, syncTombstones: {}, savedFilters: [], savedSmartFilters: [], profiles: [] });
     const { installCloudSync } = await import("../../runtime/cloudSync");
     const dispose = installCloudSync();
@@ -80,6 +111,33 @@ describe("cloud sync on an empty device", () => {
     expect(cloud.writes).toEqual([]);
     expect(saved[0].shelves.map((s: any) => s.id)).toEqual(["s1"]);
     expect(saved[saved.length - 1].cloudSyncLastSyncedAt).toBe(1000);
+  });
+});
+
+describe("cloud sync with a deletion mark past its lifetime", () => {
+  beforeEach(() => {
+    saved.length = 0; cloud.writes.length = 0;
+    (globalThis as any).SteamClient = {
+      RoamingStorage: {
+        GetString: async () => cloud.raw ?? "",
+        SetString: async (_k: string, v: string) => { cloud.writes.push(v); cloud.raw = v; },
+      },
+    };
+    vi.resetModules();
+  });
+
+  it("neither brings the expired mark back locally nor keeps it in the cloud, so the next round has nothing to do", async () => {
+    const old = Date.now() - 61 * 24 * 60 * 60 * 1000;
+    const base = { shelves: [SHELF], smartShelves: [], savedFilters: [], savedSmartFilters: [], profiles: [], preferencesUpdatedAt: 900 };
+    store.current = { cloudSyncEnabled: true, ...base, syncTombstones: {} };
+    cloud.raw = cloudDoc({ ...base, syncTombstones: { gone: old } });
+    const { installCloudSync } = await import("../../runtime/cloudSync");
+    const dispose = installCloudSync();
+    await settle();
+    dispose();
+    expect(saved.some((s) => s.syncTombstones && "gone" in s.syncTombstones)).toBe(false);
+    expect(store.current.syncTombstones).toEqual({});
+    expect(JSON.parse(cloud.raw as string).settings.syncTombstones).toEqual({});
   });
 });
 
@@ -100,7 +158,6 @@ describe("cloud sync while a profile is active", () => {
       cloudSyncEnabled: true, shelves: [SHELF], smartShelves: [], savedFilters: [], savedSmartFilters: [], profiles: [HANDHELD],
       activeProfileName: "Handheld", showBadges: false, preferencesUpdatedAt: 100, syncTombstones: {},
     };
-    // The other device runs the same profile: its look is adopted and folded into it.
     cloud.raw = cloudDoc({
       shelves: [SHELF, SHELF_B], smartShelves: [], savedFilters: [], savedSmartFilters: [], profiles: [HANDHELD],
       showBadges: true, preferencesUpdatedAt: 900, syncTombstones: {}, syncActiveProfile: "Handheld",
@@ -139,17 +196,17 @@ describe("cloud sync while a profile is active", () => {
     dispose();
     const adopted = saved[0];
     expect(adopted.activeProfileName).toBe("Handheld");
-    expect(adopted.showBadges).toBe(false); // the other device's look stays there
+    expect(adopted.showBadges).toBe(false);
     expect(adopted.preferencesUpdatedAt).toBe(100);
-    expect(adopted.shelves.map((s: any) => s.id).sort()).toEqual(["s1", "s2", "s3"]); // lists still merge
-    expect(adopted.profiles[0].snapshot.showBadges).toBe(false); // nothing folded into Handheld
+    expect(adopted.shelves.map((s: any) => s.id).sort()).toEqual(["s1", "s2", "s3"]);
+    expect(adopted.profiles[0].snapshot.showBadges).toBe(false);
     expect(adopted.profiles[0].updatedAt).toBe(10);
     expect(adopted.syncActiveProfile).toBeUndefined();
     expect(cloud.writes).toHaveLength(1);
     const pushed = JSON.parse(cloud.writes[0]).settings;
-    expect(pushed.showBadges).toBe(true); // the cloud keeps the Showcase look...
+    expect(pushed.showBadges).toBe(true);
     expect(pushed.preferencesUpdatedAt).toBe(900);
-    expect(pushed.syncActiveProfile).toBe("Showcase"); // ...under its own profile name
+    expect(pushed.syncActiveProfile).toBe("Showcase");
     expect(pushed.shelves.map((s: any) => s.id).sort()).toEqual(["s1", "s2", "s3"]);
     expect(pushed.activeProfileName).toBeUndefined();
   });
@@ -217,7 +274,6 @@ describe("cloud sync and a copy a QA build pushed", () => {
 
   it("never merges it and replaces it with this device's own settings", async () => {
     store.current = { cloudSyncEnabled: true, shelves: [SHELF_B], smartShelves: [], showBadges: false, preferencesUpdatedAt: 100, syncTombstones: {} };
-    // Newer clock and a shelf this device lacks: a plain copy would be adopted.
     cloud.raw = cloudDoc({ shelves: [SHELF], smartShelves: [], showBadges: true, preferencesUpdatedAt: 900, syncTombstones: {}, __dsQaOverride: true });
     const { installCloudSync } = await import("../../runtime/cloudSync");
     const dispose = installCloudSync();
@@ -247,7 +303,6 @@ describe("cloud sync in a QA session", () => {
   afterEach(() => { qa.active = false; });
 
   it("never reads, adopts or pushes the account's cloud copy", async () => {
-    // Fixture data that a merge would otherwise push into the account's copy.
     store.current = { cloudSyncEnabled: true, shelves: [SHELF_B], smartShelves: [], preferencesUpdatedAt: 900, __dsQaOverride: true };
     cloud.raw = cloudDoc({ shelves: [SHELF], smartShelves: [], preferencesUpdatedAt: 100 });
     const { installCloudSync } = await import("../../runtime/cloudSync");
@@ -287,7 +342,7 @@ describe("cloud sync after a Steam account switch", () => {
     await settle();
     dispose();
     expect(saved.length).toBeGreaterThan(0);
-    expect(account.synced).toBeGreaterThan(0); // the cloud copy now belongs to this account
+    expect(account.synced).toBeGreaterThan(0);
   });
 });
 

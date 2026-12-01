@@ -1,7 +1,6 @@
 import type { Settings, SmartShelf, SmartShelfMode } from "../../../types";
 import { createDefaultSmartShelf } from "../../../domain/defaults";
-import { writeJsonFile, readJsonFile } from "../../../settingsStore";
-import { createPreImportSnapshot } from "../../../store/settingsStore";
+import { writeJsonFile, readJsonFile, createPreImportSnapshot } from "../../../store/settingsStore";
 import { notify } from "../../../components/notify";
 
 export interface SmartShelfDeps {
@@ -10,9 +9,6 @@ export interface SmartShelfDeps {
   t: (key: string) => string;
 }
 
-/* Merge an imported settings/export JSON (raw or `{state}`-wrapped) onto the
-   current settings, copying only the smart-shelf fields that are present and
-   well-typed; null on parse error. */
 function applyImportedSmartShelves(s: Settings, raw: string): Settings | null {
   let parsed: any;
   try { parsed = JSON.parse(raw); } catch { return null; }

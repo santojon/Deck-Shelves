@@ -3,7 +3,6 @@ import { STEAM_EN, STEAM_PT_BR } from "../../fixtures/steamLocalizer";
 
 const host = vi.hoisted(() => ({ read: new Set<string>(), afterPatch: null as unknown }));
 
-// The module needs nothing from the adapter; the mock records every export read.
 vi.mock("../../../runtime/host/decky", () => new Proxy({
   get afterPatch() { return host.afterPatch; },
   MenuItem: function MenuItem() { return null; },
@@ -22,9 +21,8 @@ const ELEMENT = Symbol.for("react.transitional.element");
 const FRAGMENT = Symbol.for("react.fragment");
 const PREFIX = "ds-";
 const noop = () => {};
-const GLOBALS = Object.getOwnPropertyNames(globalThis); // before any test attaches
+const GLOBALS = Object.getOwnPropertyNames(globalThis);
 
-// Plain objects: the test runner's React freezes the elements it creates, Steam's does not (E11).
 const el = (type: unknown, props: Props = {}, key: string | null = null): El => ({ $$typeof: ELEMENT, type, key, ref: null, props });
 
 const isEl = (value: unknown): value is El => !!value && typeof value === "object" && (value as El).$$typeof === ELEMENT;
@@ -33,7 +31,6 @@ const isPlugin = (value: unknown): boolean => keyOf(value)?.startsWith(PREFIX) =
 const sameItems = (a: readonly unknown[], b: readonly unknown[]) => a.length === b.length && a.every((entry, i) => entry === b[i]);
 const hasRender = (type: unknown) => typeof type === "function" && typeof type.prototype?.render === "function";
 
-// Stand-ins for Steam's menu parts: the entry is a class, the others are functions (E10).
 const leafCalls = { count: 0 };
 class MenuItem { constructor() { leafCalls.count++; } render() { leafCalls.count++; return null; } }
 const leaf = () => function leaf() { leafCalls.count++; return null; };
@@ -63,7 +60,6 @@ function frozenExcept(value: unknown, except: unknown, seen = new Set<unknown>()
 const shallowEqual = (a: any, b: any): boolean =>
   a === b || (!!a && !!b && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every((key) => Object.is(a[key], b[key])));
 
-// Records reads below an observed output, by element level (each `children` hop is one level).
 const unwrapped = new WeakMap<object, object>();
 const unwrap = (value: unknown): unknown => (value && typeof value === "object" && unwrapped.get(value)) || value;
 
@@ -102,7 +98,6 @@ function makeSteam(options: SteamOptions = {}) {
   const built = new WeakMap<object, { steam: unknown[]; properties: unknown }>();
   const gameLists = new WeakSet<object>();
 
-  // The observer decorator (E6): a fixed own render on first render, and a shallow update check.
   function observer(cls: { prototype: any }, check = true): void {
     const proto = cls.prototype;
     const original = proto.render;
@@ -118,7 +113,6 @@ function makeSteam(options: SteamOptions = {}) {
     };
   }
 
-  // Steam's slot order (E3); other parties' entries sit before Properties (E5) or after it.
   function listFor(layout: Layout): unknown[] {
     const appid = layout.appid ?? 282800;
     const apps = Array.from({ length: layout.apps ?? 1 }, (_, i) => ({ appid: appid + i }));
@@ -153,7 +147,6 @@ function makeSteam(options: SteamOptions = {}) {
     return layout.recorder.wrap(output);
   }
 
-  // Every game menu class renders through the same menu component and body (E7).
   function gameClass() {
     class GameMenu {
       props: Props; state = null; output: unknown = null;
@@ -167,13 +160,11 @@ function makeSteam(options: SteamOptions = {}) {
   }
   const GameMenu = gameClass();
 
-  // Another party adds its entries on every body render, once, after Steam's last app-list slot.
   function addOthers(list: unknown[], others: unknown[]): void {
     if (others.every((entry) => list.includes(entry))) return;
     list.splice(list.map((entry) => (isEl(entry) ? entry.type : null)).lastIndexOf(AppsEntry) + 1, 0, ...others);
   }
 
-  // The body nests the very list first in a container (gamepad) or as its children (desktop), E7.
   class MenuBody {
     props: Props; state = null; rendered: unknown = null;
     constructor(props: Props) { counters.bodyNew++; this.props = props; }
@@ -189,13 +180,11 @@ function makeSteam(options: SteamOptions = {}) {
   }
 
   function Menu(props: Props) { counters.menuRender++; return el(MenuBody, { ...props, labelId: "menu-label" }); }
-  // Another type that renders Steam's menu component with the same props.
   function OtherMenu(props: Props) { return el(Menu, props); }
 
   observer(MenuBody, options.check !== false);
   if (options.newer) Object.assign(options.newer === "getDerivedStateFromProps" ? MenuBody : MenuBody.prototype, { [options.newer]: () => null });
 
-  // A small stand-in for React: mount, update check, forced update, unmount, fibers.
   function mount(element: unknown, mounted: any[], parent: Fiber | null): Fiber | null {
     if (!isEl(element) || !(hasRender(element.type) || element.type === Menu || element.type === OtherMenu)) return null;
     const fiber: Fiber = { type: element.type, key: element.key, memoizedProps: element.props, stateNode: null, child: null, return: parent, alternate: null };
@@ -207,7 +196,6 @@ function makeSteam(options: SteamOptions = {}) {
     return fiber;
   }
 
-  // Mounts a tree, then commits: componentDidMount runs children first, as in React.
   function mountAll(element: unknown, parent: Fiber | null = null): Fiber | null {
     const mounted: any[] = [];
     const fiber = mount(element, mounted, parent);
@@ -230,7 +218,6 @@ function makeSteam(options: SteamOptions = {}) {
     fiber.child = mountAll(output, fiber);
   }
 
-  // New props consult the update check; forced updates skip it (E6). Will-update runs before each re-render.
   function update(fiber: Fiber, next: Props, forced: boolean): void {
     const force = forced || fiber.pending === true;
     fiber.pending = false;
@@ -256,7 +243,6 @@ function makeSteam(options: SteamOptions = {}) {
     isGameList: (candidate: unknown) => gameLists.has(unwrap(candidate) as object),
     built: (list: unknown) => built.get(unwrap(list) as object)!,
     forceUpdate: (fiber: Fiber) => update(fiber, fiber.memoizedProps!, true),
-    // One render of both: the body gets the fresh list and has its own forced update pending.
     forceBoth: (game: Fiber) => { bodyOf(game).pending = true; update(game, game.memoizedProps!, true); },
     rerender: (fiber: Fiber) => update(fiber, { ...fiber.memoizedProps }, false),
     rerenderMenu: (game: Fiber) => update(menuOf(game), { ...menuOf(game).memoizedProps }, false),
@@ -276,7 +262,7 @@ function makeInputs(steam: Steam, settings: Settings = {}) {
   const events: GameMenuEntriesEvent[] = [];
   const contexts: GameMenuListContext[] = [];
   const provided: (readonly unknown[])[] = [];
-  const receivers = new Set<unknown>(); // the callbacks are methods, as a caller may write them
+  const receivers = new Set<unknown>();
   const state = { entries: (): unknown => pluginEntries(), fail: null as Callback | null };
   const failIf = (name: Callback) => { if (state.fail === name) throw new Error(name); };
   const sink = settings.sink ?? "record";
@@ -315,7 +301,6 @@ function setup(settings: Settings = {}, steamOptions: SteamOptions = {}) {
   return { steam, inputs, handle: attach(inputs.options) };
 }
 
-// One block: the separator (when made) and the entries, contiguous, before Properties or last.
 function expectBlock(list: readonly unknown[], entries: readonly unknown[] | undefined, properties: unknown, withSeparator = true): void {
   const size = (entries?.length ?? 0) + (withSeparator ? 1 : 0);
   const start = list.findIndex(isPlugin);
@@ -328,7 +313,6 @@ function expectBlock(list: readonly unknown[], entries: readonly unknown[] | und
   else expect(start + size).toBe(list.length);
 }
 
-// The rendered list of a game menu holds the latest entries before its Properties slot.
 const expectRendered = (steam: Steam, inputs: Inputs, game: Fiber) =>
   expectBlock(steam.renderedOf(game), inputs.last(), steam.built(steam.listOf(game)).properties);
 
@@ -340,7 +324,6 @@ function expectBlockKeys(list: readonly unknown[], properties: unknown): void {
   expect(list[start + keys.length]).toBe(properties);
 }
 
-// Steam's own elements (and other parties') keep their identity and order.
 const expectSteamKept = (list: readonly unknown[], steam: Steam, source: unknown) =>
   expect(sameItems(list.filter((entry) => !isPlugin(entry)), steam.built(source).steam.filter((entry) => !isPlugin(entry)))).toBe(true);
 
@@ -349,7 +332,6 @@ const steamOnly = (steam: Steam, game: Fiber) => sameItems(steam.renderedOf(game
 const protoSnapshot = (steam: Steam): unknown[] => [steam.GameMenu.prototype, steam.MenuBody.prototype].map((proto) =>
   Object.getOwnPropertyNames(proto).map((name) => ({ name, ...Object.getOwnPropertyDescriptor(proto, name) })));
 
-// The slots the module may change, and what each holds now.
 const slotsOf = (steam: Steam): [Props, string][] => [
   [steam.GameMenu.prototype, "render"], [steam.GameMenu.prototype, "componentDidMount"],
   [steam.MenuBody.prototype, "shouldComponentUpdate"], [steam.MenuBody.prototype, "UNSAFE_componentWillUpdate"], [steam.MenuBody.prototype, "render"],
@@ -358,7 +340,6 @@ const slotValues = (steam: Steam) => slotsOf(steam).map(([owner, name]) => Objec
 
 const firstGroup = (list: unknown[]) => list.find((entry) => isEl(entry) && entry.type === MenuGroup && !isPlugin(entry)) as El;
 
-// One pass of each outcome: placed, rejected, empty, failed.
 function allOutcomes(steam: Steam, inputs: Inputs, lists: unknown[][] = []): void {
   const placed = steam.open(steam.game({ installed: true }));
   const several = steam.open(steam.game({ apps: 2 }));
@@ -370,7 +351,6 @@ function allOutcomes(steam: Steam, inputs: Inputs, lists: unknown[][] = []): voi
   for (const game of [placed, several, empty, failed]) { lists.push(steam.renderedOf(game)); steam.close(game); }
 }
 
-// A working menu (so the body is known), then one failing callback on its update and on a new menu's first render.
 function failingRun(failing: Callback) {
   const steam = makeSteam();
   const inputs = makeInputs(steam);
@@ -391,7 +371,6 @@ function failingRun(failing: Callback) {
   return result;
 }
 
-// The two hosts' patch helpers (E12): one lets handler errors through, one catches them.
 function patchModel(catches: boolean) {
   return (object: Props, name: string, handler: (args: unknown[], result: unknown) => unknown) => {
     const original = object[name];
@@ -403,7 +382,7 @@ function patchModel(catches: boolean) {
   };
 }
 
-// Lets weak references settle (they hold until the current job ends), then forces full collections.
+// Weak references hold until the current job ends, so yield before each collection.
 async function collectGarbage(): Promise<void> {
   const node = (globalThis as { process?: { getBuiltinModule?: (id: string) => any } }).process;
   node?.getBuiltinModule?.("node:v8").setFlagsFromString("--expose-gc");
@@ -411,7 +390,6 @@ async function collectGarbage(): Promise<void> {
   for (let i = 0; i < 3; i++) { await new Promise((resolve) => setTimeout(resolve, 0)); gc(); }
 }
 
-// Ten menus with two passes each; weak references to what they rendered.
 function closedMenus(steam: Steam): WeakRef<object>[] {
   const refs: WeakRef<object>[] = [];
   for (let i = 0; i < 10; i++) {
@@ -434,7 +412,7 @@ afterEach(() => {
 });
 
 describe("installGameMenuEntries", () => {
-  it("U1 places the separator and the entries once, before Properties, in an installed game's gamepad menu", () => {
+  it("places the separator and the entries once, before Properties, in an installed game's gamepad menu", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true, inCollection: true }));
     const list = steam.listOf(game);
@@ -448,7 +426,7 @@ describe("installGameMenuEntries", () => {
     }
   });
 
-  it("U2 places the block the same way for other layouts, in the gamepad and desktop presentations", () => {
+  it("places the block the same way for other layouts, in the gamepad and desktop presentations", () => {
     const layouts: Layout[] = [{ installed: true }, { installed: false }, { appid: 4241608999, collections: false }, { appid: 1255560, primary: false, favourite: true, inCollection: true }];
     for (const desktop of [false, true]) {
       for (const layout of layouts) {
@@ -463,7 +441,7 @@ describe("installGameMenuEntries", () => {
     }
   });
 
-  it("U3 keeps one block before Properties through forced updates of the game menu, alone and in one render with its body", () => {
+  it("keeps one block before Properties through forced updates of the game menu, alone and in one render with its body", () => {
     for (const check of [true, false]) {
       const { steam, inputs, handle } = setup({}, { check });
       const game = steam.open(steam.game({ installed: true }));
@@ -481,7 +459,7 @@ describe("installGameMenuEntries", () => {
     }
   });
 
-  it("U4 keeps one block with the same keys while the body renders the same list again", () => {
+  it("keeps one block with the same keys while the body renders the same list again", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true }));
     const list = steam.listOf(game);
@@ -496,7 +474,7 @@ describe("installGameMenuEntries", () => {
     expectBlock(list, inputs.last(), steam.built(list).properties);
   });
 
-  it("U5 leaves submenu lists unchanged and keeps one block while submenus open and hide", () => {
+  it("leaves submenu lists unchanged and keeps one block while submenus open and hide", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true, inCollection: true }));
     const groups = steam.listOf(game).filter((entry): entry is El => isEl(entry) && entry.type === MenuGroup);
@@ -519,7 +497,7 @@ describe("installGameMenuEntries", () => {
     expect(types(passes(inputs.events))).toEqual(["placed"]);
   });
 
-  it("U6 replaces the entries of an earlier pass with the provider's new ones", () => {
+  it("replaces the entries of an earlier pass with the provider's new ones", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true }));
     expect(steam.renderedOf(game).map(keyOf)).toContain(`${PREFIX}a-item`);
@@ -529,7 +507,7 @@ describe("installGameMenuEntries", () => {
     expect(steam.renderedOf(game).map(keyOf).filter((key) => key?.startsWith(`${PREFIX}a-`))).toEqual([]);
   });
 
-  it("U7 removes an earlier block when the provider returns nothing to add", () => {
+  it("removes an earlier block when the provider returns nothing to add", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true }));
     const list = steam.listOf(game);
@@ -546,7 +524,7 @@ describe("installGameMenuEntries", () => {
     expectSteamKept(list, steam, list);
   });
 
-  it("U8 puts the block last when the list has no Properties slot", () => {
+  it("puts the block last when the list has no Properties slot", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ kiosk: true }));
     expect(steam.built(steam.listOf(game)).properties).toBe(false);
@@ -554,7 +532,7 @@ describe("installGameMenuEntries", () => {
     expectSteamKept(steam.renderedOf(game), steam, steam.listOf(game));
   });
 
-  it("U9 puts the block after other parties' entries that sit before Properties", () => {
+  it("puts the block after other parties' entries that sit before Properties", () => {
     const { steam, inputs } = setup();
     const others = [item("other-a"), otherFragment("other-b")];
     const game = steam.open(steam.game({ installed: true, before: () => others }));
@@ -566,7 +544,7 @@ describe("installGameMenuEntries", () => {
     expectSteamKept(rendered, steam, steam.listOf(game));
   });
 
-  it("U10 keeps the block directly before Steam's Properties when other parties' elements follow it", () => {
+  it("keeps the block directly before Steam's Properties when other parties' elements follow it", () => {
     const { steam, inputs } = setup();
     const others = [item("other-c"), otherFragment("other-d")];
     const game = steam.open(steam.game({ installed: true, after: () => others }));
@@ -576,7 +554,7 @@ describe("installGameMenuEntries", () => {
     expectSteamKept(rendered, steam, steam.listOf(game));
   });
 
-  it("U11 leaves submenus, collection menus, the plugin's own menu and menus for several apps unchanged", () => {
+  it("leaves submenus, collection menus, the plugin's own menu and menus for several apps unchanged", () => {
     const { steam, inputs } = setup();
     const warm = steam.open(steam.game({ installed: true }));
     const submenu = firstGroup(steam.listOf(warm)).props.children as unknown[];
@@ -605,7 +583,7 @@ describe("installGameMenuEntries", () => {
     expect(types(passes(inputs.events.slice(start)))).toEqual(["rejected"]);
   });
 
-  it("U12 contains a throwing check, provider, remover or separator maker", () => {
+  it("contains a throwing check, provider, remover or separator maker", () => {
     for (const failing of ["check", "provider", "remover", "separator"] as Callback[]) {
       const result = failingRun(failing);
       expect(result.threw).toBe(false);
@@ -614,7 +592,7 @@ describe("installGameMenuEntries", () => {
     }
   });
 
-  it("U13 gives the same outcomes under either host patch helper, and reads no host helper", () => {
+  it("gives the same outcomes under either host patch helper, and reads no host helper", () => {
     const results: unknown[] = [];
     for (const catches of [false, true]) {
       host.afterPatch = patchModel(catches);
@@ -624,7 +602,7 @@ describe("installGameMenuEntries", () => {
     expect([...host.read]).toEqual([]);
   });
 
-  it("U14 completes every step as without a sink when the event sink throws", () => {
+  it("completes every step as without a sink when the event sink throws", () => {
     const run = (sink: "throw" | "none") => {
       const steam = makeSteam();
       const inputs = makeInputs(steam, { sink });
@@ -640,7 +618,7 @@ describe("installGameMenuEntries", () => {
     expect(run("throw")).toEqual(run("none"));
   });
 
-  it("U15 changes only the accepted list of a deep-frozen render output", () => {
+  it("changes only the accepted list of a deep-frozen render output", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true, freeze: "output" }));
     for (let i = 0; i < 2; i++) {
@@ -654,7 +632,7 @@ describe("installGameMenuEntries", () => {
     expect(types(passes(inputs.events))).toEqual(["placed", "placed"]);
   });
 
-  it("U16 reports failed and leaves a frozen accepted list unchanged", () => {
+  it("reports failed and leaves a frozen accepted list unchanged", () => {
     const { steam, inputs } = setup();
     const game = steam.open(steam.game({ installed: true, freeze: "list" }));
     expect(sameItems(steam.listOf(game), steam.built(steam.listOf(game)).steam)).toBe(true);
@@ -663,7 +641,7 @@ describe("installGameMenuEntries", () => {
     expect(types(passes(inputs.events))).toEqual(["failed", "failed"]);
   });
 
-  it("U17 places the block the same way in two languages without reading function source", () => {
+  it("places the block the same way in two languages without reading function source", () => {
     const watched = new Set<unknown>();
     const original = Function.prototype.toString;
     let sourceReads = 0;
@@ -689,7 +667,7 @@ describe("installGameMenuEntries", () => {
     expect(sourceReads).toBe(0);
   });
 
-  it("U18 bounds each pass: check calls, callback calls and read depth", () => {
+  it("bounds each pass: check calls, callback calls and read depth", () => {
     const steam = makeSteam();
     const inputs = makeInputs(steam);
     const perPass: (Calls & { type: string })[] = [];
@@ -735,7 +713,7 @@ describe("installGameMenuEntries", () => {
     expect([...inputs.receivers]).toEqual([undefined]);
   });
 
-  it("U19 schedules no timers, adds no listeners or globals and logs nothing", () => {
+  it("schedules no timers, adds no listeners or globals and logs nothing", () => {
     vi.useFakeTimers();
     const listeners = vi.spyOn(EventTarget.prototype, "addEventListener");
     const frames = vi.fn();
@@ -759,7 +737,7 @@ describe("installGameMenuEntries", () => {
     for (const log of logs) expect(log).not.toHaveBeenCalled();
   });
 
-  it("U20 returns the same handle for the same class, never calls the second inputs, and attaches another class on its own", () => {
+  it("returns the same handle for the same class, never calls the second inputs, and attaches another class on its own", () => {
     const scenario = (steam: Steam, inputs: Inputs) => {
       const game = steam.open(steam.game({ installed: true }));
       steam.forceUpdate(game);
@@ -783,7 +761,7 @@ describe("installGameMenuEntries", () => {
     expectRendered(steam, first, steam.open(steam.game({ installed: true })));
   });
 
-  it("U21 refuses unusable inputs without changing anything or throwing", () => {
+  it("refuses unusable inputs without changing anything or throwing", () => {
     const steam = makeSteam();
     const before = protoSnapshot(steam);
     class NoRender {}
@@ -805,7 +783,6 @@ describe("installGameMenuEntries", () => {
     expect(installGameMenuEntries(undefined as unknown as GameMenuEntriesOptions)).toBeNull();
     expect(protoSnapshot(steam)).toEqual(before);
     expect(names()).toEqual(fixtures);
-    // A class whose second slot cannot be replaced: the first one is put back.
     class Locked { render() { return null; } }
     Object.defineProperty(Locked.prototype, "componentDidMount", { value: noop, writable: false, configurable: false });
     const descriptors = () => Object.getOwnPropertyNames(Locked.prototype).map((name) => Object.getOwnPropertyDescriptor(Locked.prototype, name));
@@ -816,7 +793,7 @@ describe("installGameMenuEntries", () => {
     expect(descriptors()).toEqual(lockedBefore);
   });
 
-  it("U22 calls, constructs and renders nothing while attaching", () => {
+  it("calls, constructs and renders nothing while attaching", () => {
     const steam = makeSteam();
     const inputs = makeInputs(steam);
     leafCalls.count = 0;
@@ -828,7 +805,7 @@ describe("installGameMenuEntries", () => {
     expect(types(inputs.events)).toEqual(["installed"]);
   });
 
-  it("U23 puts every changed slot back and places nothing after detaching", () => {
+  it("puts every changed slot back and places nothing after detaching", () => {
     for (const options of [{}, { didMount: false, check: false }, { newer: "getDerivedStateFromProps" }, { newer: "getSnapshotBeforeUpdate" }] as SteamOptions[]) {
       const steam = makeSteam(options);
       const before = protoSnapshot(steam);
@@ -847,7 +824,6 @@ describe("installGameMenuEntries", () => {
       for (const game of [open, later]) expect(steam.renderedOf(game).some(isPlugin)).toBe(false);
       expect(types(inputs.events).slice(-1)).toEqual(["uninstalled"]);
     }
-    // Two game classes share the body; detaching in attach order still puts its slots back.
     const steam = makeSteam();
     const before = protoSnapshot(steam);
     const Other = steam.gameClass();
@@ -860,7 +836,7 @@ describe("installGameMenuEntries", () => {
     expect(protoSnapshot(steam)).toEqual(before);
   });
 
-  it("U24 leaves third-party wrappers in place and working when detaching", () => {
+  it("leaves third-party wrappers in place and working when detaching", () => {
     const { steam, handle } = setup();
     steam.close(steam.open(steam.game({ installed: true })));
     const slots = slotsOf(steam);
@@ -881,7 +857,7 @@ describe("installGameMenuEntries", () => {
     expect(steam.counters.gameMounted).toBe(mounted + 1);
   });
 
-  it("U25 ignores a second detach and attaches again like the first time", () => {
+  it("ignores a second detach and attaches again like the first time", () => {
     const { steam, inputs, handle } = setup();
     handle.uninstall();
     expect(() => handle.uninstall()).not.toThrow();
@@ -892,14 +868,13 @@ describe("installGameMenuEntries", () => {
     expectRendered(steam, inputs, game);
     steam.forceUpdate(game);
     expectRendered(steam, inputs, game);
-    // A provider that detaches during a pass gets nothing placed.
     inputs.state.entries = () => { again.uninstall(); return pluginEntries(); };
     steam.forceUpdate(game);
     expect(steam.renderedOf(game).some(isPlugin)).toBe(false);
     expect(types(inputs.events).slice(-2)).toEqual(["uninstalled", "failed"]);
   });
 
-  it("U26 keeps one block with two independent copies attached to the same class", async () => {
+  it("keeps one block with two independent copies attached to the same class", async () => {
     vi.resetModules();
     const one = await import("../../../core/menu/gameMenuEntries");
     vi.resetModules();
@@ -919,7 +894,7 @@ describe("installGameMenuEntries", () => {
     }
   });
 
-  it("U27 leaves a menu rendered before attaching with at most one block and gives the next menu one", () => {
+  it("leaves a menu rendered before attaching with at most one block and gives the next menu one", () => {
     const steam = makeSteam();
     const inputs = makeInputs(steam);
     const old = steam.open(steam.game({ installed: true }));
@@ -936,7 +911,7 @@ describe("installGameMenuEntries", () => {
     atMostOne();
   });
 
-  it("U28 replaces plugin elements left at the end and from an earlier pass with one block", () => {
+  it("replaces plugin elements left at the end and from an earlier pass with one block", () => {
     const { steam, inputs } = setup();
     const stale = () => [item(`${PREFIX}stale-1`), group([], `${PREFIX}stale-2`)];
     const game = steam.open(steam.game({ installed: true, after: stale }));
@@ -949,7 +924,7 @@ describe("installGameMenuEntries", () => {
     expectRendered(steam, inputs, game);
   });
 
-  it("U29 places the provider's very elements as direct elements, in its order", () => {
+  it("places the provider's very elements as direct elements, in its order", () => {
     for (const variant of ["separator", "none", "not functions"]) {
       const steam = makeSteam();
       const inputs = makeInputs(steam, { separator: variant === "separator" });
@@ -965,7 +940,7 @@ describe("installGameMenuEntries", () => {
     }
   });
 
-  it("U30 reports attach, one outcome per pass and detach, in order", () => {
+  it("reports attach, one outcome per pass and detach, in order", () => {
     const { steam, inputs, handle } = setup();
     vi.spyOn(performance, "now").mockReturnValueOnce(10).mockReturnValueOnce(12.5);
     allOutcomes(steam, inputs);
@@ -975,7 +950,7 @@ describe("installGameMenuEntries", () => {
     for (const event of passes(inputs.events)) expect((event as { ms: number }).ms).toBeGreaterThanOrEqual(0);
   });
 
-  it("U31 causes no render, forced update or remount of its own", () => {
+  it("causes no render, forced update or remount of its own", () => {
     const run = (attached: boolean) => {
       const steam = makeSteam();
       if (attached) attach(makeInputs(steam).options);
@@ -989,7 +964,7 @@ describe("installGameMenuEntries", () => {
     expect(run(true)).toEqual(run(false));
   });
 
-  it("U32 keeps nothing of closed menus alive, attached or detached", async () => {
+  it("keeps nothing of closed menus alive, attached or detached", async () => {
     const steam = makeSteam();
     const seen: string[] = [];
     const handle = attach({
@@ -1010,7 +985,7 @@ describe("installGameMenuEntries", () => {
     expect(seen.filter((type) => PASS_TYPES.has(type))).toHaveLength(20);
   });
 
-  it("U33 keeps one block when the menu body mounts again inside an open menu with a fresh list", () => {
+  it("keeps one block when the menu body mounts again inside an open menu with a fresh list", () => {
     const others = [item("other-a"), otherFragment("other-b")];
     const { steam, inputs } = setup({}, { others });
     let renders = 0;

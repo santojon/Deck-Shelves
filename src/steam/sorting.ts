@@ -1,11 +1,10 @@
 import type { SteamHostWindow } from "./internals";
-import { applyExternalSort, hasExternalSortOption, toPublicAppMeta } from "../core/pluginApi";
+import { applyExternalSort, hasExternalSortOption, isInternalSortOption, toPublicAppMeta } from "../core/pluginApi";
 import { getSteamWindows } from "./steamAccess";
 import { type AppOverview, appIdOf, appNameOf, compareByAdded, lastPlayedOf } from "./appOverview";
+import { SORT_V3_COMPARATORS } from "./v3Extensions";
 
-/* Shelf ordering: the per-key comparators, multi-key and price sorts, the stable random shuffle, and the manual order. */
-
-// Random sort is stable for 24h per unique game set to avoid constant reshuffling.
+// Stable for 24h per game set to avoid constant reshuffling.
 const RANDOM_SORT_TTL = 24 * 60 * 60 * 1000;
 
 export function hashIdSet(ids: number[]): string {
@@ -16,8 +15,6 @@ export function hashIdSet(ids: number[]): string {
 }
 
 export function stableShuffleIds(ids: number[], cacheKey: string, shelfId?: string): number[] {
-  // Per-shelf namespacing so two shelves with the same id set get
-  // independent shuffles; legacy global key when shelfId is omitted.
   const lsKey = shelfId ? `ds-random-${shelfId}-${cacheKey}` : `ds-random-${cacheKey}`;
   try {
     const raw = localStorage.getItem(lsKey);
@@ -52,9 +49,7 @@ export function invalidateRandomSortCache(shelfId?: string): void {
 
 export function applyManualOrder(ids: number[], manualOrder?: number[], hiddenAppIds?: number[]): number[] {
   if (!manualOrder?.length) return ids;
-  // In-source entries lead (drag-order); source items not drag-ordered
-  // follow; entries the source doesn't cover (e.g. via "Add to shelf"
-  // menu) go at the end. Hidden entries dropped from both branches.
+  // Drag-ordered entries first, then the rest of the source, then entries the source doesn't cover.
   const hidden = hiddenAppIds?.length ? new Set(hiddenAppIds) : null;
   const idSet = new Set(ids);
   const inSource: number[] = [];
@@ -71,9 +66,19 @@ export function applyManualOrder(ids: number[], manualOrder?: number[], hiddenAp
   return [...inSource, ...rest, ...notInSource];
 }
 
-// Comparator for a single sort key. Returns null for `manual`/`random`
-// so the multi-key path drops them. Price keys use the pre-warmed
-// priceMap passed in by the caller.
+// Games placed by hand can sit past the limit in the base order, so the source is read that far before the cut.
+export function manualResolveLimit(limit: number, manualOrder?: number[]): number {
+  return limit + (manualOrder?.length ?? 0);
+}
+
+// One source of a multi-source shelf, ordered by hand: its placed games first, then the rest in the
+// order given. A placed game the source no longer has drops out.
+export function applySourceManualOrder(ids: number[], placed?: number[]): number[] {
+  if (!placed?.length) return ids;
+  const present = new Set(ids);
+  return applyManualOrder(ids, placed.filter((id) => present.has(id)));
+}
+
 type PriceMap = ReadonlyMap<number, { price: number; originalPrice: number; discount: number }>;
 
 type Cmp = (a: AppOverview, b: AppOverview) => number;
@@ -90,6 +95,29 @@ const KEY_COMPARATOR_BUILDERS: Record<string, () => Cmp> = {
   deck_compat: () => (a, b) => (b.deck_compatibility_category ?? 0) - (a.deck_compatibility_category ?? 0),
   controller_support: () => (a, b) => (b.controller_support ?? 0) - (a.controller_support ?? 0),
 };
+
+// Looked up per call: the catalog module sits in an import cycle with this one.
+function v3Comparator(key: string): Cmp | undefined {
+  return SORT_V3_COMPARATORS[key];
+}
+
+const PRICE_KEYS: ReadonlySet<string> = new Set(["price_low", "discount_high", "original_price_high"]);
+
+const ORDER_ONLY_KEYS: ReadonlySet<string> = new Set(["alphabetical", "manual", "random", "source_order"]);
+
+export function hasSortComparator(key: string): boolean {
+  return key in KEY_COMPARATOR_BUILDERS || !!v3Comparator(key);
+}
+
+// A plugin's key: built-in entries sit in the same registry with a stub sort.
+export function isPluginSortKey(key: string): boolean {
+  return hasExternalSortOption(key) && !isInternalSortOption(key);
+}
+
+export function isSupportedSortKey(key: string): boolean {
+  if (ORDER_ONLY_KEYS.has(key) || PRICE_KEYS.has(key) || key in KEY_COMPARATOR_BUILDERS || v3Comparator(key)) return true;
+  return isPluginSortKey(key);
+}
 
 function priceComparator(key: string, priceMap: PriceMap): Cmp {
   if (key === "price_low") return (a, b) => {
@@ -113,26 +141,26 @@ const alphaCmp: Cmp = (a, b) =>
 function buildBaseComparator(key: string, priceMap?: PriceMap): Cmp {
   const builder = KEY_COMPARATOR_BUILDERS[key];
   if (builder) return builder();
-  if (key === "price_low" || key === "discount_high" || key === "original_price_high") {
-    return priceMap ? priceComparator(key, priceMap) : alphaCmp;
-  }
-  /* first-party Sort v3 comparators (v3Extensions.ts) aren't in
-     KEY_COMPARATOR_BUILDERS above — without this, any multi-key chain using a
-     v3-only id (most_friends_owning, owned_games, ...) silently degrades to alphabetical. */
-  try {
-    const { SORT_V3_COMPARATORS } = require("./v3Extensions") as typeof import("./v3Extensions");
-    const v3 = SORT_V3_COMPARATORS[key];
-    if (v3) return v3;
-  } catch { /* fall through */ }
-  // alphabetical OR unknown external key — degrade to alphabetical.
+  const v3 = v3Comparator(key);
+  if (v3) return v3;
+  if (PRICE_KEYS.has(key)) return priceMap ? priceComparator(key, priceMap) : alphaCmp;
   return alphaCmp;
 }
 
 function buildKeyComparator(key: string, isReversed: boolean, priceMap?: PriceMap): Cmp | null {
-  if (key === "manual" || key === "random") return null;
+  if (key === "manual" || key === "random" || key === "source_order") return null;
   const base = buildBaseComparator(key, priceMap);
   if (!isReversed) return base;
   return (a, b) => -base(a, b);
+}
+
+// In a chain, a plugin key compares games by their place in the order the plugin returns.
+function pluginComparator(key: string, isReversed: boolean, ids: number[], apps: AppOverview[]): Cmp | null {
+  const order = applyExternalSort(key, ids, apps.map(toPublicAppMeta));
+  if (!order) return null;
+  const place = new Map(order.map((id, i) => [id, i] as const));
+  const sign = isReversed ? -1 : 1;
+  return (a, b) => sign * ((place.get(appIdOf(a)) ?? 1e9) - (place.get(appIdOf(b)) ?? 1e9));
 }
 
 function readAppOverviewFromWindow(win: SteamHostWindow, id: number): AppOverview | null {
@@ -160,8 +188,7 @@ function buildSortByIdMap(all: AppOverview[]): Map<number, AppOverview> {
   return byId;
 }
 
-// Per-id raw lookup for ids missing from `all` — without this, owned
-// ids that fell out of the lean `all` would silently disappear.
+// Owned ids missing from the lean catalog would otherwise disappear.
 function hydrateAppsForSort(ids: number[], byId: Map<number, AppOverview>): AppOverview[] {
   return ids.map((id) => byId.get(id) ?? sortPoolLookup(id) ?? ({ appid: id } as unknown as AppOverview)) as AppOverview[];
 }
@@ -179,13 +206,13 @@ function applyMultiKeySort(
     return applySortToIds(ids, keys[0], all, shelfId, r, priceMap);
   }
   const comparators: ((a: AppOverview, b: AppOverview) => number)[] = [];
+  const apps = hydrateAppsForSort(ids, buildSortByIdMap(all));
   keys.forEach((k, i) => {
     const r = Array.isArray(reverse) ? !!reverse[i] : !!reverse;
-    const cmp = buildKeyComparator(k, r, priceMap);
+    const cmp = (isPluginSortKey(k) ? pluginComparator(k, r, ids, apps) : null) ?? buildKeyComparator(k, r, priceMap);
     if (cmp) comparators.push(cmp);
   });
   if (comparators.length === 0) return ids.slice();
-  const apps = hydrateAppsForSort(ids, buildSortByIdMap(all));
   apps.sort((a, b) => {
     for (const cmp of comparators) {
       const r = cmp(a, b);
@@ -214,6 +241,7 @@ const SINGLE_SORT_COMPARATORS: Record<string, AppComparator> = {
   deck_compat: (a, b) => (b.deck_compatibility_category ?? 0) - (a.deck_compatibility_category ?? 0),
   controller_support: (a, b) => (b.controller_support ?? 0) - (a.controller_support ?? 0),
   alphabetical: alphaCompare,
+  source_order: () => 0,
   price_low: alphaCompare,
   discount_high: alphaCompare,
   original_price_high: alphaCompare,
@@ -256,21 +284,12 @@ export function applySortToIds(
     if (keys.length === 0) return ids.slice();
     return applyMultiKeySort(ids, keys, all, shelfId, reverse, priceMap);
   }
-  // Normalise to a strict boolean — a `[false]` 1-element array is truthy.
+  // A `[false]` array is truthy.
   const reverseBool: boolean = Array.isArray(reverse) ? !!reverse[0] : !!reverse;
   const byId = buildSortByIdMap(all);
   const baseApps = hydrateAppsForSort(ids, byId);
-  // first-party Sort v3 comparators live in a
-  // sibling module; lookup runs before the external-or-random
-  // fallback so v3 ids take precedence over registered externals.
-  let v3Cmp: ((a: AppOverview, b: AppOverview) => number) | undefined;
-  try {
-    const { SORT_V3_COMPARATORS } = require("./v3Extensions") as typeof import("./v3Extensions");
-    v3Cmp = SORT_V3_COMPARATORS[sort];
-  } catch {}
-  const cmp = SINGLE_SORT_COMPARATORS[sort] ?? v3Cmp;
+  const cmp = SINGLE_SORT_COMPARATORS[sort] ?? v3Comparator(sort);
   let apps = cmp ? baseApps.slice().sort(cmp) : sortByExternalOrRandom(sort, ids, baseApps, byId, shelfId);
-  // Skip reverse for `manual` and `random`.
   if (reverseBool && sort !== "manual" && sort !== "random") apps = apps.reverse();
   return apps.map((a) => appIdOf(a)).filter(Number.isFinite);
 }

@@ -5,14 +5,11 @@ import { logInfo } from "../runtime/logger";
 
 const CACHE_KEY = "ds-update-check-v1";
 const RELEASES_URL = "https://api.github.com/repos/santojon/Deck-Shelves/releases/latest";
-// Beta channel lists ALL releases (incl. pre-releases) and picks the newest;
-// `/releases/latest` deliberately skips pre-releases for stable users.
+// `/releases/latest` skips pre-releases, so the beta channel lists all releases.
 const RELEASES_ALL_URL = "https://api.github.com/repos/santojon/Deck-Shelves/releases?per_page=30";
 const FETCH_TIMEOUT_MS = 5000;
 
-/* Read the opt-in beta channel from the settings cache without importing the
-   settings store (keeps updateNotifier free of UI coupling). Mirrors how the
-   hero code reads forceCssLoaderThemes. */
+// Read from the settings cache to avoid importing the settings store.
 function readBetaChannel(): boolean {
   try {
     const raw = (globalThis as any)?.localStorage?.getItem("deck-shelves-settings-cache-v3");
@@ -30,10 +27,10 @@ export interface UpdateCheckResult {
   currentVersion: string;
   latestVersion: string | null;
   releaseUrl: string | null;
-  /** Direct download URL for the release .zip asset (manual-install download). */
   assetUrl: string | null;
-  /** Bare filename of that asset, used as the download destination name. */
   assetName: string | null;
+  // The asset's `digest` from the release ("sha256:<hex>"); the download is refused without it.
+  assetDigest: string | null;
   checkedAt: number;
 }
 
@@ -43,6 +40,7 @@ interface CachedPayload {
   releaseUrl: string | null;
   assetUrl: string | null;
   assetName: string | null;
+  assetDigest: string | null;
 }
 
 interface ReleaseInfo {
@@ -50,9 +48,28 @@ interface ReleaseInfo {
   url: string | null;
   assetUrl: string | null;
   assetName: string | null;
+  assetDigest: string | null;
 }
 
 let inFlight: Promise<UpdateCheckResult> | null = null;
+let lastResult: UpdateCheckResult | null = null;
+const resultListeners = new Set<() => void>();
+
+// The last check's answer, for places that must not start a check of their own.
+export function getLastUpdateCheck(): UpdateCheckResult | null {
+  return lastResult;
+}
+
+export function subscribeUpdateCheck(listener: () => void): () => void {
+  resultListeners.add(listener);
+  return () => { resultListeners.delete(listener); };
+}
+
+function remember(result: UpdateCheckResult): UpdateCheckResult {
+  lastResult = result;
+  for (const listener of resultListeners) { try { listener(); } catch {} }
+  return result;
+}
 
 function readCache(key: string): CachedPayload | null {
   try {
@@ -66,6 +83,7 @@ function readCache(key: string): CachedPayload | null {
       releaseUrl: typeof parsed.releaseUrl === "string" ? parsed.releaseUrl : null,
       assetUrl: typeof parsed.assetUrl === "string" ? parsed.assetUrl : null,
       assetName: typeof parsed.assetName === "string" ? parsed.assetName : null,
+      assetDigest: typeof parsed.assetDigest === "string" ? parsed.assetDigest : null,
     };
   } catch {
     return null;
@@ -76,12 +94,10 @@ function writeCache(key: string, payload: CachedPayload): void {
   try { localStorage.setItem(key, JSON.stringify(payload)); } catch {}
 }
 
-/* SemVer precedence comparison, pre-release aware so a beta tester on
-   3.0.0-beta.2 is correctly offered 3.0.0 (release > pre-release) and
-   3.0.0-beta.3 (beta.3 > beta.2). Build metadata (`+sha`) is ignored. */
+// SemVer precedence, pre-release aware; build metadata is ignored.
 export function compareSemver(a: string, b: string): number {
   const parse = (v: string) => {
-    const s = v.replace(/^v/, "").split("+", 1)[0]; // strip build metadata
+    const s = v.replace(/^v/, "").split("+", 1)[0];
     const dash = s.indexOf("-");
     const core = dash >= 0 ? s.slice(0, dash) : s;
     const pre = dash >= 0 ? s.slice(dash + 1) : null;
@@ -94,19 +110,13 @@ export function compareSemver(a: string, b: string): number {
     if (xa > xb) return 1;
     if (xa < xb) return -1;
   }
-  // Numeric core equal: a release (no pre-release tag) outranks a pre-release.
   if (!A.pre && !B.pre) return 0;
   if (!A.pre) return 1;
   if (!B.pre) return -1;
   return comparePreRelease(A.pre, B.pre);
 }
 
-/* Compare two pre-release strings ('beta.2' vs 'rc.1') per SemVer §11: dot
-   identifiers compared left-to-right; numeric < alphanumeric; fewer
-   identifiers sorts lower when otherwise equal. alpha < beta < rc falls out of
-   the ASCII compare. */
-// Compare one dot-separated pre-release identifier per SemVer §11: a missing
-// identifier has lower precedence; numeric < alphanumeric; else lexical.
+// SemVer §11 pre-release ordering.
 function comparePreReleaseId(x: string | undefined, y: string | undefined): number {
   if (x === undefined) return -1;
   if (y === undefined) return 1;
@@ -128,13 +138,13 @@ function comparePreRelease(a: string, b: string): number {
   return 0;
 }
 
-const EMPTY_INFO: ReleaseInfo = { version: null, url: null, assetUrl: null, assetName: null };
+const EMPTY_INFO: ReleaseInfo = { version: null, url: null, assetUrl: null, assetName: null, assetDigest: null };
 
 function cachedInfo(c: CachedPayload): ReleaseInfo {
-  return { version: c.latestVersion, url: c.releaseUrl, assetUrl: c.assetUrl, assetName: c.assetName };
+  return { version: c.latestVersion, url: c.releaseUrl, assetUrl: c.assetUrl, assetName: c.assetName, assetDigest: c.assetDigest };
 }
 
-function buildResult(info: Pick<ReleaseInfo, "version" | "url" | "assetUrl" | "assetName">, ts: number): UpdateCheckResult {
+function buildResult(info: ReleaseInfo, ts: number): UpdateCheckResult {
   const current = (pkg as any).version ?? "0.0.0";
   const hasUpdate = !!(info.version && compareSemver(info.version, current) > 0);
   return {
@@ -144,25 +154,26 @@ function buildResult(info: Pick<ReleaseInfo, "version" | "url" | "assetUrl" | "a
     releaseUrl: info.url,
     assetUrl: info.assetUrl,
     assetName: info.assetName,
+    assetDigest: info.assetDigest,
     checkedAt: ts,
   };
 }
 
-/* Pick the first `.zip` asset off a release object's `assets[]` — the plugin
-   package the manual-update download saves to ~/Downloads. */
-function pickZipAsset(release: any): { assetUrl: string | null; assetName: string | null } {
+function digestOf(asset: any): string | null {
+  return typeof asset?.digest === "string" && asset.digest ? asset.digest : null;
+}
+
+function pickZipAsset(release: any): Pick<ReleaseInfo, "assetUrl" | "assetName" | "assetDigest"> {
   const assets = Array.isArray(release?.assets) ? release.assets : [];
   for (const a of assets) {
     const name = typeof a?.name === "string" ? a.name : "";
     if (!name.toLowerCase().endsWith(".zip")) continue;
     const url = typeof a?.browser_download_url === "string" ? a.browser_download_url : "";
-    if (url) return { assetUrl: url, assetName: name };
+    if (url) return { assetUrl: url, assetName: name, assetDigest: digestOf(a) };
   }
-  return { assetUrl: null, assetName: null };
+  return { assetUrl: null, assetName: null, assetDigest: null };
 }
 
-/* Normalize a single GitHub release object into ReleaseInfo, or null when it
-   is a draft / has no tag. Shared by the beta (array) and stable (single) paths. */
 function releaseInfoOf(r: any): ReleaseInfo | null {
   if (r?.draft) return null;
   const tag = typeof r?.tag_name === "string" ? r.tag_name.replace(/^v/, "") : null;
@@ -170,8 +181,6 @@ function releaseInfoOf(r: any): ReleaseInfo | null {
   return { version: tag, url: typeof r?.html_url === "string" ? r.html_url : null, ...pickZipAsset(r) };
 }
 
-/* Pick the highest-precedence non-draft release from the `/releases` array
-   (used by the beta channel, which includes pre-releases). */
 function pickNewestRelease(json: any): ReleaseInfo {
   if (!Array.isArray(json)) return EMPTY_INFO;
   let best: ReleaseInfo | null = null;
@@ -194,8 +203,6 @@ async function fetchLatest(beta: boolean): Promise<ReleaseInfo> {
     });
     if (!res.ok) return EMPTY_INFO;
     const json = await res.json();
-    // Beta: `/releases` returns an array (incl. pre-releases) — pick the
-    // highest-precedence non-draft tag. Stable: a single release object.
     return (beta ? pickNewestRelease(json) : releaseInfoOf(json)) ?? EMPTY_INFO;
   } catch {
     return EMPTY_INFO;
@@ -206,23 +213,18 @@ async function fetchLatest(beta: boolean): Promise<ReleaseInfo> {
 
 export async function checkForUpdate(): Promise<UpdateCheckResult> {
   const now = Date.now();
-  /* QA harness: when `qa:update-available` is on, skip the cache + network
-     entirely and surface a fake "newer release" so the QAM banner renders.
-     Lazy-required so prod builds don't ship the harness module (dead-code
-     elimination removes this block when __DEV__ compiles to false). */
+  // Lazy require so production builds don't ship the QA harness.
   if (__DEV__) {
     try {
       const { qaForcedUpdateResult } = require("../qa/harness");
       const forced = typeof qaForcedUpdateResult === "function" ? qaForcedUpdateResult() : null;
-      if (forced) return buildResult({ version: forced.latestVersion, url: forced.releaseUrl, assetUrl: forced.assetUrl ?? null, assetName: forced.assetName ?? null }, now);
+      if (forced) return remember(buildResult({ version: forced.latestVersion, url: forced.releaseUrl, assetUrl: forced.assetUrl ?? null, assetName: forced.assetName ?? null, assetDigest: forced.assetDigest ?? null }, now));
     } catch {}
   }
   const beta = readBetaChannel();
   const ck = cacheKeyFor(beta);
   const cached = readCache(ck);
-  // Cache only serves as offline fallback. Whenever online we ALWAYS probe
-  // the network so a release published mid-day shows up immediately — the
-  // previous 24h gate left users stale for up to a day after a release.
+  // The cache is only an offline fallback; online checks always hit the network.
   if (inFlight) return inFlight;
   inFlight = (async () => {
     try {
@@ -233,7 +235,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
       }
       const info = await fetchLatest(beta);
       if (info.version) {
-        writeCache(ck, { ts: Date.now(), latestVersion: info.version, releaseUrl: info.url, assetUrl: info.assetUrl, assetName: info.assetName });
+        writeCache(ck, { ts: Date.now(), latestVersion: info.version, releaseUrl: info.url, assetUrl: info.assetUrl, assetName: info.assetName, assetDigest: info.assetDigest });
         return buildResult(info, Date.now());
       }
       if (cached) return buildResult(cachedInfo(cached), cached.ts);
@@ -245,7 +247,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
     } finally {
       inFlight = null;
     }
-  })();
+  })().then(remember);
   return inFlight;
 }
 
@@ -255,17 +257,10 @@ export function __resetUpdateCheckCache(): void {
   inFlight = null;
 }
 
-/* Centralized "view this release" action. The update banner button, the
-   update toast, and the settings/about update icon all route through here so
-   the behaviour stays in one place (open the release notes in the system
-   browser, falling back to window.open). No-op when the URL is missing. */
 export function openReleaseUrl(url: string | null | undefined): void {
   openExternalUrl(url);
 }
 
-/* Open any URL in the system browser (falling back to window.open). Best-effort
-   and no-op on a missing URL — shared by the release action and the diagnostics
-   "report an issue" button. */
 export function openExternalUrl(url: string | null | undefined): void {
   if (!url) return;
   try {
@@ -275,13 +270,3 @@ export function openExternalUrl(url: string | null | undefined): void {
   } catch { /* swallow — best-effort external open */ }
 }
 
-/* Test hooks (stripped from release builds by `__DEV__`). The update UI suite
-   drives the real check + connectivity probe on-device so a regression in the
-   notifier or the isOnline no-cors fix surfaces as a failing test. */
-if (__DEV__) {
-  try {
-    const g = globalThis as any;
-    g.__ds_dev_check_update = () => { __resetUpdateCheckCache(); return checkForUpdate(); };
-    g.__ds_dev_is_online = () => isOnline();
-  } catch { /* best-effort */ }
-}

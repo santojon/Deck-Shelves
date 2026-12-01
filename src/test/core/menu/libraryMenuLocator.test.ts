@@ -7,16 +7,17 @@ const host = vi.hoisted(() => ({
   MenuItem: function MenuItem() { return null; },
   MenuGroup: function MenuGroup() { return null; },
   findModule: undefined as undefined | ((filter: (variant: unknown) => unknown) => unknown),
+  findVar: undefined as undefined | ((filter: (value: unknown) => unknown) => unknown),
   fakeRenderComponent: undefined as undefined | ((fn: unknown, hooks?: unknown) => unknown),
   read: new Set<string>(),
 }));
 
-// Only the adapter exports the module may use; the mock records every export read.
 vi.mock("../../../runtime/host/decky", () => {
   const exports = {
     get MenuItem() { return host.MenuItem; },
     get MenuGroup() { return host.MenuGroup; },
     findModule: (filter: (variant: unknown) => unknown) => host.findModule!(filter),
+    findVar: (filter: (value: unknown) => unknown) => host.findVar!(filter),
     fakeRenderComponent: (fn: unknown, hooks?: unknown) => host.fakeRenderComponent!(fn, hooks),
   };
   return new Proxy(exports, {
@@ -27,11 +28,9 @@ vi.mock("../../../runtime/host/decky", () => {
   });
 });
 
-import { isGameMenuItemList, locateLibraryMenuClass } from "../../../core/menu/libraryMenuLocator";
+import { isGameMenuItemList, locateLibraryMenuClass, locateLibraryMenuRenderer } from "../../../core/menu/libraryMenuLocator";
 
 const { MenuItem, MenuGroup } = host;
-
-// ---------------------------------------------------------------- locator
 
 const calls: string[] = [];
 const log: string[] = [];
@@ -47,7 +46,6 @@ class OtherMenu {
   render() { calls.push("OtherMenu.render"); return null; }
 }
 
-// Shape of the exported component that renders the menu class.
 function menuRenderer(props: object) {
   calls.push("menuRenderer");
   return { type: LibraryMenu, props: { navigator: null, instance: null, ...props } };
@@ -58,7 +56,6 @@ function otherRenderer(props: object) {
   return { type: OtherMenu, props: { navigator: null, instance: null, ...props } };
 }
 
-// Decoys: each misses one part of the signature.
 function twoParams(props: object, extra: unknown) {
   calls.push("twoParams");
   return { navigator: props, instance: extra };
@@ -114,7 +111,6 @@ const fixtureFunctions = [
   LibraryMenu, OtherMenu, menuRenderer, otherRenderer, twoParams, arrowRenderer, PropsHolder,
   plainComponent, withStatic, longRenderer, withMethods, swappedPrototype,
 ];
-// Freezing a prototype object leaves the function's own prototype property writable.
 for (const fn of fixtureFunctions) {
   Object.seal(fn);
   Object.freeze(fn.prototype);
@@ -129,6 +125,16 @@ function useRegistry(...modules: object[]): void {
         const hit = filter(variant);
         if (hit) return hit;
       }
+    }
+    return undefined;
+  };
+}
+
+function useVariables(...values: unknown[]): void {
+  host.findVar = (filter: (value: unknown) => unknown) => {
+    for (const value of values) {
+      log.push("variable");
+      if (filter(value)) return value;
     }
     return undefined;
   };
@@ -161,6 +167,7 @@ describe("locateLibraryMenuClass", () => {
     log.length = 0;
     rendered.length = 0;
     host.findModule = hostStubs.findModule;
+    host.findVar = hostStubs.findVar;
     host.fakeRenderComponent = hostStubs.fakeRenderComponent;
   });
 
@@ -233,6 +240,46 @@ describe("locateLibraryMenuClass", () => {
     expect(calls).toEqual([]);
   });
 
+  it("finds the class through a module variable when the registry exports no wrapper", () => {
+    useRegistry(decoyModule);
+    useVariables(plainComponent, twoParams, menuRenderer, "text", menuRenderer);
+    useRender(renderByType);
+    expect(locateLibraryMenuClass()).toBe(LibraryMenu);
+    expect(rendered).toEqual([menuRenderer]);
+    expect(calls).toEqual([]);
+  });
+
+  it("leaves the module variables alone when the registry exports the wrapper", () => {
+    useRegistry(menuModule);
+    useVariables(otherRenderer);
+    useRender(renderByType);
+    expect(locateLibraryMenuClass()).toBe(LibraryMenu);
+    expect(log.filter((e) => e === "variable")).toHaveLength(0);
+  });
+
+  it("returns null without any render when two distinct module variables match", () => {
+    useRegistry(decoyModule);
+    useVariables(menuRenderer, otherRenderer);
+    useRender(renderByType);
+    expect(locateLibraryMenuClass()).toBeNull();
+    expect(rendered).toEqual([]);
+  });
+
+  it("hands out the wrapper itself without rendering it, or nothing when there is not exactly one", () => {
+    useRender(renderByType);
+    useRegistry(decoyModule, menuModule);
+    expect(locateLibraryMenuRenderer()).toBe(menuRenderer);
+    useRegistry(decoyModule);
+    useVariables(menuRenderer);
+    expect(locateLibraryMenuRenderer()).toBe(menuRenderer);
+    useRegistry(menuModule, otherModule);
+    expect(locateLibraryMenuRenderer()).toBeNull();
+    host.findModule = () => { throw new Error("registry"); };
+    expect(locateLibraryMenuRenderer()).toBeNull();
+    expect(rendered).toEqual([]);
+    expect(calls).toEqual([]);
+  });
+
   it("returns null without any render when nothing matches", () => {
     useRegistry(decoyModule);
     useRender(renderByType);
@@ -289,13 +336,11 @@ describe("locateLibraryMenuClass", () => {
     expect(isGameMenuItemList(topList(GAME), { props: classProps(GAME), appid: GAME.appid })).toBe(true);
     const checkReads = exportsRead();
     expect(locatorReads.length).toBeGreaterThan(0);
-    expect(locatorReads.filter((name) => !["fakeRenderComponent", "findModule"].includes(name))).toEqual([]);
+    expect(locatorReads.filter((name) => !["fakeRenderComponent", "findModule", "findVar"].includes(name))).toEqual([]);
     expect(checkReads.length).toBeGreaterThan(0);
     expect(checkReads.filter((name) => !["Focusable", "Menu", "MenuGroup", "MenuItem"].includes(name))).toEqual([]);
   });
 });
-
-// ---------------------------------------------------------------- check
 
 const ELEMENT = Symbol.for("react.transitional.element");
 const FRAGMENT = Symbol.for("react.fragment");
@@ -305,7 +350,6 @@ function el(type: unknown, props: Record<string, unknown> = {}, key: string | nu
   return { $$typeof: ELEMENT, type, key, props };
 }
 
-// Stand-ins for Steam's inner components, by role.
 function Icon() { return null; }
 function Separator() { return null; }
 function AppsEntry(_props: unknown) { return null; }
@@ -324,7 +368,6 @@ const addToList = () => [
 const removeFromList = () => [
   el(MenuItem, { onSelected: noop, className: "c", children: "entry" }, "remove-from-uc-1"),
 ];
-// The manage submenu; an installed game's adds a fragment with one more entry.
 const manageList = (overview: object, installed = false) => [
   false, false, false, false, false, false, false, false, false,
   el(MenuItem, { onSelected: noop, children: "entry" }),
@@ -336,7 +379,6 @@ const manageList = (overview: object, installed = false) => [
 
 type Layout = { inCollection?: boolean; installed?: boolean; apps?: object[]; extra?: unknown[] };
 
-// The gamepad menu's top-level list, as the class renders it.
 function topList(overview: object, opts: Layout = {}) {
   const apps = opts.apps ?? [overview];
   return [
@@ -357,7 +399,6 @@ function topList(overview: object, opts: Layout = {}) {
 const withoutAppsEntries = (list: unknown[]) =>
   list.map((e) => (e && typeof e === "object" && "type" in e && e.type === AppsEntry ? false : e));
 
-// The menu's inner class nests the list with a header and footer.
 const containerOf = (top: unknown[]) => [
   top,
   el("div", { id: "label", style: {}, children: "title" }),
@@ -376,7 +417,6 @@ const otherPluginEntries = () => [
   el(MenuItem, { onSelected: noop, children: "entry" }, "other-plugin-b"),
 ];
 
-// Another plugin's submenu that nests a submenu next to an entry.
 const otherPluginNested = () => el(MenuGroup, {
   label: "group",
   children: [
@@ -390,7 +430,6 @@ const pluginEntries = () => [
   el(FRAGMENT, { children: [el(MenuGroup, { label: "group", children: [] })] }, "ds-wrap"),
 ];
 
-// The plugin's own fallback game menu: plain-keyed actions, then its keyed entries.
 const pluginMenu = (actions: string[]) => [
   ...actions.map((key) => el(MenuItem, { onSelected: noop, children: "entry" }, key)),
   el(Separator, {}, "ds-sep"),
@@ -409,7 +448,6 @@ function deepFreeze<T>(value: T, seen = new Set<unknown>()): T {
   return Object.freeze(value);
 }
 
-// Every array reachable from a render output, as a depth-first finder meets them.
 function arraysIn(node: unknown, out: unknown[][] = []): unknown[][] {
   if (Array.isArray(node)) {
     out.push(node);

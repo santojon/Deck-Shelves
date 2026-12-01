@@ -1,0 +1,240 @@
+import i18n from "../../i18n";
+import { type FilterItemType, type FilterItem, isKnownFilterType } from "../../types";
+
+export const ALL_FILTER_TYPES: FilterItemType[] = [
+  "installed",
+  "favorites",
+  "nonSteam",
+  "hidden",
+  "updatePending",
+  "deckCompatibility",
+  "deviceCompatibility",
+  "shortcutType",
+  "playedWithinDays",
+  "playtimeRange",
+  "recentlyActive",
+  "neglected",
+  "nameIncludes",
+  "nameRegex",
+  "developer",
+  "publisher",
+  "appIdList",
+  "cloudAvailable",
+  "controllerSupport",
+  "systemCompatibility",
+  "steamosCompatibility",
+  "machineCompatibility",
+  "frameCompatibility",
+  "remotePlayLocation",
+  "libraryLocation",
+  "friendsPlayingNow",
+  "friendsPlayedRecently",
+  "friends",
+  "collection",
+  "merge",
+  "weightedFilter",
+  "priorityFilter",
+  "exclusionGroup",
+  "appStatus",
+  "discount",
+  "priceRange",
+  "reviewScore",
+  "releaseDate",
+  "purchaseDate",
+  "comingSoon",
+  "vrSupport",
+  "genres",
+  "categories",
+  "franchise",
+  "multiplayerType",
+  "playedOnce",
+  "installedSizeRange",
+  "customTags",
+  "parserCategories",
+  "storeTag",
+  "storeCategory",
+  "familySharing",
+  "achievements",
+  "achievementPercentRange",
+  "neverCompleted",
+];
+
+export const COMPAT_LEVELS = ["verified", "playable", "unsupported", "unknown"] as const;
+export const VR_LEVELS = ["only", "supported", "none"] as const;
+
+const STARTING_OPTIONS: Partial<Record<FilterItemType, () => Record<string, any>>> = {
+  hidden: () => ({ mode: "exclude" }),
+  deckCompatibility: () => ({ levels: ["verified", "playable"] }),
+  deviceCompatibility: () => ({ levels: ["verified", "playable"] }),
+  steamosCompatibility: () => ({ levels: ["verified", "playable"] }),
+  machineCompatibility: () => ({ levels: ["verified", "playable"] }),
+  frameCompatibility: () => ({ levels: ["verified", "playable"] }),
+  vrSupport: () => ({ levels: ["only", "supported"] }),
+  reviewScore: () => ({ op: ">=", value: 75, source: "metacritic" }),
+  releaseDate: () => ({ op: "after", ts: 0 }),
+  purchaseDate: () => ({ op: "after", ts: 0 }),
+  storeCategory: () => ({ ids: [], mode: "any" }),
+  playedWithinDays: () => ({ days: 30 }),
+  playtimeRange: () => ({ minHours: undefined, maxHours: undefined }),
+  recentlyActive: () => ({ minMinutes: 1 }),
+  neglected: () => ({ days: 30 }),
+  nameIncludes: () => ({ text: "" }),
+  nameRegex: () => ({ pattern: "" }),
+  friendsPlayingNow: () => ({}),
+  friendsPlayedRecently: () => ({ days: 14 }),
+  collection: () => ({ collectionId: "" }),
+  developer: () => ({ developers: [] }),
+  publisher: () => ({ publishers: [] }),
+  appIdList: () => ({ appIds: [] }),
+  cloudAvailable: () => ({}),
+  controllerSupport: () => ({ min: 1 }),
+  remotePlayLocation: () => ({ mode: "remote-only" }),
+  libraryLocation: () => ({ libraryIds: [] }),
+  merge: () => ({ mode: "and", items: [] }),
+  shortcutType: () => ({ kinds: ["game"] }),
+  appStatus: () => ({ groups: ["downloading", "queued"] }),
+  discount: () => ({ minDiscount: 10, maxDiscount: 100 }),
+  priceRange: () => ({ minPrice: undefined, maxPrice: undefined }),
+  genres: () => ({ genres: [] }),
+  categories: () => ({ categories: [] }),
+  franchise: () => ({ franchise: "" }),
+  multiplayerType: () => ({ kind: "any" }),
+  playedOnce: () => ({ maxMinutes: 60 }),
+  installedSizeRange: () => ({ minMB: 0, maxMB: undefined }),
+  customTags: () => ({ tags: [] }),
+  parserCategories: () => ({ tags: [] }),
+  storeTag: () => ({ tags: [], mode: "any" }),
+  friends: () => ({ min: 1 }),
+  achievements: () => ({ min: 1, max: undefined }),
+  achievementPercentRange: () => ({ min: 0, max: 100 }),
+  weightedFilter: () => ({ children: [], threshold: 1 }),
+  priorityFilter: () => ({ children: [] }),
+  exclusionGroup: () => ({ children: [] }),
+};
+
+export function startingOptions(type: FilterItemType): Record<string, any> {
+  return STARTING_OPTIONS[type]?.() ?? {};
+}
+
+const nonEmptyArray = (v: any): boolean => Array.isArray(v) && v.length > 0;
+
+function isValidRegex(pattern: any): boolean {
+  const pat = String(pattern ?? "");
+  if (!pat) return false;
+  try { new RegExp(pat); return true; } catch { return false; }
+}
+
+const COMPLETE_WHEN: Partial<Record<FilterItemType, (p: any) => boolean>> = {
+  hidden: (p) => !!p.mode,
+  deckCompatibility: (p) => nonEmptyArray(p.levels),
+  deviceCompatibility: (p) => nonEmptyArray(p.levels),
+  steamosCompatibility: (p) => nonEmptyArray(p.levels),
+  machineCompatibility: (p) => nonEmptyArray(p.levels),
+  frameCompatibility: (p) => nonEmptyArray(p.levels),
+  vrSupport: (p) => nonEmptyArray(p.levels),
+  reviewScore: (p) => Number(p.value ?? -1) >= 0 && Number(p.value ?? 101) <= 100,
+  releaseDate: (p) => p.op === "unknown" || Number(p.ts ?? 0) > 0,
+  purchaseDate: (p) => p.op === "unknown" || Number(p.ts ?? 0) > 0,
+  storeCategory: (p) => nonEmptyArray(p.ids),
+  playedWithinDays: (p) => Number(p.days ?? 0) > 0,
+  nameIncludes: (p) => String(p.text ?? "").length > 0,
+  nameRegex: (p) => isValidRegex(p.pattern),
+  friendsPlayedRecently: (p) => Number(p.days ?? 0) > 0,
+  collection: (p) => Boolean(p.collectionId),
+  developer: (p) => nonEmptyArray(p.developers),
+  publisher: (p) => nonEmptyArray(p.publishers),
+  appIdList: (p) => nonEmptyArray(p.appIds),
+  merge: (p) => nonEmptyArray(p.items),
+  shortcutType: (p) => nonEmptyArray(p.kinds),
+  appStatus: (p) => nonEmptyArray(p.groups),
+  discount: (p) => Number(p.minDiscount ?? 0) >= 0 && Number(p.minDiscount ?? 0) <= 100,
+  genres: (p) => nonEmptyArray(p.genres),
+  categories: (p) => nonEmptyArray(p.categories),
+  franchise: (p) => String(p.franchise ?? "").trim().length > 0,
+  customTags: (p) => nonEmptyArray(p.tags),
+  parserCategories: (p) => nonEmptyArray(p.tags),
+  storeTag: (p) => nonEmptyArray(p.tags),
+  friends: (p) => Number(p.min ?? 0) >= 1,
+  weightedFilter: (p) => nonEmptyArray(p.children),
+  priorityFilter: (p) => nonEmptyArray(p.children),
+  exclusionGroup: (p) => nonEmptyArray(p.children),
+};
+
+// A type nothing evaluates is never complete: the shelf stays unavailable until it is changed.
+export function isConditionComplete(item: FilterItem): boolean {
+  if (!isKnownFilterType(item.type)) return false;
+  const check = COMPLETE_WHEN[item.type];
+  return check ? check(item.params ?? {}) : true;
+}
+
+export function getTypeLabel(type: string): string {
+  const t = i18n.t.bind(i18n);
+  const map: Record<FilterItemType, string> = {
+    installed: t("filter_type_installed"),
+    favorites: t("filter_type_favorites"),
+    nonSteam: t("filter_type_non_steam"),
+    hidden: t("filter_type_hidden"),
+    updatePending: t("filter_type_update_pending"),
+    isNew: t("filter_type_is_new"),
+    deckCompatibility: t("filter_type_deck_compatibility"),
+    deviceCompatibility: t("filter_type_device_compatibility"),
+    playedWithinDays: t("filter_type_played_within_days"),
+    playtimeRange: t("filter_type_playtime_range"),
+    recentlyActive: t("filter_type_recently_active"),
+    neglected: t("filter_type_neglected"),
+    nameIncludes: t("filter_type_name_includes"),
+    nameRegex: t("filter_type_name_regex"),
+    friendsPlayingNow: t("filter_type_friends_playing_now"),
+    friendsPlayedRecently: t("filter_type_friends_played_recently"),
+    collection: t("filter_type_collection"),
+    developer: t("filter_type_developer"),
+    publisher: t("filter_type_publisher"),
+    appIdList: t("filter_type_app_id_list"),
+    cloudAvailable: t("filter_type_cloud_available"),
+    controllerSupport: t("filter_type_controller_support"),
+    systemCompatibility: t("filter_type_system_compatibility"),
+    steamosCompatibility: t("filter_type_steamos_compatibility"),
+    machineCompatibility: t("filter_type_machine_compatibility" as any),
+    frameCompatibility: t("filter_type_frame_compatibility" as any),
+    remotePlayLocation: t("filter_type_remote_play"),
+    libraryLocation: t("filter_type_library_location"),
+    merge: t("filter_type_merge"),
+    shortcutType: t("filter_type_shortcut_type"),
+    appStatus: t("filter_type_app_status"),
+    discount: t("filter_type_discount"),
+    priceRange: t("filter_type_price_range"),
+    reviewScore: t("filter_type_review_score"),
+    releaseDate: t("filter_type_release_date"),
+    comingSoon: t("filter_type_coming_soon"),
+    vrSupport: t("filter_type_vr_support"),
+    genres: t("filter_type_genres"),
+    categories: t("filter_type_categories"),
+    franchise: t("filter_type_franchise"),
+    multiplayerType: t("filter_type_multiplayer_type"),
+    playedOnce: t("filter_type_played_once"),
+    installedSizeRange: t("filter_type_installed_size"),
+    customTags: t("filter_type_custom_tags"),
+    parserCategories: t("filter_type_parser_categories"),
+    storeTag: t("filter_type_store_tag"),
+    storeCategory: t("filter_type_store_category"),
+    purchaseDate: t("filter_type_purchase_date"),
+    friends: t("filter_type_friends"),
+    achievements: t("filter_type_achievements"),
+    achievementPercentRange: t("filter_type_achievement_percent"),
+    neverCompleted: t("filter_type_never_completed"),
+    familySharing: t("filter_type_family_sharing"),
+    weightedFilter: t("filter_type_weighted"),
+    priorityFilter: t("filter_type_priority"),
+    exclusionGroup: t("filter_type_exclusion"),
+  };
+  return isKnownFilterType(type) ? map[type] : t("filter_type_unavailable", { type });
+}
+
+export function isOnlineFilterType(type: string): boolean {
+  return type === "discount" || type === "priceRange";
+}
+
+export function isOnlineFeatureFilterType(type: string): boolean {
+  return type === "genres" || type === "categories" || type === "franchise" || type === "friends"
+    || type === "reviewScore" || type === "releaseDate" || type === "comingSoon";
+}

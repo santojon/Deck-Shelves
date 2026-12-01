@@ -1,10 +1,4 @@
-// @host/ui stub for the vitest Node environment.
-// The real package's webpack init expects `window.webpackChunksteamui`
-// which doesn't exist outside the browser. Tests that transitively
-// import @host/ui (via runtime/host/decky → re-exports) crash the
-// whole file at module-load. This stub exposes the same shape with
-// no-op implementations so the tests can load without touching the
-// host's webpack machinery.
+// The real package needs Steam's webpack runtime, which a test process does not have.
 import { createElement, type ComponentType } from 'react';
 
 const passthrough: ComponentType<any> = (props: any) => props?.children ?? null;
@@ -22,6 +16,7 @@ export const Focusable = passthrough;
 export const Menu = passthrough;
 export const MenuGroup = passthrough;
 export const MenuItem = passthrough;
+export const MenuSeparator = passthrough;
 export const Navigation: any = { Navigate: noop, NavigateBack: noop };
 export const PanelSection = passthrough;
 export const PanelSectionRow = passthrough;
@@ -41,7 +36,10 @@ export const findInTree = (() => null) as any;
 export const findModuleByExport = (() => null) as any;
 export const findModuleChild = (() => null) as any;
 export const findModule = (() => undefined) as any;
+export const findVar = (() => undefined) as any;
+export const findClassModule = (() => undefined) as any;
 export const gamepadDialogClasses: any = classProxy;
 export const quickAccessControlsClasses: any = classProxy;
 export const quickAccessMenuClasses: any = classProxy;
+export const focusRingClasses: any = classProxy;
 export type SingleDropdownOption = { data?: any; label?: string };

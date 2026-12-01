@@ -1,11 +1,126 @@
 # Release Notes
 
-*[Leia em português](docs/pt-BR/RELEASE_NOTES.md)*
-
-User-facing highlights for each Deck Shelves release. For the full technical
-changelog, see [CHANGELOG.md](CHANGELOG.md).
+What changed in each Deck Shelves release. This is the text used for the GitHub
+release, the Decky store update and the announcements. Technical detail is in
+[CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+
+- **Works on the current Steam Client Beta with the newest Decky Loader prerelease**: Deck Shelves' own Quick Access tab shows again, the settings sidecar uses the whole panel width, the first focus stays on Steam's recent games row when it is shown and on the first shelf when that row is hidden, one press moves from there, a card's menu is Steam's own game menu with the Deck Shelves entries (also with the recent games row hidden), the art behind a shelf used as the recents row is that shelf's first game, closing the shelf list without a pick returns to the card you were on, and the art behind a shelf shows the first time you select a game after a restart instead of only after moving away and back.
+
+- **The Round theme reaches all of Deck Shelves**: cards, the selection marks in the editor preview, the focus ring, and the boxes and buttons of the Quick Access panel (the three buttons beside its title too), the settings pages and the dialogs follow the theme's corner radius. Steam's own controls outside Deck Shelves stay square on the current Steam Client Beta until the theme loader supports it.
+
+- **A dot on the Deck Shelves icon when something needs you**: blue when an update is available, amber in Safe Mode and red when the Home shelves or the recents replacement failed, the same colours as the notices in the panel. It shows on the plugin's Quick Access tab and on its entry in the plugins list, and goes away when the notice does.
+
+- **The first card keeps its focus after the Home opens**: a few seconds after start the first card could lose its focus for up to three seconds, and a D-pad press in that moment did nothing.
+
+- **A game's menu opens on the first press**: with Steam's recent games row showing above the shelves, the first press of the menu button on a shelf card after Steam started only dimmed the Home, with no menu until you pressed B. It opens right away now.
+
+- **Simpler text**: tips, descriptions and help pages are shorter and plainer in every language, and the Filters help no longer says that Store tag, Friends and Achievements filters don't work yet.
+
+- **A new filter editor**: each condition is a section that opens to edit it. Closed, its header shows the type, the value, whether it is negated, and a check mark or an X beside the arrow for complete or not. Negate, remove and add are icon buttons, choosing whether all or any of the conditions must match takes one press, and the focus stays in the list as you add or remove conditions.
+
+- **Any condition can be negated**: every filter type offers Negate, for shelves like "everything except…". The Integrations tab no longer marks filter types as invertible, and the source resolver inspector says "negated".
+
+- **Grouped conditions stay safe**: a condition that holds others keeps them when you switch it to another grouping type, and it cannot change to a type that would drop them.
+
+- **A cleaner Quick Access panel and dialogs**: list rows open their actions from a compact menu button, action bars spread their buttons evenly, and the panel, its lists and the dialogs are restyled. Collapsible sections in dialogs get the panel's look and a visible focus ring.
+
+- **Clearer labels**: the shelf editors' title reads "Edit shelf:" with the shelf's name, the sort label reads "Order by", and the name field is the client's own labelled text field.
+
+- **For theme authors**: several CSS classes have new names; the [CHANGELOG](CHANGELOG.md) lists each one.
+
+- **Collection shelves show exactly what the collection holds**: the shelf reads the collection by its id from the Steam client and shows its current games, dynamic collections included. Collections with similar names no longer mix.
+
+- **Sorting by size, release date, metacritic or review score works on the Deck** without the online enrichment, and the templates that pick small games or well-reviewed ones (Short battery, Travel mode, Low battery, Forgotten gems) find their games again.
+
+- **Conditions, sort keys and templates read what the Steam client really has**: store tags (by name in your language or by id), friends who own a game, achievements (count, percentage, not completed), Family Sharing, the "at least N of", "any of" and "none of" groups, the Almost finished, Couch gaming, Co-op ready and Party games templates and the Dynamic collections source. Options that read data the client never provides are gone (launch counts, session length, install date, storage device, executable type, DLC and soundtrack ownership, the launcher libraries); duplicates are rewritten to the option they repeat when your settings load. A shelf that still names a removed option stays empty and shows "Unavailable" in the editor.
+
+- **Dynamic collections are marked** with a bolt in the collection picker.
+
+- **Steam features and purchase date conditions**: filter by the features Steam lists for a game (single-player, co-op, cloud saves, controller support…) and by the date you bought it; store tags can require any or all of the tags, and release dates can be "unknown".
+
+- **TabMaster 3.1 tabs import whole**: every filter of a TabMaster tab becomes the matching condition here, dates, achievements, friends, tags, features, SD card and install folder included.
+
+- **Pinned games first, then recently played**: a new "Source order" sort lists the sources of a shelf one after the other, each with its own sort, and built-in lists (pinned games, play history, the queues) and smart shelves can now be added as sources. Pinned games come last pinned first; reverse the sort to start from the first one.
+
+- **A sort and a game limit for each source**: each source of a multi-source shelf can pick its own games with its own sort and limit, under any shelf sort, for example the three most played installed games and the two latest pinned ones; the shelf's sort and game limit then order and cut them all.
+
+- **Arrange each source by hand**: set a source of a multi-source shelf to Manual, choose Arrange games and move its games in the preview, for example four chosen launchers first and then a collection by last played. The source's game limit keeps the first ones.
+
+- **The Quick Access side panel opens again**: on the current Steam client the extra settings column next to Quick Access shows up again. Its dropdowns show their options over the Home, and the side panel comes back on that setting once you pick one or go back. The eye button of each section is centred on its row.
+
+- **Hidden gems is back**: never-played games with a high review score, best first.
+
+- **The discount badge can show the sale price**: choose the percentage, the price as the store writes it in your currency, price and discount, or discount and price, and choose separately what the selected card shows, for example the discount on every card and the price too on the one you select. Set it in the Visual settings for every shelf, or choose "Per shelf" there and set it in each shelf's Display tab. With both values the badge is a compact two-part tag instead of a long line of text.
+
+- **The Home opens on the recent games row**: with "Use shelf as Recents" on, or with Steam's own recent games shown, the focus stays on that row when the Home opens, after a restart or back from a game, instead of jumping to the first shelf below it a moment later.
+
+- **Back on the game you opened**: after opening a game from one of the plugin's shelves, the focus returns to that game's card when you come back within ten minutes, instead of landing on the recent games row or the first shelf.
+
+- **"Use shelf as Recents" works when the first shelf is empty**: if your first shelf has no games at the moment, for example one that lists downloads and updates, the row shows the next shelf that has games, and goes back to the first one as soon as it fills.
+
+- **A manual order keeps your top games when you lower the game limit**: the games you placed first stay first and the limit cuts the end of the list. Before, they could move to the end of the editor preview with a "+" mark and disappear from the Home.
+
+- **The side navigation looks like Steam's own Settings list**: the row under the cursor gets Steam's highlight, and themes that restyle Steam's list apply to it too, while the shelf on screen reads in bold. The recent games row is listed again whenever it shows on the Home, also when a shelf fills it. The tab at the top of the Quick Access side panel looks like Steam's page tabs.
+
+- **Settings save with only smart shelves**: after every regular shelf was removed, a smart shelf with its own sort made every change fail to save.
+
+- **Filter shelves keep the order you chose**: sorted by Deck compatibility, controller support, app status, friends, achievements or Family Sharing, a filter shelf was listed by name.
+
+- **Focus stays on the card you came back to**: right after Steam starts, or after opening the same game twice in a row, the Home no longer moves the focus away from it.
+
+- **Turning off Hide recents always brings the Recent Games row back**, also after a plugin reload or update in the first seconds after hiding it.
+
+- **Shelves stay below the Recent Games row** when one of your shelves has "Recent Games" in its name.
+
+- **Offline mode stays offline**: Deck Shelves no longer looks up missing descriptions, ratings or platform data on the Steam store; what was fetched before is still shown.
+
+- **Clearing the theme class cache** in Advanced settings no longer drops the native card look from shelves until the next restart.
+
+- **Other plugins fit in**: filter types, sort options and smart-shelf modes added by other plugins appear in the shelf editors beside the built-in ones. A shelf that uses one shows "Unavailable" and stays empty while that plugin is not running, and keeps the setting for when it is back. The "External source" type appears only when a plugin provides a source, and shelves that picked a built-in list there now show that list.
+
+- **Non-Steam games in smart shelves**: Roulette, Daily Pick and Weekly Rotation include them; Recently Played, Long Sessions, Backlog Rescue and Rediscover when Steam tracked their play time; Couch Gaming, Party Games and Co-op Ready when Steam reports the store category; On Deck and Picks for this device when the minimum compatibility is Any. Shelves that need an empty play history, disk size, ratings or the purchase date leave them out.
+
+- **Filter the combined result of a multi-source shelf**: "Combined result filters" in the editor's filter tab apply after the sources are joined or intersected (for example Wishlist + Store at 30 % off or more, then only shared or split screen games), and saved filters work there too. Games whose store data has not arrived yet are left out until a later refresh, and the preview says so. With Online features off or Offline mode on, only data already on the device is used. An earlier version that opens and saves the shelf drops these filters.
+
+- **Play together**: conditions for local multiplayer, local co-op and local versus on the same screen (LAN, online-only and Remote Play Together games never count), for your library and Store games. Templates build shelves from them for My library, Steam Store or both, optionally only borrowed games in the library part, and a Borrowed games template lists what your Steam family lends you. Store games come from the deals, free and popular lists Deck Shelves already reads.
+
+- **Store prices keep your currency**: discount and price shelves no longer switch a game's price back to US dollars after the store list is read again.
+
+- **Online shelves fill sooner after you connect**: a wishlist or store shelf that came up empty while offline or before sign-in tries again after about a minute instead of ten.
+
+- **Moving a shelf from a game's menu on the Home** follows the same list as Quick Access: with the unified list on, every shelf can move, and Move up or Move down steps past shelves that are hidden or have nothing to show, so the shelf really moves on screen. The focus stays on the same game.
+
+- **Big Art with a shelf logo**: the first shelf stays where it was and the logo sits in the art above the shelf title, instead of pushing the games under the button bar.
+
+- **Back on the same game with "Use shelf as Recents"**: coming back from a game's page to a shelf below the recent games row puts the focus on that game again instead of on the row.
+
+- **Store shelves cope with Steam's request limit**: when the Steam store stops answering game details for a while, Deck Shelves waits before asking again instead of asking on every refresh, and Refresh cache on an online shelf reloads the store list together with the game names.
+
+- **A shelf's menu from the Quick Access side panel** closes the side panel first, so the menu shows over the Home and Quick Access steps aside, as it does for Steam's own menus.
+
+- **One look for the Quick Access notices and the library location icons**: the update, safe mode and error notices share the welcome notice's layout (title, short text, Steam's buttons) and keep their own colors; the update notice has short Download and Dismiss buttons side by side, and the library location condition shows drive, SD card and network icons instead of emoji.
+
+- **Cloud sync no longer saves over and over**: on a device that synced a shelf or profile deletion more than 60 days ago, settings kept being saved several times a second; they now settle after one round.
+
+- **Safer updates**: an update download is checked against the published release and discarded if it doesn't match.
+
+- **A smart mode as a shelf's source**: a new regular shelf can take a smart mode, such as Recently played or Hidden gems, as its main source, with the shelf's own sort and look.
+
+- **The editor preview shows your discount badge choices** (price, discount or both, and the selected card's style) while you create or edit a shelf.
+
+- **A roomier shelf editor**: it uses the dialog's full width and scrolls to every option and to Save and Cancel with the controller. Options are grouped by what they change: Source for which games show (now with "Deduplicate by name"), Visual and Display for the look, and a new Auto tab for auto-pin and auto-collapse.
+
+- **Smaller fixes**: Move up and Move down in the unified shelf list keep the shelf within that list, as dragging does, and the profile row's button hint reads Actions instead of Apply.
+
+- **Daily Pick and Weekly Rotation change at your midnight**: they used to change at midnight UTC (for example 21:00 in Brazil).
+
+- **Both shelf editors are laid out the same way**: in the smart shelf editor, "Deduplicate by name" is in Source and auto-pin and auto-collapse are in the Auto tab, as in the regular editor; dialog buttons keep Steam's own size; and the editor tabs have shorter names (Online, Extra, Smart, Auto) so they fit on one line. The tabs are centred with L1 and R1 hints at the ends, L1 and R1 cycle from the last tab back to the first, and the title, name field, result count and preview line up with the options.
+
+- **Readable drive names in the library location condition**: a drive shows its volume label, and an SD card with no name shows Steam's own "MicroSD Card" instead of a long id.
+
+- **Fewer pointless prompts and toasts**: a clean install no longer asks whose settings to use when there is nothing to adopt, that question no longer stays on screen after the plugin reloads, and "Settings updated from another device" only shows when something you can see changed, and a profile switch toast only appears when the profile actually changes. After closing a question at startup, or when the shelf used as Recents fills in, focus stays at the start of the Home instead of jumping to the second shelf.
 
 ## [3.4.1] - 2026-11-02
 
@@ -471,7 +586,7 @@ changelog, see [CHANGELOG.md](CHANGELOG.md).
 - **Side panel could be pushed below the visible area** with logo + description on. Promoted (full-page) shelves no longer add extra padding for the logo zone — the logo composes inside the existing hero area instead of pushing the card row off the screen.
 - **Accidental side panel open** when moving onto the rightmost button in a row. Pressing right twice on the same focused element is now required to expand the panel; the first press just lands the focus there.
 
-> Plugin API changes (`registerSearchProvider`, `registerSideMenuProvider`, new descriptor types, public registry getters) are tracked in [api/RELEASE_NOTES.md](api/RELEASE_NOTES.md). CDP deckprobe additions are tracked in [deckprobe/RELEASE_NOTES.md](deckprobe/CHANGELOG.md).
+> Plugin API changes (`registerSearchProvider`, `registerSideMenuProvider`, new descriptor types, public registry getters) are tracked in [api/RELEASE_NOTES.md](api/RELEASE_NOTES.md).
 
 ## [2.4.3] - 2026-06-12
 

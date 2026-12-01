@@ -1,11 +1,7 @@
 import { getPreferredSteamDocument } from "../../runtime/steamHost";
 import type { ThemeAdapter } from "../types";
 
-/* Unlike the CSS Loader themes, this isn't a third-party style — it's Steam's
-   own native Big Art beta home layout (SteamOS/Deck beta, confirmed live
-   2026-09-28: a literal, non-hashed `BigArtMode` class on an ancestor of the
-   native recents hero). Same visual family as ArtHero (full hero art + title
-   overlay), so it drives the same hero-label treatment. */
+// Steam's own Big Art beta layout, marked by a plain `BigArtMode` class.
 export function isBigArtModeActive(): boolean {
   try {
     const doc = getPreferredSteamDocument();
@@ -17,17 +13,24 @@ export const bigArtTheme: ThemeAdapter = {
   id: "big-art",
   label: "Big Art",
   scope: "root",
-  /* Separate from hero-fullscreen: some of its CSS (the ArtHero-tuned -56px
-     pull-up) assumes ArtHero's own native clearance under the header — native
-     Big Art doesn't have that same clearance, so the same pull crowds the
-     shelf title into the icon row there. */
+  // The hero-fullscreen pull-up assumes clearance native Big Art doesn't have.
   flags: ["data-ds-theme-big-art"],
   read: () => ({ "data-ds-theme-big-art": isBigArtModeActive() }),
+  // The bottom inset clears the button legend, which is outside the DOM (measured from a screenshot).
+  // The slot's fixed height already leaves the art above the title, so the logo sits there in the flow
+  // instead of reserving a band that would push the row off screen.
   css: () => `
-    /* Big Art: BOX shrinks by the top +56 (icon clearance) AND a further ~64 at the bottom (the button-legend overlay, outside the DOM — measured from a live screenshot, not a hard constant) so card labels clear it; the ART still bleeds the full height, since native's own hero runs behind both bars. */
     .deck-shelves-root[data-ds-theme-big-art="true"] .ds-shelf[data-ds-recents-slot="true"] {
       height: calc(100vh - 120px) !important;
+      padding-top: 0 !important;
       --ds-hero-top: -56px; --ds-hero-h: 100vh;
+    }
+    .deck-shelves-root[data-ds-theme-big-art="true"] .ds-shelf[data-ds-recents-slot="true"] > .ds-shelf-logo-overlay {
+      position: relative !important; top: auto !important; left: auto !important; right: auto !important;
+      transform: none !important; flex: 0 1 auto; min-height: 0; margin: 0 24px 8px;
+    }
+    .deck-shelves-root[data-ds-theme-big-art="true"] .ds-shelf[data-ds-recents-slot="true"] > .ds-shelf-logo-overlay > img {
+      min-height: 0;
     }
   `,
 };

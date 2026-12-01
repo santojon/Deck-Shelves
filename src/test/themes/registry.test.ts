@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, vi } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
 vi.mock("../../runtime/steamHost", () => ({
   getPreferredSteamDocument: () => document,
   getAllSteamDocuments: () => [document],
 }));
 vi.mock("../../core/webpackCompat", () => ({ getRuntimeClassMap: () => null }));
-vi.mock("../../runtime/host/decky", () => ({ call: async () => ({}) }));
+const lib = vi.hoisted(() => ({ focusRingClasses: { FocusRing: "ringNow" }, gamepadDialogClasses: { Button: "buttonNow" } }));
+vi.mock("../../runtime/host/decky", () => ({ call: async () => ({}), ...lib }));
 
 import { THEME_ADAPTERS, applyRootThemeFlags, clearRootThemeFlags, applyDocumentThemeFlags, themeStylesheet, activeThemeLabels } from "../../themes";
 import { __resetThemeDetectCacheForTest } from "../../themes/detect";
@@ -61,7 +62,6 @@ describe("theme registry — one adapter per theme, flags + CSS + labels from on
     expect(root.getAttribute("data-ds-theme-gray-uninstalled")).toBe("true");
     expect(root.getAttribute("data-ds-theme-clc")).toBe("bold color");
     expect(root.getAttribute("data-ds-theme-focus-round-compat")).toBe("true");
-    // Mirrored to <html> for rules that must reach outside the root.
     expect(document.documentElement.getAttribute("data-ds-theme-focus-round-compat")).toBe("true");
     expect(root.hasAttribute("data-ds-theme-tilted-home")).toBe(false);
     clearRootThemeFlags(root);
@@ -108,7 +108,49 @@ describe("theme registry — one adapter per theme, flags + CSS + labels from on
     expect(tilt).toBeGreaterThan(slh);
     expect(gray).toBeGreaterThan(tilt);
     expect(clc).toBeGreaterThan(gray);
-    expect(css).toContain("html[data-ds-theme-focus-round-compat=\"true\"] ._1wPplsegQqCoe06wXPhzKT");
+    expect(css).toContain("html[data-ds-theme-focus-round-compat=\"true\"] .ringNow");
+  });
+
+  describe("Round", () => {
+    const html = document.documentElement;
+    const ROUND_OUTLINES = ".ringOld { border-radius: calc(var(--round-radius-size) + 2px); }";
+    const HIDDEN_OUTLINES = ".BasicUI .cardOld.Focusable:focus {\n  outline: none;\n  animation: none;\n}\n\n.ringOld {\n  outline: none;\n  animation: none;\n}";
+    const round = (theme: string) => {
+      injectTheme(theme);
+      __resetThemeDetectCacheForTest();
+      html.style.setProperty("--round-radius-size", "15px");
+      applyDocumentThemeFlags(document);
+      return [html.getAttribute("data-ds-round"), html.getAttribute("data-ds-round-ring")];
+    };
+    afterEach(() => { html.style.removeProperty("--round-radius-size"); applyDocumentThemeFlags(document); });
+
+    it("is on while the theme declares a radius, whatever the client's class names", () => {
+      expect(round("button.buttonNow.DialogButton { border-radius: var(--round-radius-size); }")[0]).toBe("1");
+      for (const invalid of ["none", "0px", ""]) {
+        html.style.setProperty("--round-radius-size", invalid);
+        applyDocumentThemeFlags(document);
+        expect(html.hasAttribute("data-ds-round")).toBe(false);
+      }
+    });
+
+    it("leaves the focus ring to the theme when its rules name this client's classes", () => {
+      expect(round(`button.buttonNow.DialogButton {} ${ROUND_OUTLINES}`)).toEqual(["1", null]);
+    });
+
+    it("follows the theme's outline option when its rules name none of this client's classes", () => {
+      expect(round(`button.buttonOld.DialogButton {} ${ROUND_OUTLINES}`)).toEqual(["1", "round"]);
+      document.head.querySelectorAll("style.css-loader-style").forEach((s) => s.remove());
+      expect(round(`button.buttonOld.DialogButton {} ${HIDDEN_OUTLINES}`)).toEqual(["1", "hidden"]);
+      document.head.querySelectorAll("style.css-loader-style").forEach((s) => s.remove());
+      expect(round("button.buttonOld.DialogButton {}")).toEqual(["1", null]);
+    });
+
+    it("styles the ring by the class the library reads from the client, with no rule on card focus", () => {
+      const css = themeStylesheet(CTX);
+      expect(css).toContain('[data-ds-round-ring="round"] .ringNow');
+      expect(css).toContain('[data-ds-round-ring="hidden"] .ringNow');
+      expect(css).not.toMatch(/data-ds-round[^{]*:has\(/);
+    });
   });
 
   it("lists the labels of the detected themes for diagnostics", () => {

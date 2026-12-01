@@ -1,13 +1,11 @@
 import { DialogButton, Dropdown, Field, Focusable, type SingleDropdownOption } from '../../../../runtime/host/decky'
 import i18n from '../../../../i18n'
+import { FOLLOW_SHELF_SORT } from './constants'
 import { SortDirectionButton } from './SortDirectionButton'
 import { optionData } from './utils'
 
-/* Normalise the sort/reverse props (single value or array) into the derived
-   state the field renders from. Secondary keys exclude `manual` (invalidates
-   manualOrder) and `random` (non-deterministic tiebreaker); a secondary key
-   can only be added when multi-key is allowed and the primary isn't one of
-   those two. */
+const SINGLE_ONLY: ReadonlySet<string> = new Set(['manual', 'random', 'source_order', FOLLOW_SHELF_SORT])
+
 function deriveSortState(
   sort: string | string[],
   reverse: boolean | boolean[],
@@ -19,9 +17,16 @@ function deriveSortState(
   const primary = sortArr[0] ?? ''
   const primaryReverse = reverseArr[0] ?? false
   const isMulti = sortArr.length > 1
-  const secondaryOptions = options.filter((o) => o.data !== 'manual' && o.data !== 'random')
-  const canAddSecondary = allowMultiKey && primary !== 'manual' && primary !== 'random'
-  return { sortArr, reverseArr, primary, primaryReverse, isMulti, secondaryOptions, canAddSecondary }
+  const offered = withUnavailable(options, sortArr)
+  const secondaryOptions = offered.filter((o) => !SINGLE_ONLY.has(String(o.data)))
+  const canAddSecondary = allowMultiKey && !SINGLE_ONLY.has(primary)
+  return { sortArr, reverseArr, primary, primaryReverse, isMulti, offered, secondaryOptions, canAddSecondary }
+}
+
+function withUnavailable(options: SingleDropdownOption[], keys: string[]): SingleDropdownOption[] {
+  const missing = keys.filter((k) => k && !options.some((o) => o.data === k))
+  if (!missing.length) return options
+  return [...options, ...missing.map((k) => ({ data: k, label: i18n.t('filter_type_unavailable', { type: k }) }))]
 }
 
 export function SortField({
@@ -45,12 +50,11 @@ export function SortField({
 }) {
   const t = (k: any) => i18n.t(k)
 
-  const { sortArr, reverseArr, primary, primaryReverse, isMulti, secondaryOptions, canAddSecondary } =
+  const { sortArr, reverseArr, primary, primaryReverse, isMulti, offered, secondaryOptions, canAddSecondary } =
     deriveSortState(sort, reverse, options, allowMultiKey)
 
-  // If user picks manual/random as primary, secondary keys are stripped.
   const setPrimary = (next: string) => {
-    if (next === 'manual' || next === 'random') {
+    if (SINGLE_ONLY.has(next)) {
       onSortChange(next)
       onReverseChange(reverseArr[0] ?? false)
       return
@@ -106,10 +110,6 @@ export function SortField({
     }
   }
 
-  /* When the user has 2+ sort keys, the chain shows a one-time description
-     above explaining that earlier rows dominate (mirrors the smart-shelf
-     composite picker's "combine modes" Field-with-description treatment).
-     Single-key shelves skip the description to avoid noise. */
   return (
     <>
       {isMulti && (
@@ -128,7 +128,7 @@ export function SortField({
       >
         <Focusable style={{ display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 8 }}>
           <Focusable style={{ minWidth: 0, maxWidth: 200, flex: '1 1 auto' }}>
-            <Dropdown rgOptions={options} selectedOption={primary} onChange={(opt: unknown) => setPrimary(String(optionData(opt) ?? ''))} focusable />
+            <Dropdown rgOptions={offered} selectedOption={primary} onChange={(opt: unknown) => setPrimary(String(optionData(opt) ?? ''))} focusable />
           </Focusable>
           <SortDirectionButton sort={primary} reverse={primaryReverse} onChange={setPrimaryReverse} />
         </Focusable>

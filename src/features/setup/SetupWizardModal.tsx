@@ -21,7 +21,6 @@ const PACK_ICON: Record<string, Glyph> = {
   essential: StackIcon, steam_and_nonsteam: PuzzleIcon, backlog_rescue: BookmarkIcon, portable_deck: BatteryIcon,
   rediscover: RestoreIcon, living_room: MonitorIcon, frame: HeadsetIcon, machine: ConsoleIcon, stream: CloudIcon,
 }
-// Settings a pack may turn on → their existing labels.
 const SETTING_LABEL: Record<string, string> = {
   shelfHeroBackground: 'shelf_hero_background',
   globalHighlightFirst: 'highlight_first',
@@ -80,7 +79,7 @@ function tplIcon(el: React.ReactElement | undefined, Fallback: Glyph): React.Rea
   return <Fallback size={16} />
 }
 
-function ReviewRows({ t, preview }: { t: (k: any, o?: any) => string; preview: SetupPreview }) {
+function ReviewRows({ t, preview }: { t: (...args: any[]) => any; preview: SetupPreview }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
       {preview.shelves.map((s) => (
@@ -115,11 +114,6 @@ function counts(preview: SetupPreview): { shelves: number; smart: number; settin
   }
 }
 
-/* Setup wizard: pick a pack from a tile grid (quick presets, situation packs,
-   device packs), review exactly what it adds, apply, and land on a done screen
-   that offers the one-step undo. Non-destructive (existing shelves kept,
-   covered templates skipped); re-openable from the QAM title bar at any time.
-   Without a controller (the title-bar entry) it creates its own. */
 export function SetupWizardModal({ closeModal, controller }: { closeModal?: () => void; controller?: SettingsController }) {
   if (controller) return <SetupWizardBody closeModal={closeModal} controller={controller} />
   return <StandaloneWizard closeModal={closeModal} />
@@ -130,7 +124,7 @@ function StandaloneWizard({ closeModal }: { closeModal?: () => void }) {
   return <SetupWizardBody closeModal={closeModal} controller={controller} />
 }
 
-type T = (k: any, o?: any) => string
+type T = (...args: any[]) => any
 const btnRow: React.CSSProperties = { width: '100%', minHeight: 36, fontSize: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }
 
 function ReviewScreen({ t, pack, preview, onApply, onBack }: { t: T; pack: SetupPack; preview: SetupPreview; onApply: () => void; onBack: () => void }) {

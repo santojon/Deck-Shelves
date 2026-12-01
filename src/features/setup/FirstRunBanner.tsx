@@ -9,10 +9,7 @@ import { WandIcon } from '../../components/icons'
 
 export function FirstRunBanner({ controller }: { controller: SettingsController }) {
   const { t } = controller
-  /* No shelves while snapshots exist means something cleared them (a reset, a
-     profile, an import), not day one — a fresh install has none. Offer the
-     snapshot picker then, whatever cleared them (a reset also clears the tour
-     flag, so that flag cannot tell). */
+  // No shelves while snapshots exist means something cleared them, so offer the snapshot picker.
   const [snaps, setSnaps] = useState<BackupEntry[] | null>(null)
   useEffect(() => {
     let alive = true
@@ -22,7 +19,7 @@ export function FirstRunBanner({ controller }: { controller: SettingsController 
   const openRecovery = () => openManagedModal((close) => <RestoreSnapshotModal closeModal={close} snapshots={snaps ?? []} />)
   const hasSnapshots = !!snaps?.length
   return (
-    <div style={{ margin: '8px 16px', padding: '12px 14px', background: 'rgba(255,255,255,0.06)', borderRadius: 6 }}>
+    <div style={{ margin: '8px 16px', padding: '12px 14px', background: 'rgba(255,255,255,0.06)', borderRadius: 'var(--ds-radius-md, 6px)' }}>
       <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 6 }}>{t('first_run_title')}</div>
       <div style={{ fontSize: 12, color: 'rgba(255,255,255,0.6)', marginBottom: 12 }}>
         {hasSnapshots ? t('first_run_desc_maybe_wiped' as any) : t('first_run_desc')}

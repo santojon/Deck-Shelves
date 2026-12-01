@@ -1,6 +1,4 @@
-/* Prop derivations the regular and smart shelf editors share verbatim: the
-   visual-tab flag bundle, the patch that keeps the hidden-title rule, the
-   preview's hide-* flags and the "removable tail" of a manual order. */
+import type { DiscountBadgeMode } from '../../../shelf/discountBadge'
 
 export type VisualFlagSource = {
   matchNativeSize: boolean
@@ -58,7 +56,6 @@ export function visualFlagsOf<S extends VisualFlagSource>(state: S) {
   }
 }
 
-// Placing the game info above the cards implies hiding the shelf title.
 export function applyVisualPatch<S extends { hideShelfTitle?: boolean }>(prev: S, patch: any): S {
   const next = { ...prev, ...patch }
   if (patch.gameInfoAbove === true) next.hideShelfTitle = true
@@ -74,6 +71,9 @@ export type PreviewHideSource = {
   hideInstallIndicator?: boolean
   hideSeeMore?: boolean
   hideRefreshCard?: boolean
+  hideDiscountBadge?: boolean
+  discountBadgeMode?: DiscountBadgeMode
+  discountBadgeFocusMode?: DiscountBadgeMode | null
 }
 
 export function previewHideFlags(state: PreviewHideSource) {
@@ -86,11 +86,12 @@ export function previewHideFlags(state: PreviewHideSource) {
     hideInstallIndicator: state.hideInstallIndicator === true,
     hideSeeMore: state.hideSeeMore === true,
     hideRefreshCard: state.hideRefreshCard === true,
+    hideDiscountBadge: state.hideDiscountBadge === true,
+    discountBadgeMode: state.discountBadgeMode,
+    discountBadgeFocusMode: state.discountBadgeFocusMode ?? null,
   }
 }
 
-/* Manual-order entries no longer present in the resolved source: the preview
-   offers to remove them. Undefined when there is nothing to remove. */
 export function removableTail(manualOrder: number[], resolvedIds: number[]): Set<number> | undefined {
   if (!manualOrder.length) return undefined
   const inSource = new Set(resolvedIds)

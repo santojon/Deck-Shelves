@@ -1,8 +1,8 @@
 # Notice — Acknowledgements & Inspirations
 
 Deck Shelves is built on the work of the Steam Deck homebrew community. This file credits the projects that inspired or enabled parts of it — and is explicit about **which parts**. No source is copied from these projects; where Deck
-Shelves interoperates with another plugin it reads that plugin's public runtime
-state rather than vendoring its code.
+Shelves interoperates with another plugin it reads that plugin's saved settings
+and runtime state rather than vendoring its code.
 
 If you maintain one of these projects and would like the wording, link, or
 attribution adjusted, please open an issue — this is meant as honest credit,
@@ -20,8 +20,14 @@ not a claim of endorsement or affiliation.
 
 - **[TabMaster](https://github.com/Tormak9970/TabMaster)** — inspired Deck
   Shelves' filter model: the nested **filter-group** shape (AND/OR groups of
-  typed filters); no code is copied. Deck Shelves also reads TabMaster's tab context at runtime so
-  shelves can reuse user-defined tabs when TabMaster is installed.
+  typed filters). Up to 3.4.1, Deck Shelves also carried some of TabMaster's
+  CSS rules in its two stylesheets, and its filter editor, row action menus,
+  action bar and name field followed TabMaster's components. In 3.4.2 those
+  parts were removed and written again from functional descriptions by someone
+  who did not read TabMaster's code, and an independent comparison found none of
+  its code or structure in the result. Deck Shelves also reads TabMaster's tab
+  context at runtime so shelves can reuse user-defined tabs when TabMaster is
+  installed.
   *Used in: the filter-group system (`src/types.ts`, `src/steam/filterEval.ts`)
   and TabMaster interop (`src/integrations/tabmaster.ts`: reading its saved
   tabs and turning a tab into a shelf source or an import).*
@@ -71,20 +77,20 @@ plugin and is not affiliated with or endorsed by Valve.
 
 ## Online services
 
-Everything works offline by default. The opt-in online shelves (wishlist,
+Everything works offline by default. Game artwork that Steam has no local copy
+of is loaded from Steam's artwork CDNs. The opt-in online shelves (wishlist,
 prices, deals) read Steam's own store and community endpoints
-(`store.steampowered.com`, `api.steampowered.com`, `steamcommunity.com`) and
-Steam's artwork CDNs; update checks ask GitHub's releases API for this
-repository (the pre-release channel is opt-in). No other server is contacted,
-and nothing is sent anywhere except those requests. The project website (built
-from `site/`) uses GoatCounter for cookie-free page counts.
+(`store.steampowered.com`, `api.steampowered.com`, `steamcommunity.com`);
+update checks ask GitHub's releases API for this repository (the pre-release
+channel is opt-in). No other server is contacted,
+and nothing is sent anywhere except those requests.
 
 ## Dependencies
 
 Runtime libraries: `react` / `react-dom`, `i18next` / `react-i18next` and `zod`,
 plus the Decky SDK packages the loader provides (`@decky/ui`, `@decky/api`), each
 under its own license; see the packages for details. The Python backend uses
-only the standard library. Build and test tooling (Vite, esbuild, TypeScript,
-ESLint, Vitest) never ships. The `api`, `host` and `deckprobe` folders are git
-submodules of the author's own sibling projects (the public plugin API, the host
-contract and the device QA toolkit), each with its own notices.
+only the standard library, plus `psutil` (BSD 3-Clause) for performance
+readings when the system already provides it; it is not bundled. Build and test tooling (Vite, esbuild, TypeScript,
+ESLint, Vitest) never ships. `@deck-shelves/api` is the author's own sibling
+project (the public plugin API), consumed as an npm package with its own notice.

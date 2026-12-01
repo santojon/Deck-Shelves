@@ -31,8 +31,8 @@ run_checks() {
     ((pass++))
   fi
 
-  if grep -rq 'deck-shelves-section\|deck-shelves-header\|deck-shelves-grid\|deck-shelves-inner' "$src" 2>/dev/null; then
-    echo "  ✅ Shelf DOM elements use unique 'deck-shelves-' prefix"
+  if grep -rq 'deck-shelves-home-root\|ds-shelf' "$src" 2>/dev/null; then
+    echo "  ✅ Shelf DOM elements use unique prefixes (deck-shelves-, ds-)"
     ((pass++))
   else
     echo "  ⚠️  Shelf DOM elements may not have unique prefixes"
@@ -44,8 +44,7 @@ run_checks() {
 
   if grep -rq --exclude-dir=test "rt_last_time_played\|minutes_playtime\|last_played" "$src" 2>/dev/null; then
     local unsafe_access
-    # Ignore: optional-chained access, try/catch, comments, type decls, and
-    # string-literal key arrays — guarded via `o[k]` at the call site.
+    # Optional chaining, try/catch, comments, type decls and guarded key arrays are fine.
     unsafe_access=$(grep -rn --exclude-dir=test "rt_last_time_played\|minutes_playtime\|last_played" "$src" 2>/dev/null | grep -Ev '\?[.:?]|try|catch|//|typeof |type |interface |^[^:]+:[0-9]+:\s*(const|let|var|export const|export let)\s+\w+\s*=\s*\[|^[^:]+:[0-9]+:\s*(rt_last_time_played|minutes_playtime|last_played)\s*:' | head -3)
     if [[ -z "$unsafe_access" ]]; then
       echo "  ✅ Playtime field access is guarded"

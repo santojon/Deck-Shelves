@@ -1,20 +1,16 @@
 // @vitest-environment jsdom
-/* React's own renderer models Steam's panel, so React supplies the rules the component relies on:
-   a mounted memo keeps the inner function it mounted with, a changed element type mounts anew,
-   a memoized list keeps its identity while its inputs are equal, and a render that throws
-   unmounts its tree with its layout cleanups before the commit ends (E4, E12). The strip stays
-   mounted while the panel is closed (E2); changeable elements are plain objects (E12). */
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import * as React from "react";
 import { act, createElement, Fragment, memo, useEffect, useLayoutEffect, useMemo, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { createPortal } from "react-dom";
 
-const reg = vi.hoisted(() => ({ modules: [] as unknown[], scans: 0, lib: null as unknown }));
+const reg = vi.hoisted(() => ({ modules: [] as unknown[], vars: [] as unknown[], scans: 0, lib: null as unknown }));
 const logs = vi.hoisted(() => [] as Array<{ level: string; message: string }>);
 
 vi.mock("../../runtime/host/decky", () => ({
   findModule: (filter: (m: unknown) => boolean) => { reg.scans += 1; return reg.modules.find((m) => filter(m)); },
+  findVar: (filter: (v: unknown) => boolean) => { reg.scans += 1; return reg.vars.find((v) => filter(v)); },
   getFrontendLib: () => reg.lib,
 }));
 vi.mock("../../runtime/logger", () => {
@@ -22,7 +18,6 @@ vi.mock("../../runtime/logger", () => {
   return { logInfo: at("info"), logWarn: at("warn"), logError: at("error") };
 });
 
-// Many head elements come before the body: the panel must still be found from the body down.
 for (let i = 0; i < 400; i++) document.head.appendChild(document.createElement("meta"));
 
 type Mod = typeof import("../../runtime/ownQamTab");
@@ -33,15 +28,12 @@ type Draw = { list: AnyEntry[]; keys: number[]; entries: AnyEntry[] };
 const ELEMENT = Symbol.for("react.transitional.element");
 const STEAM_FIELDS = new Set(["key", "tab", "title", "strTitle", "panel", "vrPopupSize", "vrLocation", "className", "eFeature", "allowInKioskMode"]);
 const TABLE_NAMES = ["Notifications", "RemotePlayTogetherControls", "VoiceChat", "Friends", "Settings", "Perf", "Help", "Soundtrack", "VRBatteries"];
-// The component's limit on the records it reads while locating the panel.
 const WALK_CAP = 40000;
 
-// A plain element object that the component may change (Steam's production elements are not frozen).
 function el(type: unknown, props: Record<string, unknown>, key: string | null = null): any {
   return { $$typeof: ELEMENT, type, key, ref: null, props, _owner: null, _store: { validated: 1 } };
 }
 
-// The tab lists in a render result, as another party would find them.
 function findLists(out: unknown): AnyEntry[][] {
   const [found, seen] = [new Set<AnyEntry[]>(), new Set<unknown>()];
   const isList = (v: any) => Array.isArray(v) && v.length > 0 && typeof v[0]?.key === "number" && "panel" in v[0];
@@ -54,7 +46,6 @@ function findLists(out: unknown): AnyEntry[][] {
   return [...found];
 }
 
-// A fixture error boundary: a draw that throws leaves an empty strip while Steam keeps running.
 class Boundary extends React.Component<{ children?: React.ReactNode }, { failed: boolean }> {
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
@@ -79,7 +70,6 @@ function makeSteam(win: any) {
     const vrLocation = key === 2 ? "dashboard-bar" : "quick-access-menu";
     return { key, tab: createElement("i", { "data-steam-icon": key }), title, strTitle: text(key), panel: createElement(Content, { k: key }), vrPopupSize: { width: 400, height: 600 }, vrLocation, ...extra };
   }
-  // Steam's order, each optional tab only while its flag is on (E4, E5).
   function buildList(flags: Flags): AnyEntry[] {
     const wanted: Array<[unknown, number, boolean?, Record<string, unknown>?]> = [
       [flags.voice, 2, true], [flags.rpt, 1, true], [flags.notifications !== false, 0], [flags.friends !== false, 3, true], [true, 4],
@@ -107,7 +97,6 @@ function makeSteam(win: any) {
       "aria-selected": e.key === selected, disabled: blocked(e), onFocus: () => fx.select(e.key),
     }, e.tab)));
   }
-  // Keeps a tab's panel mounted once it was shown (the keep-alive time, E8).
   const Item = memo(function Item({ entry: e, shown, visible }: { entry: AnyEntry; shown: boolean; visible: boolean }) {
     const [kept, setKept] = useState(false);
     if (shown && visible && !kept) setKept(true);
@@ -138,7 +127,6 @@ function makeSteam(win: any) {
   }
   function noop() {}
   const rootProps = () => ({ active: fx.open, visible: fx.open, expanded: false, showHeaderAndFooter: true, onFocusNavActivated: noop, onFocusNavDeactivated: noop });
-  // The view that renders the root through a portal into the panel's own document, and an inline one (E2, E3).
   const PanelView = memo(function PanelView(props: any) {
     return el("div", { className: "panel-view", children: [el("span", { children: "view" }, "s"), createPortal(el(fx.rootType ?? Root, props), fx.panelDoc.body, "p")] });
   });
@@ -172,7 +160,6 @@ function makeSteam(win: any) {
   fx.selectTab = (key: number) => act(() => { fx.select(key); });
   fx.setFlags = (flags: Flags) => act(() => { fx.flags = { ...fx.flags, ...flags }; for (const f of fx.forceRoot) f(); });
   fx.lastDraw = (): Draw => fx.draws[fx.draws.length - 1];
-  // Another party that puts its entry into every list the root builds (the loader model of E6, E10).
   fx.addParty = (party: any, afterPerf = false) => {
     const base = fx.rootType ?? Root;
     fx.rootType = function OtherParty(props: any) {
@@ -182,7 +169,6 @@ function makeSteam(win: any) {
     };
   };
   fx.installLoader = () => fx.addParty(fx.loaderEntry = { key: 999, tab: createElement("b", null, "L"), panel: createElement("div", null, "loader"), loaderField: 1 });
-  // The neutral host's model: its entry after performance, its stamp written when it inserts it.
   fx.installHost = (mode: "root" | "strip") => {
     const host: any = { stopped: false, entry: { key: 900, tab: createElement("i", null, "H"), title: createElement(Fragment), strTitle: "Deck Shelves", panel: createElement("div", null, "host panel"), vrLocation: "quick-access-menu", __shelvesTab: true, hostField: 1 } };
     host.snapshot = { ...host.entry };
@@ -224,9 +210,6 @@ function memoryStorage() {
   };
 }
 
-
-// ---- sessions ----
-
 let fx: any;
 let win: any;
 let store: ReturnType<typeof memoryStorage>;
@@ -237,7 +220,6 @@ async function freshModule(): Promise<Mod> {
   vi.resetModules(); return await import("../../runtime/ownQamTab");
 }
 
-// The work queued after a draw has run long before Steam stops; a simulated restart lets it run.
 async function flush(): Promise<void> {
   for (let i = 0; i < 3; i++) await Promise.resolve();
 }
@@ -248,20 +230,20 @@ async function newSession(opts: { mount?: boolean } = {}): Promise<void> {
   win = { document };
   vi.stubGlobal("window", win);
   fx = makeSteam(win);
-  Object.assign(reg, { modules: fx.modules, scans: 0 }); mountedFixtures.push(fx);
+  Object.assign(reg, { modules: fx.modules, vars: [], scans: 0 }); mountedFixtures.push(fx);
   if (opts.mount !== false) fx.mount();
   mod = await freshModule();
 }
 
 const icon = createElement("svg", { "data-icon": "deck-shelves" });
 
-// The host role's values (the neutral host's key and marker); rows run again in it through asHost.
 const HOST_KEY = 900;
 const HOST_GUARD = "test-host:qam-tab-guard";
 let role: "plugin" | "host" = "plugin";
 let firstDrawReports = 0;
 const hostRole = () => ({ yieldToHostTab: false, markerFields: { __shelvesTab: true }, key: HOST_KEY, onFirstDraw: () => { firstDrawReports += 1; }, guardKey: HOST_GUARD });
 const asHost = (row: () => Promise<void>) => async () => { role = "host"; try { await row(); } finally { role = "plugin"; } };
+const inBothRoles = (name: string, row: () => Promise<void>, timeout?: number) => { it(name, row, timeout); it(`${name}, in the host role`, asHost(row), timeout); };
 
 function install(s: Settings, panel = pluginPanel(), extra: Record<string, unknown> = {}, m: Mod = mod) {
   return { panel, uninstall: m.installOwnQamTab({ title: "Deck Shelves", icon, renderPanel: panel.factory, isEnabled: s.isEnabled, subscribe: s.subscribe, ...(role === "host" ? hostRole() : {}), ...extra }) };
@@ -296,7 +278,6 @@ function changedValues() {
   return { viewType: fx.panelView.type, inlineType: fx.inlineView.type, viewFiberType: view.type, viewAltType: view.alternate?.type, rootType: root.type, rootElementType: root.elementType, rootAltType: root.alternate?.type };
 }
 
-// React's records are reached only through the record keys on the nodes; reads of those are counted.
 function countRecordReads(reads: { records: number }): void {
   for (const node of new Set([fx.container, ...document.body.querySelectorAll("*"), ...fx.panelDoc.body.querySelectorAll("*")])) {
     for (const name of Object.keys(node).filter((k) => k.startsWith("__reactFiber$") || k.startsWith("__reactContainer$"))) {
@@ -306,7 +287,6 @@ function countRecordReads(reads: { records: number }): void {
   }
 }
 
-// Records which fibers have their props read while `on` is set.
 function watchFiberReads(): { on: boolean; fibers: Set<object> } {
   const seen = { on: true, fibers: new Set<object>() };
   for (const f of allFibers()) {
@@ -332,7 +312,7 @@ afterEach(() => {
 });
 
 describe("ownQamTab — the entry and its place", () => {
-  const u1 = async () => {
+  inBothRoles("one entry after performance, before the loader's, with the given icon and title", async () => {
     await newSession(); fx.installLoader(); cycle(1);
     const before = fx.lastList.slice();
     const fields = before.map((e: AnyEntry) => ({ ...e }));
@@ -351,18 +331,38 @@ describe("ownQamTab — the entry and its place", () => {
     others.forEach((x, i) => { expect(x).toBe(before[i]); expect({ ...x }).toEqual(fields[i]); });
     await flush();
     expect(firstDrawReports).toBe(role === "host" ? 1 : 0);
-  };
-  it("U1 — one entry after performance, before the loader's, with the given icon and title", u1);
+  });
 
-  const u2 = async () => {
+  inBothRoles("a client that exports nothing of the panel: the tab comes from its module variables, through the mounted view", async () => {
+    await newSession(); fx.installLoader();
+    reg.modules = [{ x: 1 }];
+    reg.vars = [{ y: 1 }, memo(() => null), fx.inlineView, fx.panelView, fx.table];
+    const inlineType = fx.inlineView.type;
+    begin(); fx.openPanel();
+    const draw: Draw = fx.lastDraw(), e = mine(draw)[0];
+    expect(mine(draw)).toHaveLength(1);
+    expect(draw.keys[draw.keys.indexOf(e.key) - 1]).toBe(5);
+    expect([fx.inlineView.type === inlineType, fx.panelView.type === viewFiber().type]).toEqual([true, true]);
+    expect(count("warn")).toBe(0);
+  });
+
+  inBothRoles("module variables without the mounted view or without the key table give no tab", async () => {
+    for (const vars of [(f: any) => [f.inlineView, f.table], (f: any) => [f.panelView]]) {
+      await newSession();
+      reg.modules = [{ x: 1 }]; reg.vars = vars(fx); logs.length = 0;
+      install(on()); vi.advanceTimersByTime(60000); fx.openPanel();
+      expect([mine().length, count("warn"), vi.getTimerCount()]).toEqual([0, 1, 0]);
+    }
+  });
+
+  inBothRoles("the entry is in the list drawn at the opening that mounts the root again", async () => {
     await newSession(); fx.installLoader(); begin();
     const [mounts, from] = [fx.rootMounts, fx.draws.length];
     fx.openPanel(); const first: Draw = fx.draws[from];
     expect([fx.rootMounts, mine(first).length, first.keys[first.keys.length - 1]]).toEqual([mounts + 1, 1, 999]);
-  };
-  it("U2 — the entry is in the list drawn at the opening that mounts the root again", u2);
+  });
 
-  const u3 = async () => {
+  inBothRoles("a panel open before install keeps its tab and content", async () => {
     await newSession(); fx.openPanel();
     expect(fx.contentMounts[4]).toBe(1); begin();
     for (let i = 0; i < 5; i++) fx.renderRoot();
@@ -370,10 +370,9 @@ describe("ownQamTab — the entry and its place", () => {
     expect(fx.contentMounts[4]).toBe(1);
     for (const d of fx.draws as Draw[]) expect(mine(d).length).toBeLessThanOrEqual(1);
     expect(mine()).toHaveLength(1);
-  };
-  it("U3 — a panel open before install keeps its tab and content", u3);
+  });
 
-  const u4 = async () => {
+  inBothRoles("each new list holds one entry at its first draw", async () => {
     await shown();
     for (const voice of [true, false]) {
       const previous = fx.lastList;
@@ -382,29 +381,26 @@ describe("ownQamTab — the entry and its place", () => {
       expect([fx.lastList !== previous, mine(first).length]).toEqual([true, 1]);
       if (voice) expect(first.keys[0]).toBe(2);
     }
-  };
-  it("U4 — each new list holds one entry at its first draw", u4);
+  });
 
-  const u5 = async () => {
+  inBothRoles("without a performance tab the entry is last", async () => {
     await newSession(); fx.flags = { perf: false }; begin(); fx.openPanel();
     expect(ownEntries(fx.lastDraw().entries.slice(-1))).toHaveLength(1);
     fx.setFlags({ voice: false, rpt: false, notifications: false, friends: false, perf: false, soundtrack: false, help: false, vr: false });
     const d: Draw = fx.lastDraw();
     expect([d.keys[0], d.entries.length, ownEntries([d.entries[1]]).length]).toEqual([4, 2, 1]);
-  };
-  it("U5 — without a performance tab the entry is last", u5);
+  });
 
-  const u6 = async () => {
+  inBothRoles("the panel factory runs once and the panel keeps its instance", async () => {
     const { panel } = await shown();
     const key = ownKey();
     for (const k of [key, 4, key]) fx.selectTab(k);
     for (let i = 0; i < 5; i++) { fx.closePanel(); fx.openPanel(); }
     expect(panel.stats).toEqual({ calls: 1, renders: 1, mounts: 1 });
     expect(fx.panelDoc.getElementById(`quickaccess_content_${key}`).querySelector("[data-plugin-panel]")).not.toBeNull();
-  };
-  it("U6 — the panel factory runs once and the panel keeps its instance", u6);
+  });
 
-  const u7 = async () => {
+  inBothRoles("the same entry object in every list; the root mounts again at most once", async () => {
     await newSession(); begin();
     const mounts = fx.rootMounts; fx.openPanel();
     for (let i = 0; i < 20; i++) if (i % 2) fx.setFlags({ voice: !fx.flags.voice }); else fx.renderRoot();
@@ -412,10 +408,9 @@ describe("ownQamTab — the entry and its place", () => {
     expect(all.length).toBeGreaterThanOrEqual(20);
     for (const e of all) expect(e).toBe(all[0]);
     expect(fx.rootMounts - mounts).toBeLessThanOrEqual(1);
-  };
-  it("U7 — the same entry object in every list; the root mounts again at most once", u7);
+  });
 
-  const u8 = async () => {
+  inBothRoles("its own key, kept across reinstalls and restarts; a taken key gives no entry", async () => {
     await newSession();
     const namesBefore = new Set(Object.keys(fx.table));
     let r = begin(); const from = fx.draws.length;
@@ -438,19 +433,16 @@ describe("ownQamTab — the entry and its place", () => {
     begin(); cycle(1); fx.openPanel();
     noOwnEntryDrawn();
     expect([fx.lastDraw().entries.includes(other), count("warn")]).toEqual([true, 1]);
-    // A given key that is the loader's, or in the plugin role the neutral host's, is refused.
     for (const given of role === "host" ? [999] : [999, 900]) {
       await newSession(); logs.length = 0; begin(on(), { key: given }); cycle(2);
       noOwnEntryDrawn(); expect(count("warn")).toBe(1);
     }
-  };
-  it("U8 — its own key, kept across reinstalls and restarts; a taken key gives no entry", u8);
+  });
 
-  for (const [id, row] of Object.entries({ U1: u1, U2: u2, U3: u3, U4: u4, U5: u5, U6: u6, U7: u7, U8: u8 })) it(`U55 — ${id} in the host role`, asHost(row));
 });
 
 describe("ownQamTab — activation, the neutral host and copies", () => {
-  it("U9 — quiet while the activation is unknown and then off", async () => {
+  it("quiet while the activation is unknown and then off", async () => {
     await newSession();
     const reads = { records: 0, document: 0 };
     const bw = fx.uiStore.WindowStore.GamepadUIMainWindowInstance.BrowserWindow;
@@ -466,7 +458,7 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     noOwnEntryDrawn();
   });
 
-  it("U10 — an activation known late, before and after the start-up window", async () => {
+  it("an activation known late, before and after the start-up window", async () => {
     for (const lateMs of [3000, 60000]) {
       await newSession();
       const s = settingsSource(undefined);
@@ -480,7 +472,7 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     }
   });
 
-  it("U11 — off when known: nothing in this start, the tab after a restart", async () => {
+  it("off when known: nothing in this start, the tab after a restart", async () => {
     await newSession();
     const s = settingsSource(false);
     install(s); const [reads, timers] = [steamReads(), vi.getTimerCount()]; s.set(true);
@@ -492,13 +484,12 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     expect(mine()).toHaveLength(1);
   });
 
-  it("U12 — off and on again in one start; repeated notifications change nothing; off before the start-up work", async () => {
+  it("off and on again in one start; repeated notifications change nothing; off before the start-up work", async () => {
     await newSession();
     const s = on(), { panel } = begin(s);
     fx.openPanel(); const first = mine()[0];
     fx.closePanel(); s.set(false); fx.openPanel(); expect(mine()).toHaveLength(0);
     fx.closePanel(); s.set(true); fx.openPanel(); expect(mine()[0]).toBe(first);
-    // Notifications that change nothing, with the tab shown: the drawn list keeps its items until a render.
     fx.selectTab(first.key); const [reads, items, drawn] = [steamReads(), fx.lastList.slice(), fx.lastList];
     for (let i = 0; i < 5; i++) s.notify();
     expect([steamReads(), drawn.length, drawn.every((e: AnyEntry, i: number) => e === items[i]), items.includes(first)]).toEqual([reads, items.length, true, true]);
@@ -512,7 +503,7 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     expect(changedValues()).toEqual(before);
   });
 
-  it("U13 — the owner stamp or the host's entry holds the tab back", async () => {
+  it("the owner stamp or the host's entry holds the tab back", async () => {
     for (const hostEntry of [true, false]) {
       await newSession();
       if (hostEntry) { fx.installHost("root"); cycle(1); } else win.__SHELVES_QAM_OWNER__ = "neutral-host";
@@ -527,7 +518,7 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     expect(mine()).toHaveLength(1);
   });
 
-  it("U14 — the host's tab arriving later wins after at most one opening", async () => {
+  it("the host's tab arriving later wins after at most one opening", async () => {
     for (const mode of ["root", "strip"] as const) {
       await shown(); fx.closePanel();
       expect(mine()).toHaveLength(1);
@@ -540,7 +531,7 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     }
   });
 
-  it("U15 — the bridge alone does not hold the tab back", async () => {
+  it("the bridge alone does not hold the tab back", async () => {
     for (const bridgeFirst of [true, false]) {
       await newSession();
       if (bridgeFirst) win.__SHELVES_QAM__ = { registerPanel: () => {} };
@@ -550,7 +541,7 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     }
   });
 
-  it("U16 — an empty or non-string owner stamp counts as unset", async () => {
+  it("an empty or non-string owner stamp counts as unset", async () => {
     for (const stamp of ["", 5, {}]) {
       await newSession();
       win.__SHELVES_QAM_OWNER__ = stamp;
@@ -559,10 +550,9 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     }
   });
 
-  const u20 = async () => {
+  inBothRoles("two copies: every list holds the last-installed copy's entry; both uninstalled leave Steam as it was", async () => {
     const first = await shown();
     fx.closePanel();
-    // The global object holds one session marker, kept as it is, with only the session's id.
     const markers = () => Reflect.ownKeys(win).filter((k) => k !== "document" && k !== "SteamUIStore").map((k) => win[k]), marker = markers();
     const s2 = on();
     const second = install(s2, pluginPanel(), {}, await freshModule());
@@ -574,7 +564,6 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     s2.set(false); fx.openPanel();
     expect(mine()).toHaveLength(0);
 
-    // Hot-swap order: the first copy is uninstalled after the second one started, then the second.
     await newSession(); cycle(1);
     const [before, mounts] = [changedValues(), fx.rootMounts];
     const a = begin();
@@ -586,8 +575,6 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
     expect(changedValues()).toEqual(before);
     expect([fx.rootMounts, mine().length]).toEqual([mounts, 0]);
 
-    // An older copy whose start-up finds the panel after a newer copy started leaves the tab to it,
-    // with and without a render in between.
     for (const drawnFirst of [true, false]) {
       await newSession();
       fx.withPanelView = false; fx.renderApp(); install(on()); vi.advanceTimersByTime(1000);
@@ -598,8 +585,6 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
       s.set(false); cycle(1); expect(mine()).toHaveLength(0);
     }
 
-    // The older copy's entry was not drawn when the newer one started: off, yielding, not drawn yet,
-    // and a copy never uninstalled. Both gone, Steam is as it was and the root did not mount again.
     for (const older of ["off", "yielding", "undrawn", "kept"]) {
       await newSession(); cycle(1);
       const [before, mounts, s1] = [changedValues(), fx.rootMounts, on()];
@@ -614,13 +599,11 @@ describe("ownQamTab — activation, the neutral host and copies", () => {
       b.uninstall(); cycle(1); fx.renderRoot();
       expect([changedValues(), fx.rootMounts, mine().length]).toEqual([before, mounts, 0]);
     }
-  };
-  it("U20 — two copies: every list holds the last-installed copy's entry; both uninstalled leave Steam as it was", u20);
-  it("U55 — U20 in the host role", asHost(u20));
+  });
 });
 
 describe("ownQamTab — uninstall and errors", () => {
-  const u17 = async () => {
+  inBothRoles("uninstall restores every changed value and leaves nothing running", async () => {
     await newSession(); cycle(1);
     const before = changedValues(), s = on(), { uninstall } = begin(s);
     fx.openPanel(); expect(mine()).toHaveLength(1);
@@ -634,24 +617,21 @@ describe("ownQamTab — uninstall and errors", () => {
     expect(mine()).toHaveLength(0);
     expect(changedValues()).toEqual(before);
 
-    // The root mounted again under the loader's change while installed: after uninstall it keeps its instance.
     await newSession(); const again = begin(); fx.installLoader(); cycle(1);
     const mounts = fx.rootMounts; again.uninstall(); cycle(2); fx.renderRoot();
     expect([fx.rootMounts, rootFiber().type, rootFiber().elementType, mine().length]).toEqual([mounts, fx.rootType, fx.rootType, 0]);
-  };
-  it("U17 — uninstall restores every changed value and leaves nothing running", u17);
+  });
 
-  const u18 = async () => {
+  inBothRoles("uninstall twice, then install again", async () => {
     const first = await shown();
     expect(() => { first.uninstall(); first.uninstall(); }).not.toThrow();
     fx.closePanel(); begin(); fx.openPanel();
     expect(mine()).toHaveLength(1);
     await newSession(); fx.withPanelView = false; fx.renderApp(); const early = install(on()); vi.advanceTimersByTime(1000); early.uninstall();
     expect(vi.getTimerCount()).toBe(0);
-  };
-  it("U18 — uninstall twice, then install again", u18);
+  });
 
-  const u19 = async () => {
+  inBothRoles("values another party replaced after the component stay and keep working", async () => {
     const { uninstall } = await shown();
     fx.closePanel();
     const calls = { view: 0, root: 0, memo: 0 };
@@ -668,10 +648,9 @@ describe("ownQamTab — uninstall and errors", () => {
     expect([fx.panelView.type, viewFiber().type, rootFiber().type]).toEqual([memoType, viewWrap, rootWrap]);
     expect([calls.view > 0, calls.root > 0]).toEqual([true, true]);
     expect(fx.lastDraw().keys).toEqual([0, 3, 4, 5, 7, 6]);
-  };
-  it("U19 — values another party replaced after the component stay and keep working", u19);
+  });
 
-  const u21 = async () => {
+  inBothRoles("errors from the options and the component stay inside; Steam's pass through", async () => {
     await newSession();
     let factoryCalls = 0;
     const throwing = { stats: {}, elements: [], factory: () => { factoryCalls += 1; throw new Error("factory"); } };
@@ -680,7 +659,6 @@ describe("ownQamTab — uninstall and errors", () => {
     noOwnEntryDrawn();
     expect([factoryCalls, count("error")]).toEqual([1, 1]);
 
-    // The reader throws on its first call only: that call counts as not known, and the next one as on.
     let readerCalls = 0;
     const reader = { isEnabled: () => { readerCalls += 1; if (readerCalls === 1) throw new Error("reader"); return true; } };
     for (const bad of [reader, { subscribe: () => { throw new Error("subscribe"); } }]) {
@@ -696,14 +674,11 @@ describe("ownQamTab — uninstall and errors", () => {
       expect(() => un()).not.toThrow();
     }
 
-    // A marker field that throws while the entry is built: the factory is not called again.
     await newSession(); logs.length = 0;
     const marked = begin(on(), { markerFields: Object.defineProperty({}, "boom", { enumerable: true, get: () => { throw new Error("marker"); } }) });
     cycle(3); noOwnEntryDrawn();
     expect([marked.panel.stats.calls, count("error")]).toEqual([1, 1]);
 
-    // The component's own work throws: in the plugin role on reading the stamp, first a value with no
-    // text and then errors whose text changes (at most three lines); in the host role on reading Steam's entries.
     await newSession({ mount: role !== "host" });
     if (role === "host") { fx.symbolReadThrows = true; fx.mount(); }
     logs.length = 0;
@@ -721,15 +696,12 @@ describe("ownQamTab — uninstall and errors", () => {
     expect(caught instanceof AggregateError ? caught.errors[0] : caught).toBe(steamError);
     fx.rootThrows = null;
 
-    // A sealed list: adding the entry throws, and the list stays as Steam built it.
     await newSession({ mount: false }); fx.sealLists = true; fx.mount(); logs.length = 0;
     const sealed = fx.lastList.slice(), drawsBefore = fx.draws.length; begin(); expect(() => cycle(3)).not.toThrow();
     for (const d of fx.draws as Draw[]) { expect(d.list).toBe(fx.lastList); expect(d.entries).toHaveLength(sealed.length); d.entries.forEach((e, i) => expect(e).toBe(sealed[i])); }
     expect([count("error"), fx.draws.length >= drawsBefore + 6]).toEqual([1, true]);
-  };
-  it("U21 — errors from the options and the component stay inside; Steam's pass through", u21);
+  });
 
-  for (const [id, row] of Object.entries({ U17: u17, U18: u18, U19: u19, U21: u21 })) it(`U55 — ${id} in the host role`, asHost(row));
 });
 
 describe("ownQamTab — start-up", () => {
@@ -741,7 +713,7 @@ describe("ownQamTab — start-up", () => {
     return times;
   }
 
-  const u22 = async () => {
+  inBothRoles("missing pieces: bounded attempts, one report, no timer left", async () => {
     const cases: Array<(f: any) => void> = [
       (f) => { reg.modules = f.modules.filter((m: any) => !("a" in m)); },
       (f) => { f.withPanelView = false; f.renderApp(); },
@@ -757,11 +729,9 @@ describe("ownQamTab — start-up", () => {
       const last = attemptsWithin(t0).pop()!;
       expect([last > 27000, last <= 30000, count("warn"), vi.getTimerCount()]).toEqual([true, true, 1, 0]);
     }
-  };
-  it("U22 — missing pieces: bounded attempts, one report, no timer left", u22);
+  });
 
-  const u23 = async () => {
-    // The busy UI runs the work only when a timeout given to it elapses.
+  inBothRoles("install returns at once; the first Steam read within 5 s", async () => {
     const busy = (cb: () => void, o?: { timeout?: number }) => (typeof o?.timeout === "number" ? setTimeout(cb, o.timeout) : 0);
     const idles: Array<null | ((cb: () => void, o?: { timeout?: number }) => unknown)> = [(cb) => setTimeout(cb, 0), busy, null];
     for (const idle of idles) {
@@ -775,10 +745,9 @@ describe("ownQamTab — start-up", () => {
       vi.unstubAllGlobals();
       for (const [name, value] of Object.entries({ localStorage: store, SP_REACT: React, window: win })) vi.stubGlobal(name, value);
     }
-  };
-  it("U23 — install returns at once; the first Steam read within 5 s", u23);
+  });
 
-  const u24 = async () => {
+  inBothRoles("the panel appearing late, and never", async () => {
     for (const appears of [true, false]) {
       await newSession();
       fx.withPanelView = false; fx.renderApp(); fx.attemptTimes.length = 0;
@@ -797,10 +766,8 @@ describe("ownQamTab — start-up", () => {
       fx.openPanel();
       expect(mine()).toHaveLength(1);
     }
-  };
-  it("U24 — the panel appearing late, and never", u24);
+  });
 
-  for (const [id, row] of Object.entries({ U22: u22, U23: u23, U24: u24 })) it(`U55 — ${id} in the host role`, asHost(row));
 });
 
 describe("ownQamTab — crash guard", () => {
@@ -825,7 +792,6 @@ describe("ownQamTab — crash guard", () => {
     return steamReads() === 0;
   }
 
-  // One record, under the host's guard key in the host role and under another key in the plugin role.
   function expectRoleGuardKey(keys: string[]): void {
     expect([new Set(keys).size, keys[0] === HOST_GUARD]).toEqual([1, role === "host"]);
   }
@@ -835,7 +801,7 @@ describe("ownQamTab — crash guard", () => {
     expectRoleGuardKey([...store.map.keys()]);
   }
 
-  const u25 = async () => {
+  inBothRoles("failures in a row pause it; a completed draw clears the count; a caught throw and a later list count", async () => {
     for (let i = 0; i < 2; i++) await crashingStart();
     recordSizes();
     expect(await startIsPaused()).toBe(true);
@@ -853,8 +819,6 @@ describe("ownQamTab — crash guard", () => {
     recordSizes();
     expect(await startIsPaused()).toBe(true);
 
-    // A completed first draw, then at every start a draw that crashes on a later list (voice chat
-    // starts), or on the same list once the tab is selected.
     for (const later of [true, false]) {
       store.clear();
       for (let i = 0; i < 2; i++) {
@@ -864,11 +828,9 @@ describe("ownQamTab — crash guard", () => {
       }
       expect(await startIsPaused()).toBe(true);
     }
-  };
-  it("U25 — failures in a row pause it; a completed draw clears the count; a caught throw and a later list count", u25);
+  });
 
-  const u26 = async () => {
-    // A reload during a draw; a kept old copy's work is taken over before its draw's confirmation runs.
+  inBothRoles("no failure without a broken draw", async () => {
     const reload = async (stopOld = true) => {
       const first = begin();
       const next = await freshModule();
@@ -886,7 +848,6 @@ describe("ownQamTab — crash guard", () => {
       () => { begin(); },
       ...(role === "host" ? [] : [() => { begin(settingsSource(false)); fx.openPanel(); }, () => { fx.installHost("root"); begin(); cycle(1); fx.openPanel(); }]),
       () => { begin().uninstall(); fx.openPanel(); },
-      // Stopped with no new copy, during a draw or before the draw's confirmation.
       () => { const r = begin(); fx.beforeStrip.push((l: AnyEntry[]) => { if (ownEntries(l).length) r.uninstall(); }); fx.openPanel(); },
       () => { const r = begin(); fx.openPanel(); r.uninstall(); },
       reload, () => reload(false),
@@ -898,10 +859,9 @@ describe("ownQamTab — crash guard", () => {
     }
     expect([pauseReports(), await startIsPaused()]).toEqual([0, false]);
     expect(mine()).toHaveLength(1);
-  };
-  it("U26 — no failure without a broken draw", u26);
+  });
 
-  const u27 = async () => {
+  inBothRoles("a pause expires; the next failure pauses again at once", async () => {
     for (let i = 0; i < 2; i++) await crashingStart();
     expect(await startIsPaused()).toBe(true);
     vi.setSystemTime(Date.now() + 12 * 60 * 60 * 1000);
@@ -912,16 +872,14 @@ describe("ownQamTab — crash guard", () => {
     expect(await startIsPaused()).toBe(false);
     expect(mine()).toHaveLength(1);
     recordSizes();
-    // A clock set back before the pause began ends it as well.
     store.clear();
     for (let i = 0; i < 2; i++) await crashingStart();
     expect(await startIsPaused()).toBe(true);
     vi.setSystemTime(Date.now() - 60 * 60 * 1000);
     expect(await startIsPaused()).toBe(false);
-  };
-  it("U27 — a pause expires; the next failure pauses again at once", u27);
+  });
 
-  it("U28 — turning the activation off and on ends a pause", async () => {
+  it("turning the activation off and on ends a pause", async () => {
     for (const sameStart of [true, false]) {
       store.clear();
       for (let i = 0; i < 2; i++) await crashingStart();
@@ -935,7 +893,7 @@ describe("ownQamTab — crash guard", () => {
     }
   });
 
-  const u29 = async () => {
+  inBothRoles("storage that throws stops nothing and cannot pause", async () => {
     const keys: string[] = [];
     vi.stubGlobal("localStorage", { getItem: (k: string) => { keys.push(k); throw new Error("read"); }, setItem: (k: string) => { keys.push(k); throw new Error("write"); } });
     await newSession();
@@ -944,16 +902,14 @@ describe("ownQamTab — crash guard", () => {
     for (let i = 0; i < 3; i++) await crashingStart();
     expect(await startIsPaused()).toBe(false);
     expectRoleGuardKey(keys);
-  };
-  it("U29 — storage that throws stops nothing and cannot pause", u29);
+  });
 
-  for (const [id, row] of Object.entries({ U25: u25, U26: u26, U27: u27, U29: u29 })) it(`U55 — ${id} in the host role`, asHost(row));
 });
 
 describe("ownQamTab — structure, cost and reports", () => {
   let gc: () => void = () => {};
 
-  const u30 = async () => {
+  inBothRoles("the same result in two languages; no function source read", async () => {
     const results: number[][] = [];
     for (const lang of ["en", "pt"]) {
       await newSession();
@@ -968,10 +924,9 @@ describe("ownQamTab — structure, cost and reports", () => {
     }
     expect(results[0]).toEqual(results[1]);
     expect(results[0]).toContain(-1);
-  };
-  it("U30 — the same result in two languages; no function source read", u30);
+  });
 
-  const u31 = async () => {
+  inBothRoles("work per render grows with the list only; locating reads a bounded number of records", async () => {
     const measure = async (entries: number, records: number) => {
       await newSession({ mount: false });
       Object.assign(fx, { extraEntries: entries, extraRecords: records, countReads: true });
@@ -988,20 +943,18 @@ describe("ownQamTab — structure, cost and reports", () => {
     expect(large.perRender).toBeLessThanOrEqual(small.perRender * (209 / 19) * 1.5);
     for (const run of [small, bigTree]) expect(run.located).toBeLessThanOrEqual(WALK_CAP);
     expect([bigTree.located - small.located <= 2 * 4900, reg.scans]).toEqual([true, 1]);
-  };
-  it("U31 — work per render grows with the list only; locating reads a bounded number of records", u31, 30000);
+  }, 30000);
 
-  const u32 = async () => {
+  inBothRoles("no timers or listeners after start-up", async () => {
     await newSession();
     const addSpy = vi.spyOn(EventTarget.prototype, "addEventListener"), s = on();
     begin(s); cycle(20); vi.advanceTimersByTime(60 * 60 * 1000);
     expect([vi.getTimerCount(), s.listeners.size]).toEqual([0, 1]);
     expect(addSpy).not.toHaveBeenCalled();
-  };
-  it("U32 — no timers or listeners after start-up", u32);
+  });
 
   const crashOwnEntry = (e: AnyEntry) => ownEntries([e]).length > 0;
-  const u33 = async () => {
+  inBothRoles("reports: what happened, at most five lines per start, none per render", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const check = (info: number, warn: number) => {
       expect(logs.length).toBeLessThanOrEqual(5);
@@ -1030,12 +983,9 @@ describe("ownQamTab — structure, cost and reports", () => {
     await newSession(); logs.length = 0;
     install(on()); vi.advanceTimersByTime(60000); cycle(5);
     check(0, 1);
-  };
-  it("U33 — reports: what happened, at most five lines per start, none per render", u33);
+  });
 
-  // React keeps the root's two fibers and the lists memoized on them. Its development build also
-  // keeps the call stack of each element's creation, with the arrays mapped there, for a time-dependent
-  // share of elements; stack capture is off for the run. Nothing else that Steam replaced may stay.
+  /* React's dev build keeps element stacks that would hold the lists alive; the stackTraceLimit accessor prevents that. */
   async function survivors(): Promise<{ alive: object[]; tracked: number }> {
     await newSession();
     install(on()); runDeferred(); fx.openPanel();
@@ -1060,18 +1010,17 @@ describe("ownQamTab — structure, cost and reports", () => {
     return { alive: [...new Set(alive)], tracked: new Set(refs.map((r) => r.deref() ?? r)).size };
   }
 
-  const u35 = async () => {
+  inBothRoles("nothing that Steam replaced stays reachable", async () => {
     const builtin = (globalThis as any).process.getBuiltinModule;
     builtin("node:v8").setFlagsFromString("--expose_gc");
     gc = builtin("node:vm").runInNewContext("gc") as () => void;
-    const errors = Error as unknown as { stackTraceLimit: number }, limit = errors.stackTraceLimit;
-    errors.stackTraceLimit = 0;
-    const { alive, tracked } = await survivors().finally(() => { errors.stackTraceLimit = limit; });
+    const limit = Object.getOwnPropertyDescriptor(Error, "stackTraceLimit")!;
+    Object.defineProperty(Error, "stackTraceLimit", { get: () => 0, set: () => {}, configurable: true });
+    const { alive, tracked } = await survivors().finally(() => { Object.defineProperty(Error, "stackTraceLimit", limit); });
     expect([alive.length, tracked > 100]).toEqual([0, true]);
-  };
-  it("U35 — nothing that Steam replaced stays reachable", u35);
+  });
 
-  const u36 = async () => {
+  inBothRoles("VR and kiosk mode: the tab is drawn and can be selected", async () => {
     for (const flags of [{ vr: true }, { kiosk: true }] as Flags[]) {
       await newSession();
       fx.flags = { ...fx.flags, ...flags };
@@ -1081,10 +1030,9 @@ describe("ownQamTab — structure, cost and reports", () => {
       expect([button.getAttribute("aria-selected"), button.disabled]).toEqual(["true", false]);
       expect(fx.panelDoc.getElementById(`quickaccess_content_${key}`).querySelector("[data-plugin-panel]")).not.toBeNull();
     }
-  };
-  it("U36 — VR and kiosk mode: the tab is drawn and can be selected", u36);
+  });
 
-  const u37 = async () => {
+  inBothRoles("the inline container, alone and beside the panel view", async () => {
     for (const mode of ["alone", "both", "late"]) {
       await newSession({ mount: false });
       Object.assign(fx, { withInlineView: mode !== "late", withPanelView: mode !== "alone" });
@@ -1093,12 +1041,9 @@ describe("ownQamTab — structure, cost and reports", () => {
       expect(new Set(draws.map((d) => d.list)).size).toBe(mode === "alone" ? 1 : 2);
       for (const d of draws) expect(mine(d)).toHaveLength(1);
     }
-  };
-  it("U37 — the inline container, alone and beside the panel view", u37);
+  });
 
-  // The setting off, the owner stamp set, or the host's entry put into the same memoized list in the
-  // root's render before the component's work. No opening draws a strip with no tab selected.
-  it("U38 — Steam's remembered tab on the plugin's key falls back to Steam's first tab", async () => {
+  it("Steam's remembered tab on the plugin's key falls back to Steam's first tab", async () => {
     const hostEntry = { key: HOST_KEY, tab: createElement("i"), panel: createElement("div"), vrLocation: "quick-access-menu", __shelvesTab: true };
     const selected = () => fx.panelDoc.querySelectorAll('[role="tab"][aria-selected="true"]').length;
     for (const how of ["off", "stamp", "entry"]) {
@@ -1112,9 +1057,8 @@ describe("ownQamTab — structure, cost and reports", () => {
     }
   });
 
-  const u39 = async () => {
+  inBothRoles("Steam's key table is not changed; the loader library's table is never read or written", async () => {
     await newSession();
-    // A separate library table with names of its own (E9); the component never touches it.
     const [touched, names] = [[] as string[], ["Alder", "Birch", "Cedar", "Elm", "Fir", "Hazel", "Larch", "Maple"]];
     const libTable = Object.fromEntries([...names.flatMap((n, i) => [[n, i], [i, n]]), [900, "HostTab"], ["HostTab", 900], [999, "LoaderTab"], ["LoaderTab", 999]]);
     const traps = ["get", "set", "has", "ownKeys", "defineProperty", "deleteProperty", "getOwnPropertyDescriptor"];
@@ -1124,10 +1068,9 @@ describe("ownQamTab — structure, cost and reports", () => {
     const r = begin(); fx.openPanel(); expect(fx.table).toEqual(table);
     r.uninstall(); cycle(1); fx.openPanel();
     expect([fx.table, touched]).toEqual([table, []]);
-  };
-  it("U39 — Steam's key table is not changed; the loader library's table is never read or written", u39);
+  });
 
-  const u40 = async () => {
+  inBothRoles("frozen entries of Steam and the other parties", async () => {
     await newSession();
     fx.freezeEntries = true; fx.installLoader(); Object.freeze(fx.loaderEntry); cycle(1);
     const before = fx.lastList.map((e: AnyEntry) => ({ ...e }));
@@ -1135,9 +1078,6 @@ describe("ownQamTab — structure, cost and reports", () => {
     const d: Draw = fx.lastDraw();
     expect(d.entries.filter((e) => !ownEntries([e]).length).map((e) => ({ ...e }))).toEqual(before);
     expect(d.entries.length).toBe(before.length + 1);
-  };
-  it("U40 — frozen entries of Steam and the other parties", u40);
+  });
 
-  const hostRuns = { U30: u30, U31: u31, U32: u32, U33: u33, U35: u35, U36: u36, U37: u37, U39: u39, U40: u40 };
-  for (const [id, row] of Object.entries(hostRuns)) it(`U55 — ${id} in the host role`, asHost(row), id === "U31" ? 30000 : undefined);
 });

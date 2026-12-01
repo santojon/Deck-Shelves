@@ -1,23 +1,8 @@
 name: "Triage · Stale issues"
 
-# Phase 2 — acts on issues per the agreed tiered policy. Three buckets, run
-# one at a time over a shared `stale` label; the buckets are kept disjoint by
-# their label scopes so an issue is only ever handled by one of them.
-#
-#   1 · awaiting-reporter (needs-info)      warn 21d → close 35d
-#   2 · untriaged-idle (no type::/priority) warn 30d → close 60d
-#   3 · confirmed/accepted (type::/prio)    label `stale` at 60d, NEVER close
-#
-# Bucket 4 (won't-converge: old + high comment count) is not automated —
-# actions/stale can't filter by age or comment count.
-#
-# Global exemptions: keep-open, priority::critical, priority::high, any
-# assigned issue, any milestoned issue. PRs are never touched.
-#
-# Safety: a manual run (workflow_dispatch) defaults to debug-only — it logs
-# what it WOULD do without changing anything. The Monday schedule acts for
-# real. To stay label-only on buckets 1-2 for longer, set their
-# days-before-issue-close to -1.
+# Three disjoint buckets over one `stale` label: needs-info warns at 21d and closes at 35d;
+# untriaged warns at 30d and closes at 60d; labelled issues only get `stale` at 60d.
+# A manual run is a dry run by default.
 
 on:
   workflow_dispatch:
@@ -27,7 +12,7 @@ on:
         type: boolean
         default: true
   schedule:
-    - cron: '0 9 * * 1'  # Monday 09:00 UTC (after the 07:30 digest + 08:00 enforce)
+    - cron: '0 9 * * 1'  # Monday 09:00 UTC, after enforce-repo-settings
 
 permissions:
   issues: write
@@ -49,7 +34,7 @@ jobs:
             any_of_labels: ''
             exempt_labels: 'keep-open,priority::critical,priority::high'
             days_before_stale: 21
-            days_before_close: 14   # → closes at 35d
+            days_before_close: 14
             stale_message: "👋 This issue has been waiting on the requested information for a while. If it's still relevant, please reply with those details — otherwise it will be closed automatically in 14 days. Maintainers: add the `keep-open` label to exempt it."
             close_message: "Closing because we didn't hear back — no judgment on the report. If you can still reproduce it, just comment and we'll reopen. 🙂"
           - bucket: untriaged-idle
@@ -57,7 +42,7 @@ jobs:
             any_of_labels: ''
             exempt_labels: 'keep-open,priority::critical,priority::high,needs-info,type::bug,type::feature,type::enhancement,type::duplicated,type::invalid,type::wontfix,priority::medium,priority::low'
             days_before_stale: 30
-            days_before_close: 30   # → closes at 60d
+            days_before_close: 30
             stale_message: "👋 This issue hasn't had any activity for a while and isn't triaged yet. If it's still relevant, a quick comment keeps it open — otherwise it will be closed automatically in 30 days. Maintainers: add a `type::*` / `priority::*` label or `keep-open` to exempt it."
             close_message: "Closing due to inactivity. If this still happens on a current version, please comment with details and we'll take another look. 🙂"
           - bucket: confirmed-accepted
@@ -66,11 +51,11 @@ jobs:
             exempt_labels: 'keep-open,priority::critical,priority::high,needs-info'
             days_before_stale: 60
             days_before_close: -1   # label only — never auto-closed
-            stale_message: ''       # pure label, no comment
+            stale_message: ''
             close_message: ''
     steps:
       - name: Stale (${{ matrix.bucket }})
-        uses: actions/stale@v9
+        uses: actions/stale@v11
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           debug-only: ${{ github.event_name == 'workflow_dispatch' && inputs.debug_only }}

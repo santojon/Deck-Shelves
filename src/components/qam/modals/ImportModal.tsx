@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import { ConfirmModal, Focusable, DialogButton, TextField, openFilePicker } from '../../../runtime/host/decky'
+import { ConfirmModal, Focusable, DialogButton, openFilePicker } from '../../../runtime/host/decky'
 import { notify } from "../../notify";
-import { ModalShell } from '../../ui'
-import { createPreImportSnapshot, getCurrentSettings, readJsonFile, saveSettings } from '../../../settingsStore'
+import { ModalShell, TitleField } from '../../ui'
+import { createPreImportSnapshot, getCurrentSettings, readJsonFile, saveSettings } from '../../../store/settingsStore'
 import { mergeCategoriesIntoSettings } from '../../../features/settings/settingsCategories'
 import { categoryIdsForScope } from '../../../features/settings/categoryScope'
 import { findAlternativeImport, readImportFile, type ImportScope } from '../../../features/settings/importFile'
 import type { SettingsController } from '../../../features/settings/controller'
 import { confirmAction } from './ConfirmActionModal'
-import { textFromDeckyChange, tryPickerCalls, splitPath, joinPath } from './modalUtils'
+import { tryPickerCalls, splitPath, joinPath } from './modalUtils'
 import { ImportFileStatus, useImportRead } from './ImportFileStatus'
 
 export type { ImportScope }
@@ -26,7 +26,6 @@ function titleKeyFor(scope: ImportScope): string {
   return 'import_settings'
 }
 
-// Merges the file's part for this scope, after a safety snapshot of the current settings.
 async function applyImport(controller: SettingsController, payload: Record<string, unknown>, scope: ImportScope): Promise<boolean> {
   const cur = getCurrentSettings()
   if (!cur) return false
@@ -54,7 +53,6 @@ async function importFrom(controller: SettingsController, path: string, scope: I
   notify('error', { body: (t as any)(key, { path }) })
 }
 
-// The file the user named is not there, but another export in that folder holds what they wanted.
 function offerAlternative(controller: SettingsController, missing: string, found: string, scope: ImportScope): void {
   const { t } = controller
   confirmAction({
@@ -117,15 +115,9 @@ export function ImportModal({ closeModal, controller, initialPath, scope = 'all'
         }}
       >
         <Focusable>
-          <div style={{ padding: '4px 16px 1px', display: 'flex', flexDirection: 'column', gap: 10 }} className='name-field'>
-            {/* Picking the file comes first: the name below is only a suggestion. */}
-            <DialogButton autoFocus onClick={browse} onOKButton={browse}>{browseBusy ? t('loading') : t('import_choose_file' as any)}</DialogButton>
-            <div>
-              <div style={{ paddingBottom: '6px' }}>{t('file_name')}</div>
-              <TextField value={name} onChange={(value: unknown) => setName(textFromDeckyChange(value))} />
-            </div>
-            {handlerId ? null : <ImportFileStatus path={joinPath(folder, name)} read={read} t={t as any} />}
-          </div>
+          <DialogButton autoFocus onClick={browse} onOKButton={browse}>{browseBusy ? t('loading') : t('import_choose_file' as any)}</DialogButton>
+          <TitleField label={t('file_name')} value={name} onChange={setName} />
+          {handlerId ? null : <ImportFileStatus path={joinPath(folder, name)} read={read} t={t as any} />}
         </Focusable>
       </ConfirmModal>
     </ModalShell>

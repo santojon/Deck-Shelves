@@ -2,6 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 
 vi.mock('../../shims/host-api', () => ({ call: async () => null }))
 vi.mock('../../runtime/logger', () => ({ logInfo: () => {}, logWarn: () => {} }))
+vi.mock('../../runtime/steamAccount', () => ({ readSteamId: () => null }))
 
 function installLocalStorageStub(): void {
   const store = new Map<string, string>()
@@ -36,7 +37,7 @@ describe('getCatalogMetaMap', () => {
     expect(urls.length).toBe(3)
     for (const url of urls) {
       const appids = new URL(url).searchParams.get('appids')!
-      expect(appids.includes(',')).toBe(false) // never more than one id per request
+      expect(appids.includes(',')).toBe(false)
     }
     expect(result.get(111)?.categories).toEqual(['Multi-player'])
     expect(result.get(111)?.genres).toEqual(['Action'])
@@ -56,7 +57,7 @@ describe('getCatalogMetaMap', () => {
     await getCatalogMetaMap([555])
     expect(calls).toBe(1)
     await getCatalogMetaMap([555])
-    expect(calls).toBe(1) // served from cache, no re-fetch
+    expect(calls).toBe(1)
   })
 
   it('a 429 response stops further fetching for this batch (backoff)', async () => {
@@ -67,10 +68,7 @@ describe('getCatalogMetaMap', () => {
     })
     const { getCatalogMetaMap } = await import('../../core/onlineStore')
     const result = await getCatalogMetaMap([1, 2, 3])
-    expect(result.size).toBe(0) // nothing resolved
-    // Backoff is set on the very first 429 — later concurrent workers should
-    // bail without necessarily hitting every id, so just confirm no crash
-    // and no false-positive cache entries were written.
+    expect(result.size).toBe(0)
     expect(urls.length).toBeGreaterThan(0)
   })
 
@@ -85,6 +83,41 @@ describe('getCatalogMetaMap', () => {
     const { getCatalogMetaMap, getCachedCatalogMeta } = await import('../../core/onlineStore')
     await getCatalogMetaMap([777])
     expect(getCachedCatalogMeta(777)?.genres).toEqual(['RPG'])
-    expect(getCachedCatalogMeta(888)).toBeNull() // never fetched
+    expect(getCachedCatalogMeta(888)).toBeNull()
+  })
+
+  it('keeps the category ids next to the names', async () => {
+    ;(globalThis as any).fetch = vi.fn(async (url: string) => {
+      const appid = new URL(url).searchParams.get('appids')
+      const categories = [{ id: 2, description: 'Single-player' }, { id: 39, description: 'Shared/Split Screen Co-op' }, { description: 'No id' }]
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ [appid!]: { success: true, data: { genres: [], categories } } }) }
+    })
+    const { getCatalogMetaMap } = await import('../../core/onlineStore')
+    const result = await getCatalogMetaMap([321])
+    expect(result.get(321)?.categoryIds).toEqual([2, 39])
+    expect(result.get(321)?.categories).toEqual(['Single-player', 'Shared/Split Screen Co-op', 'No id'])
+  })
+
+  it('fetches an entry cached without ids again and keeps the old one when that fails', async () => {
+    const old = { genres: ['Action'], categories: ['Multi-player'], vrSupported: false }
+    localStorage.setItem('ds-catalog-meta-cache-v1', JSON.stringify({ 41: { ts: Date.now(), data: old } }))
+    let calls = 0
+    ;(globalThis as any).fetch = vi.fn(async () => { calls++; return { ok: false, status: 500, headers: { get: () => 'application/json' }, json: async () => null } })
+    const { getCatalogMetaMap } = await import('../../core/onlineStore')
+    const failed = await getCatalogMetaMap([41])
+    expect(calls).toBe(1)
+    expect(failed.get(41)).toEqual(old)
+
+    ;(globalThis as any).fetch = vi.fn(async (url: string) => {
+      const appid = new URL(url).searchParams.get('appids')
+      return { ok: true, status: 200, headers: { get: () => 'application/json' }, json: async () => ({ [appid!]: { success: true, data: { genres: [], categories: [{ id: 1, description: 'Multi-player' }] } } }) }
+    })
+    const upgraded = await getCatalogMetaMap([41])
+    expect(upgraded.get(41)?.categoryIds).toEqual([1])
+    const after = vi.fn()
+    ;(globalThis as any).fetch = after
+    const again = await getCatalogMetaMap([41])
+    expect(again.get(41)?.categoryIds).toEqual([1])
+    expect(after).not.toHaveBeenCalled()
   })
 })

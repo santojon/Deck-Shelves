@@ -5,13 +5,16 @@ import i18next from 'i18next'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { defaultSettings } from '../../domain/defaults'
 
-type Install = { options: Record<string, any>; uninstall: ReturnType<typeof vi.fn>; ownerAtInstall: unknown }
+type Install = { options: Record<string, any>; uninstall: ReturnType<typeof vi.fn> }
 
 const edge = vi.hoisted(() => {
   const installs: Install[] = []
   return {
     installs,
     settings: null as Record<string, unknown> | null,
+    lastCheck: null as unknown,
+    mountFailed: false,
+    safeMode: false,
     storeListeners: new Set<(settings: unknown) => void>(),
     subscribeSettings: (listener: (settings: unknown) => void) => {
       edge.storeListeners.add(listener)
@@ -26,16 +29,18 @@ const edge = vi.hoisted(() => {
     requestSettingsFileRead: vi.fn(),
     installOwnQamTab: vi.fn((options: Record<string, any>) => {
       const uninstall = vi.fn()
-      const scope = globalThis as any
-      installs.push({ options, uninstall, ownerAtInstall: (scope.window ?? scope).__DECK_SHELVES_OWNER__ })
+      installs.push({ options, uninstall })
       return uninstall
     }),
     off: () => () => {},
   }
 })
 
-// The component itself, and the settings store it reads.
 vi.mock('../../runtime/ownQamTab', () => ({ installOwnQamTab: edge.installOwnQamTab, restartSteam: () => {} }))
+vi.mock('../../core/updateNotifier', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  getLastUpdateCheck: () => edge.lastCheck,
+}))
 vi.mock('../../store/settingsStore', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getCurrentSettings: () => edge.settings,
@@ -44,9 +49,8 @@ vi.mock('../../store/settingsStore', async (importOriginal) => ({
   onSettingsFileRead: edge.onSettingsFileRead,
   requestSettingsFileRead: edge.requestSettingsFileRead,
 }))
-// Everything else the start installs into Steam: inert here.
 vi.mock('../../runtime/deckyPlatform', async (importOriginal) => ({ ...(await importOriginal<object>()), createDeckyPlatform: () => ({}) }))
-vi.mock('../../runtime/homePatch', async (importOriginal) => ({ ...(await importOriginal<object>()), installHomePatch: () => null }))
+vi.mock('../../runtime/homePatch', async (importOriginal) => ({ ...(await importOriginal<object>()), installHomePatch: () => null, getMountFailed: () => edge.mountFailed }))
 vi.mock('../../runtime/recentsReplace', async (importOriginal) => ({ ...(await importOriginal<object>()), installRecentsReplace: () => null }))
 vi.mock('../../core/shelfRefresh', async (importOriginal) => ({ ...(await importOriginal<object>()), installShelfRefreshEmitter: edge.off }))
 vi.mock('../../runtime/powerGate', async (importOriginal) => ({ ...(await importOriginal<object>()), installPowerGate: edge.off }))
@@ -61,8 +65,7 @@ vi.mock('../../runtime/cloudSync', async (importOriginal) => ({ ...(await import
 vi.mock('../../core/pluginApi', async (importOriginal) => ({ ...(await importOriginal<object>()), installPluginApi: edge.off }))
 vi.mock('../../core/steamOSVersion', async (importOriginal) => ({ ...(await importOriginal<object>()), prefetchSteamOSVersion: async () => null }))
 vi.mock('../../core/userPaths', async (importOriginal) => ({ ...(await importOriginal<object>()), prewarmUserPaths: async () => {} }))
-vi.mock('../../runtime/devNavHooks', async (importOriginal) => ({ ...(await importOriginal<object>()), installDevNavHooks: edge.off }))
-vi.mock('../../runtime/safeMode', async (importOriginal) => ({ ...(await importOriginal<object>()), evaluateBootOutcome: () => false }))
+vi.mock('../../runtime/safeMode', async (importOriginal) => ({ ...(await importOriginal<object>()), evaluateBootOutcome: () => false, isSafeModeActive: () => edge.safeMode }))
 vi.mock('../../runtime/bootPhases', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   installStartupWatchdog: edge.off,
@@ -71,7 +74,6 @@ vi.mock('../../runtime/bootPhases', async (importOriginal) => ({
   scheduleBootToasts: edge.off,
   logSystemEnvironment: () => {},
 }))
-// The settings editor is a marker here: the entry and the tab are what is checked.
 vi.mock('../../components/Settings', async (importOriginal) => {
   const { createElement } = await import('react')
   return { ...(await importOriginal<object>()), SettingsView: () => createElement('div', { className: 'test-settings-view' }) }
@@ -79,24 +81,12 @@ vi.mock('../../components/Settings', async (importOriginal) => {
 
 type LoaderEntry = { name: string; title: ReactNode; titleView: ReactNode; content: ReactNode; icon: ReactNode; onDismount: () => void }
 
-const GLOBALS_SET_BY_START = [
-  '__DECK_SHELVES_INSTANCES__', '__DECK_SHELVES_INSTANCE__', '__DECK_SHELVES_OWNER__', '__DECK_SHELVES_OWNER_META__',
-  '__SHELVES_QAM_PENDING__', '__DECK_SHELVES_DEFER_TO_HOST__', '__DECK_SHELVES_HOST_BUNDLE_BOOTED__',
-]
+const GLOBALS_SET_BY_START = ['__DECK_SHELVES_INSTANCES__', '__DECK_SHELVES_INSTANCE__']
 const scope = () => { const g = globalThis as any; return g.window ?? g }
 const markup = (node: ReactNode) => renderToStaticMarkup(node as any)
 
 function loaderServerApi() {
   return { routerHook: { addRoute: vi.fn(), removeRoute: vi.fn() } }
-}
-
-function neutralHostRuntime() {
-  return {
-    notifications: { toast: () => {} },
-    lifecycle: { register: () => ({ dispose: () => {} }), onMount: () => {}, onUnmount: () => {} },
-    routerHook: { addRoute: () => {}, removeRoute: () => {} },
-    handshake: () => null,
-  }
 }
 
 async function loadPlugin(): Promise<(serverAPI?: unknown) => unknown> {
@@ -115,8 +105,6 @@ function disposeEveryInstance() {
   for (const entry of Object.values<any>(instances)) { try { entry?.dispose?.() } catch {} }
 }
 
-// The first load transforms the whole plugin, which takes seconds on a busy machine: done once,
-// outside each test's time limit (the tests then load it again, fresh).
 beforeAll(async () => { await import('../../index') }, 60_000)
 
 beforeEach(() => {
@@ -125,6 +113,9 @@ beforeEach(() => {
   edge.installs.length = 0
   edge.installOwnQamTab.mockClear()
   edge.settings = null
+  edge.lastCheck = null
+  edge.mountFailed = false
+  edge.safeMode = false
   edge.fileRead = false
   edge.fileReadListeners.clear()
   edge.requestSettingsFileRead.mockReset()
@@ -139,27 +130,49 @@ afterEach(() => {
 })
 
 describe('own Quick Access tab, installed by the plugin entry', () => {
-  it('U45 — a start under the loader alone installs it once, after the renderer is claimed, with the plugin\'s title and icon, the reader and the subscription, and no role option', async () => {
+  it('a start under the loader installs it once, with the plugin\'s title and icon, the reader and the subscription, and no role option', async () => {
     const entry = await startUnderLoader()
     expect(edge.installOwnQamTab).toHaveBeenCalledTimes(1)
-    const { options, ownerAtInstall } = edge.installs[0]
+    const { options } = edge.installs[0]
     expect(Object.keys(options).sort()).toEqual(['icon', 'isEnabled', 'renderPanel', 'subscribe', 'title'])
     expect(options.title).toBe(i18next.t('menu_deck_shelves'))
     expect(options.title).toBe('Deck Shelves')
-    // Same glyph as the loader's entry, without the fixed size: the strip sizes its icons.
     expect(markup(entry.icon)).toContain(' style="width:18px;height:18px"')
     expect(markup(options.icon)).toBe(markup(entry.icon).replace(' style="width:18px;height:18px"', ''))
-    expect(ownerAtInstall).toBe('decky')
   })
 
-  it('U45 — the subscription waits for the settings file, then reports every change', async () => {
+  it("the plugin's icon draws a dot, in the strip and in the plugins list, while the panel has a notice, in that notice's colour", async () => {
+    const entry = await startUnderLoader()
+    const { options } = edge.installs[0]
+    const dot = (node: ReactNode) => /<circle [^>]*>/.exec(markup(node))?.[0] ?? null
+    expect(dot(entry.icon)).toBeNull()
+    edge.lastCheck = { hasUpdate: true, latestVersion: '99.0.0' }
+    expect(dot(entry.icon)).toBe('<circle data-ds-notice-dot="update" cx="20" cy="4" r="4" fill="#4a90e2">')
+    expect(markup(options.icon)).toBe(markup(entry.icon).replace(' style="width:18px;height:18px"', ''))
+    edge.safeMode = true
+    expect(dot(options.icon)).toBe('<circle data-ds-notice-dot="warning" cx="20" cy="4" r="4" fill="#fbbf24">')
+    edge.mountFailed = true
+    expect(dot(entry.icon)).toBe('<circle data-ds-notice-dot="error" cx="20" cy="4" r="4" fill="#f87171">')
+    edge.mountFailed = false
+    edge.safeMode = false
+    edge.settings = { ...defaultSettings(), updateNotifyDismissedVersion: '99.0.0' }
+    expect(dot(entry.icon)).toBeNull()
+    expect(dot(options.icon)).toBeNull()
+  })
+
+  it("every button of the title row takes its corners from the theme's radius", async () => {
+    const entry = await startUnderLoader()
+    const corners = markup(entry.titleView).match(/border-radius:[^;"]+/g)
+    expect(corners).toEqual(Array(3).fill('border-radius:var(--ds-radius-sm, 4px)'))
+  })
+
+  it('the subscription waits for the settings file, then reports every change', async () => {
     await startUnderLoader()
     const listener = vi.fn()
     const unsubscribe = edge.installs[0].options.subscribe(listener)
     const report = (settings: unknown) => edge.storeListeners.forEach((l) => l(settings))
     report(defaultSettings())
     expect(listener).not.toHaveBeenCalled()
-    // The local copy shown at start can be older than the file: the tab decides once, so it waits.
     report({ ...defaultSettings(), schemaVersion: 2, ownQamTabEnabled: false })
     expect(listener).not.toHaveBeenCalled()
     edge.fileRead = true
@@ -172,7 +185,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(listener).toHaveBeenCalledTimes(2)
   })
 
-  it('U45 — the file being read is enough, even when it matches what was shown (no change notice)', async () => {
+  it('the file being read is enough, even when it matches what was shown (no change notice)', async () => {
     await startUnderLoader()
     const listener = vi.fn()
     edge.installs[0].options.subscribe(listener)
@@ -184,7 +197,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(listener).toHaveBeenCalledTimes(1)
   })
 
-  it('U45 — the subscription asks for the settings file itself, once it listens, so the tab decides with nothing else reading it (Safe Mode, away from the Home)', async () => {
+  it('the subscription asks for the settings file itself, once it listens, so the tab decides with nothing else reading it (Safe Mode, away from the Home)', async () => {
     await startUnderLoader()
     const listening: number[] = []
     edge.requestSettingsFileRead.mockImplementation(() => { listening.push(edge.fileReadListeners.size) })
@@ -193,7 +206,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(listening).toEqual([1])
   })
 
-  it('U45 — when the store already trusts its copy (a failed save left the newer one local), the first loaded document counts', async () => {
+  it('when the store already trusts its copy (a failed save left the newer one local), the first loaded document counts', async () => {
     edge.fileRead = true
     await startUnderLoader()
     const listener = vi.fn()
@@ -203,7 +216,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(edge.requestSettingsFileRead).not.toHaveBeenCalled()
   })
 
-  it('U45 — with no answer from the file in 10 s, the local copy decides (never the stand-in defaults), and unsubscribing stops the wait', async () => {
+  it('with no answer from the file in 10 s, the local copy decides (never the stand-in defaults), and unsubscribing stops the wait', async () => {
     vi.useFakeTimers()
     try {
       await startUnderLoader()
@@ -232,7 +245,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     }
   })
 
-  it('U45 — the reader follows the setting in the settings store', async () => {
+  it('the reader follows the setting in the settings store', async () => {
     await startUnderLoader()
     const { isEnabled } = edge.installs[0].options
     expect(isEnabled()).toBe(false)
@@ -242,10 +255,9 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(isEnabled()).toBe(true)
   })
 
-  it('U45 — the panel factory is the one the neutral host\'s tab gets: the title row, then the settings editor', async () => {
+  it('the panel factory gives the title row, then the settings editor', async () => {
     const entry = await startUnderLoader()
     const { renderPanel } = edge.installs[0].options
-    expect(scope().__SHELVES_QAM_PENDING__.map((panel: any) => panel.content)).toEqual([renderPanel])
     const titleRow = markup(entry.titleView)
     const editor = markup(entry.content)
     expect(titleRow).toContain('Deck Shelves')
@@ -256,14 +268,14 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(panel.indexOf(titleRow)).toBeLessThan(panel.length - editor.length)
   })
 
-  it('U45 — once per start: a second call of the entry installs nothing more', async () => {
+  it('once per start: a second call of the entry installs nothing more', async () => {
     const run = await loadPlugin()
     run(loaderServerApi())
     expect(run(loaderServerApi())).toBeUndefined()
     expect(edge.installOwnQamTab).toHaveBeenCalledTimes(1)
   })
 
-  it('U45 — stop: the loader\'s dismount uninstalls it, once', async () => {
+  it('stop: the loader\'s dismount uninstalls it, once', async () => {
     const entry = await startUnderLoader()
     const { uninstall } = edge.installs[0]
     expect(uninstall).not.toHaveBeenCalled()
@@ -273,7 +285,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(uninstall).toHaveBeenCalledTimes(1)
   })
 
-  it('U45 — reload: the old copy uninstalls at its dismount, and the new copy installs once', async () => {
+  it('reload: the old copy uninstalls at its dismount, and the new copy installs once', async () => {
     const first = await startUnderLoader()
     first.onDismount()
     const second = await startUnderLoader()
@@ -284,7 +296,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(edge.installs[1].uninstall).toHaveBeenCalledTimes(1)
   })
 
-  it('U45 — hot swap: the new copy uninstalls the old copy\'s tab, whose dismount never ran, before installing its own', async () => {
+  it('hot swap: the new copy uninstalls the old copy\'s tab, whose dismount never ran, before installing its own', async () => {
     await startUnderLoader()
     await startUnderLoader()
     expect(edge.installOwnQamTab).toHaveBeenCalledTimes(2)
@@ -294,7 +306,7 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
     expect(current.uninstall).not.toHaveBeenCalled()
   })
 
-  it('U47 — the loader\'s entry is the same with the setting on, off, or not loaded yet', async () => {
+  it('the loader\'s entry is the same with the setting on, off, or not loaded yet', async () => {
     const describeEntry = (entry: LoaderEntry) => ({
       keys: Object.keys(entry).sort(),
       name: entry.name,
@@ -326,51 +338,18 @@ describe('own Quick Access tab, installed by the plugin entry', () => {
 })
 
 describe('own Quick Access tab, where the start installs it', () => {
-  // The full entry, not the stand-in a copy shows while it waits: the start ran to the end.
   const expectBooted = (entry: LoaderEntry) => expect(entry.titleView).toBeDefined()
-  const withNeutralHost = () => {
-    const bridge = { registerPanel: vi.fn() }
-    vi.stubGlobal('__SHELVES_HOST__', neutralHostRuntime())
-    vi.stubGlobal('__SHELVES_QAM__', bridge)
-    return bridge
-  }
 
-  it('U43 — the loader alone: installed', async () => {
+  it('the loader alone: installed', async () => {
     expectBooted(await startUnderLoader())
     expect(edge.installOwnQamTab).toHaveBeenCalledTimes(1)
   })
 
-  it('U43 — the neutral host alone: not installed', async () => {
-    const bridge = withNeutralHost()
-    await loadPlugin()
-    expect(scope().__DECK_SHELVES_INSTANCES__?.shelveshub).toBeDefined()
-    expect(bridge.registerPanel).toHaveBeenCalledTimes(1)
-    expect(edge.installOwnQamTab).not.toHaveBeenCalled()
-  })
-
-  it('U43 — both hosts: not installed', async () => {
-    vi.stubGlobal('DFL', {})
-    const bridge = withNeutralHost()
+  it('a leftover global from another host changes nothing: the loader boots and installs it', async () => {
+    vi.stubGlobal('__SHELVES_HOST__', { notifications: { toast: () => {} } })
+    vi.stubGlobal('__SHELVES_QAM__', { registerPanel: vi.fn() })
     expectBooted(await startUnderLoader())
-    expect(scope().__DECK_SHELVES_OWNER__).toBe('decky')
-    expect(bridge.registerPanel).toHaveBeenCalledTimes(1)
-    expect(edge.installOwnQamTab).not.toHaveBeenCalled()
-  })
-
-  it('U43 — cooperative ownership: not installed', async () => {
-    vi.stubGlobal('DFL', {})
-    vi.stubGlobal('__SHELVES_FORCE_OWNER__', 'shelveshub')
-    const bridge = withNeutralHost()
-    expectBooted(await startUnderLoader())
-    expect(scope().__DECK_SHELVES_OWNER__).toBe('shelveshub')
-    expect(bridge.registerPanel).toHaveBeenCalledTimes(1)
-    expect(edge.installOwnQamTab).not.toHaveBeenCalled()
-  })
-
-  it('U43 — a copy that does not own the renderer: not installed', async () => {
-    vi.stubGlobal('__DECK_SHELVES_OWNER__', 'shelveshub')
-    expectBooted(await startUnderLoader())
-    expect(scope().__DECK_SHELVES_OWNER__).toBe('shelveshub')
-    expect(edge.installOwnQamTab).not.toHaveBeenCalled()
+    expect(scope().__DECK_SHELVES_INSTANCES__?.decky).toBeDefined()
+    expect(edge.installOwnQamTab).toHaveBeenCalledTimes(1)
   })
 })

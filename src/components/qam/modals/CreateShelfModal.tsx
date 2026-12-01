@@ -1,16 +1,18 @@
 import { useEffect, useState } from "react";
-import { ConfirmModal, DialogButton, Focusable, Tabs } from "../../../runtime/host/decky";
+import { ConfirmModal, DialogButton, Focusable } from "../../../runtime/host/decky";
 import { ModalShell } from "../../ui";
 import type { SettingsController } from "../../../features/settings/controller";
-import { SHELF_TEMPLATES, ONLINE_SHELF_TEMPLATES, coveredTemplateIds, type ShelfTemplateCategory } from "../../../domain/templates";
+import { SHELF_TEMPLATES, ONLINE_SHELF_TEMPLATES, coveredTemplateIds, templateSourceForOrigin, type ShelfTemplate, type ShelfTemplateCategory } from "../../../domain/templates";
+import { TemplateOriginModal } from "./TemplateOriginModal";
 import { resolveStatSuggestions } from "../../../core/statSuggestions";
 import { SMART_TEMPLATES } from "./smartTemplates";
 import { EditShelfModal } from "./EditShelfModal";
 import { EditSmartShelfModal } from "./EditSmartShelfModal";
+import { EditorTabs } from "./editShelf/EditorTabs";
 import { SHELF_TPL_ICON, SMART_TPL_ICON } from "./templateIcons";
 import { SparkleIcon } from "../../icons";
 import { openManagedModal } from "../common/openManagedModal";
-import type { SmartShelfMode } from "../../../types";
+import type { ShelfSource, SmartShelfMode } from "../../../types";
 
 export interface CreateShelfModalProps {
   closeModal?: () => void;
@@ -18,11 +20,12 @@ export interface CreateShelfModalProps {
   initialTab?: "standard" | "smart";
 }
 
-const TPL_CATEGORY_ORDER: ShelfTemplateCategory[] = ["status", "time", "platform", "online"];
+const TPL_CATEGORY_ORDER: ShelfTemplateCategory[] = ["status", "time", "platform", "together", "online"];
 const TPL_CATEGORY_KEY: Record<ShelfTemplateCategory, string> = {
   status: "template_category_status",
   time: "template_category_time",
   platform: "template_category_platform",
+  together: "template_category_together",
   online: "template_category_online",
 };
 const SMART_CATEGORY_ORDER = ["time", "status", "compat", "platform", "other"] as const;
@@ -64,24 +67,22 @@ export function CreateShelfModal({ closeModal, controller, initialTab = "standar
         onOK={() => closeModal?.()}
         onCancel={() => closeModal?.()}
       >
-        <div style={{ height: "min(560px, 65vh)", display: "flex", flexDirection: "column" }}>
-          <Tabs
-            activeTab={tab}
-            onShowTab={(id: string) => setTab(id as "standard" | "smart")}
-            tabs={[
-              {
-                id: "standard",
-                title: t("create_shelf_tab_standard" as any) || "Standard",
-                content: <StandardPanel controller={controller} closeModal={closeModal} />,
-              },
-              {
-                id: "smart",
-                title: t("create_shelf_tab_smart" as any) || "Smart",
-                content: <SmartPanel controller={controller} closeModal={closeModal} />,
-              },
-            ]}
-          />
-        </div>
+        <EditorTabs
+          activeTab={tab}
+          onShowTab={(id: string) => setTab(id as "standard" | "smart")}
+          tabs={[
+            {
+              id: "standard",
+              title: t("create_shelf_tab_standard" as any) || "Standard",
+              content: <StandardPanel controller={controller} closeModal={closeModal} />,
+            },
+            {
+              id: "smart",
+              title: t("create_shelf_tab_smart" as any) || "Smart",
+              content: <SmartPanel controller={controller} closeModal={closeModal} />,
+            },
+          ]}
+        />
       </ConfirmModal>
     </ModalShell>
   );
@@ -90,7 +91,7 @@ export function CreateShelfModal({ closeModal, controller, initialTab = "standar
 function StandardPanel({ controller, closeModal }: { controller: SettingsController; closeModal?: () => void }) {
   const { t, actions, settings } = controller;
   const [openCat, setOpenCat] = useState<Record<ShelfTemplateCategory, boolean>>({
-    status: true, time: true, platform: true, online: true,
+    status: true, time: true, platform: true, together: true, online: true,
   });
   const allTemplates = [
     ...SHELF_TEMPLATES,
@@ -99,8 +100,6 @@ function StandardPanel({ controller, closeModal }: { controller: SettingsControl
   const grouped = TPL_CATEGORY_ORDER
     .map((cat) => ({ cat, items: allTemplates.filter((x) => x.category === cat) }))
     .filter((g) => g.items.length > 0);
-  // Stats-derived suggestions at the top — only when the user opted in
-  // (Statistics tab toggle), contextual, never duplicating an existing shelf.
   const [suggestedIds, setSuggestedIds] = useState<string[]>([]);
   useEffect(() => {
     if ((settings as any)?.templateSuggestionsEnabled !== true) { setSuggestedIds([]); return; }
@@ -113,15 +112,26 @@ function StandardPanel({ controller, closeModal }: { controller: SettingsControl
     return () => { cancelled = true; };
   }, [settings]);
   const suggested = suggestedIds.map((id) => allTemplates.find((x) => x.id === id)).filter((x): x is typeof SHELF_TEMPLATES[0] => !!x);
-  const handleTemplate = (tpl: typeof SHELF_TEMPLATES[0]) => {
-    closeModal?.();
+  const openTemplateDraft = (tpl: ShelfTemplate, source: ShelfSource) => {
     const draft = {
       ...actions.createDraftShelf(),
       title: t(tpl.titleKey as any),
-      source: tpl.source,
+      source,
       ...(tpl.defaultSort ? { sort: tpl.defaultSort } : {}),
     };
     openManagedModal((close) => <EditShelfModal closeModal={close} controller={controller} shelf={draft} mode="create" />);
+  };
+  const handleTemplate = (tpl: ShelfTemplate) => {
+    closeModal?.();
+    if (!tpl.chooseOrigin) { openTemplateDraft(tpl, tpl.source); return; }
+    openManagedModal((close) => (
+      <TemplateOriginModal
+        closeModal={close}
+        t={t}
+        onlineEnabled={settings?.onlineFeaturesEnabled === true}
+        onPick={(origin, borrowedOnly) => openTemplateDraft(tpl, templateSourceForOrigin(tpl, origin, borrowedOnly))}
+      />
+    ));
   };
   const handleBlank = () => {
     closeModal?.();
@@ -129,7 +139,7 @@ function StandardPanel({ controller, closeModal }: { controller: SettingsControl
     openManagedModal((close) => <EditShelfModal closeModal={close} controller={controller} shelf={draft} mode="create" />);
   };
   return (
-    <Focusable style={{ padding: 8, maxHeight: "calc(min(560px, 65vh) - 60px)", overflowY: "auto" }}>
+    <Focusable style={{ padding: 8 }}>
       <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
         <DialogButton
           style={btnStyle}
@@ -202,8 +212,6 @@ function SmartPanel({ controller, closeModal }: { controller: SettingsController
   const grouped = SMART_CATEGORY_ORDER
     .map((cat) => ({ cat, items: visibleTemplates.filter((x: any) => x.category === cat) }))
     .filter((g) => g.items.length > 0);
-  // Stats-derived smart-shelf suggestions at the top — same opt-in as the
-  // Standard tab, but restricted to smart modes the user doesn't have yet.
   const [suggestedModes, setSuggestedModes] = useState<string[]>([]);
   useEffect(() => {
     if ((settings as any)?.templateSuggestionsEnabled !== true) { setSuggestedModes([]); return; }
@@ -229,7 +237,7 @@ function SmartPanel({ controller, closeModal }: { controller: SettingsController
     openManagedModal((close) => <EditSmartShelfModal closeModal={close} controller={controller} shelf={draft} mode="create" />);
   };
   return (
-    <Focusable style={{ padding: 8, maxHeight: "calc(min(560px, 65vh) - 60px)", overflowY: "auto" }}>
+    <Focusable style={{ padding: 8 }}>
       <div style={{ marginBottom: 12, paddingBottom: 8, borderBottom: "1px solid rgba(255,255,255,0.1)" }}>
         <DialogButton
           style={btnStyle}

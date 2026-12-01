@@ -1,8 +1,6 @@
 # Architecture
 
-*[Leia em português](pt-BR/architecture.md)*
-
-Deck Shelves is a plugin that injects custom game shelves into the Steam Deck home screen. This document describes the project structure and how the main systems connect.
+Deck Shelves injects custom game shelves into the Steam Deck Home screen. This page describes the project structure and how the main systems connect; it is meant for contributors and for anyone debugging a conflict with another plugin or theme.
 
 <p align="center">
   <img src="../assets/screenshots/home.png" alt="Deck Shelves shelves injected into the Steam Deck home" width="640">
@@ -30,7 +28,6 @@ flowchart TB
     end
 
     subgraph external["External data sources"]
-        launchers["Game launchers<br/>Heroic / EmuDeck / non-Steam"]
         online["Online metadata<br/>store, wishlist, artwork"]
         gh["GitHub Releases<br/>update check + download"]
     end
@@ -44,7 +41,6 @@ flowchart TB
     steam -->|"Home screen"| plugin
     decky -->|"loads, sandboxes"| plugin
     plugin -->|"reads library, collections, artwork"| steam
-    plugin -->|"shortcuts + installed games"| launchers
     plugin -->|"fetches metadata / prices"| online
     plugin -->|"checks + downloads updates"| gh
     plugin -.->|"adapts layout to"| css
@@ -57,7 +53,7 @@ flowchart TB
     classDef actor fill:#e0f2fe,stroke:#0284c7,color:#0c4a6e
     class plugin ds
     class decky,steam platform
-    class launchers,online,gh ext
+    class online,gh ext
     class css,tabmaster opt
     class user actor
 ```
@@ -74,7 +70,7 @@ flowchart TB
     subgraph gamepadui["Steam GamepadUI process — SharedJSContext"]
         frontend["Frontend<br/>React UI + runtime patches"]
         publicapi["Public plugin API<br/>@deck-shelves/api contract"]
-        hostadapter["Host adapter<br/>@deck-shelves/host contract"]
+        hostadapter["Host adapter<br/>runtime/host/decky"]
     end
 
     subgraph deckyproc["Decky Loader"]
@@ -127,7 +123,7 @@ flowchart TB
 
     subgraph components["src/components"]
         shelf["shelf/*<br/>GameCard, rows"]
-        filter["filter/*<br/>filter editor"]
+        filter["conditions/*<br/>filter editor"]
         qam["qam/*<br/>Quick Access panel"]
         about["about + settings pages"]
     end
@@ -135,7 +131,7 @@ flowchart TB
     subgraph core["src/core"]
         pluginapi["pluginApi<br/>public API surface"]
         refresh["shelfRefresh<br/>debounced refresh"]
-        updates["updateNotifier + updateDownload"]
+        updates["updateNotifier<br/>update check"]
     end
 
     subgraph steamdir["src/steam"]
@@ -188,7 +184,6 @@ src/
 │ ├── DeckRow.tsx Shelf row layout (imports shelf/ modules)
 │ ├── Shelf.tsx Single shelf data resolver (memoized + generation-id cancel)
 │ ├── DeckQAMSettings.tsx Quick Access Menu settings panel
-│ ├── FilterPanel.tsx Filter group editor UI
 │ ├── AboutPage.tsx About / documentation page
 │ ├── Settings.tsx Settings page wrapper
 │ ├── SettingsPage.tsx Full-page Settings: one tab per area (Shelves, Profiles, Integrations, Bindings, Backup, Suggestions, Statistics, Advanced, Developer)
@@ -200,12 +195,12 @@ src/
 │ │ ├── edgeNavigation.ts L/R throttle + DOWN tilt guard (when home tabs hidden)
 │ │ ├── verticalBridge.ts DOWN/UP bridge between mount and native neighbors
 │ │ └── constants.ts DIR_*, DS_*_PATCHED, OPTIONS_BUTTON
-│ ├── filter/ Filter group editor (recursive UI)
+│ ├── conditions/ Filter group editor (recursive UI)
 │ ├── ui/ Shared domain-agnostic primitives
-│ │ ├── ModalShell.deck-shelves-modal-scope + DeckModalStyles
-│ │ ├── FieldContainer.field-item-container + scrollable mode (focusin → scrollIntoView)
-│ │ ├── LabeledTextField Field + TextField + textFromDeckyChange
-│ │ ├── CollapsibleSection QAM collapsible section with localStorage state
+│ │ ├── ModalShell.deck-shelves-dialog + DeckModalStyles
+│ │ ├── FieldContainer.deck-shelves-editor-fields + scrollable mode (focusin → scrollIntoView)
+│ │ ├── TitleField TextField with its own label + textFromDeckyChange
+│ │ ├── CollapsibleSection Collapsible section (QAM, settings page, dialogs); open state in localStorage when given an id
 │ │ └── PageHeader Back arrow + title + trailing slot for dedicated routes
 │ ├── settings/details/ One file per Settings tab (Profiles, Statistics and Suggestions live in src/features/)
 │ │ ├── ShelvesDetail Regular + smart shelves CRUD (chips, edit/delete, unified reorder ↑↓)
@@ -255,15 +250,21 @@ src/
 │ │ Dispatches first-party v3 ids through `v3Extensions`
 │ │ BEFORE the external-plugin fallback so collisions
 │ │ resolve to built-in implementations.
-│ ├── v3Extensions.ts First-party Filter v3 (32 evaluators), Sort v3 (27
-│ │ comparators), Shelf Source Ecosystem v3 (19
-│ │ resolvers) + descriptive registry entries used
-│ │ by `internalRegistry.ts` to surface them via
-│ │ the public Plugin API.
+│ ├── v3Extensions.ts The conditions, sorts and sources beyond the base
+│ │ set (catalog data, store tags, achievements, the
+│ │ friends' libraries, Family Sharing, the game lists,
+│ │ dynamic collections).
+│ ├── achievements.ts Achievement counts per app from the client's own
+│ │ list, loaded before a query that reads them.
+│ ├── friendsOwned.ts Which friends own each app, one fetch per friend.
 │ └── smartShelves.ts Smart-shelf candidate resolution per mode
 │
 ├── store/
-│ └── settingsStore.ts Settings persistence: backend RPC + localStorage cache
+│ ├── settingsStore.ts Settings persistence: cache, migration, file read, subscribers
+│ ├── settingsSaveQueue.ts One backend write at a time; the latest payload wins
+│ ├── settingsBackups.ts Backup, snapshot and file calls to the backend
+│ ├── syncStamps.ts Per-entity clocks and tombstones for an edit
+│ └── rpcTimeout.ts Rejects a backend call that takes too long
 │
 ├── core/
 │ ├── focusRestore.ts Focus restoration after navigation
@@ -281,7 +282,7 @@ src/
 ├── domain/
 │ ├── settings.ts Pure settings operations (patch, add, delete, move)
 │ ├── defaults.ts Default shelf/settings/filter factories
-│ ├── templates.ts Shelf preset templates (15 entries)
+│ ├── templates.ts Shelf templates (15 standard + 4 online)
 │ ├── shelfOrder.ts pickFirstVisibleShelfId + interleaveSmartShelves (pure helpers)
 │ └── customfilters.ts TabMaster filter conversion
 │
@@ -298,7 +299,7 @@ src/
 │ ├── smartShelves.ts Smart-shelf CRUD + surprise-me + import/export
 │ ├── savedFilters.ts SavedFilter + SavedSmartFilter CRUD
 │ ├── online.ts Online-features toggles + acceptOnlinePrivacy
-│ ├── globalVisual.ts 36 global visual setters (consolidated)
+│ ├── globalVisual.ts Global visual setters
 │ └── profiles.ts Usage profiles + unified/lightMode/featureToggle setters
 │
 ├── integrations/
@@ -324,23 +325,17 @@ src/
 │
 ├── shims/ React/Decky UI shims for GamepadUI environment
 │
-└── test/ Vitest + Python test suites
- ├── steam/ applyManualOrder, evaluateFilterGroup, smartShelves
- ├── components/ refreshableSmartModes
- ├── core/ reorder, webpackCompat
- ├── domain/ settings, customfilters, shelfOrder, templates, schemas
- ├── qa/ qam-visibility
- ├── stubs/ host-api / host-ui / host-manifest stubs (vitest aliases)
- ├── steam.test.ts
- ├── scrollUtils.test.ts
- └── test_main.py Python sanitizer tests (pytest)
+└── test/ Vitest suites (mirroring src/), fixtures, host stubs,
+          and the backend's pytest suites (test_*.py)
 
-main.py Python entry: DEFAULT_SETTINGS, _SSL_CTX, Plugin class
+main.py Python entry: DEFAULT_SETTINGS, Plugin class
  (lifecycle + RPC). Re-exports helpers from below.
 src/backend/ Every sibling module main.py imports (paths, storage,
- sanitizer, launchers, css_themes, display_state,
+ sanitizer, shortcuts, css_themes, display_state,
  hardware_info, host_os, library_location,
- peripherals, perf_probe, plugin_host). Kept out of the plugin root — which
+ peripherals, perf_probe, plugin_host, secure_http,
+ release_download, tabmaster, user_files, steam_session).
+ Kept out of the plugin root — which
  Decky requires main.py itself to stay at — via a
  sys.path splice at the top of main.py.
 src/backend/paths.py _steam_install_candidates, _normalize_path
@@ -349,12 +344,9 @@ src/backend/storage.py _settings_dir, _primary_file, _safe_read_json
  (settings.json read helpers, env-var aware)
 src/backend/sanitizer.py _sanitize_settings (settings-shape normaliser,
  mirrors the Zod schemas in src/types.ts)
-src/backend/launchers.py External launcher discovery probe :
- EmuDeck / RetroDECK / Heroic / Lutris / Moonlight /
- Chiaki. stdlib-only (configparser, sqlite3, json),
- every helper degrades to [] on missing dir / parse
- error. Exposed via Plugin RPCs
- list_available_launchers + list_launcher_games.
+src/backend/shortcuts.py The tags other tools wrote on non-Steam
+ shortcuts, read from Steam's shortcuts file for the
+ Parser categories condition (Plugin RPC get_shortcut_tags).
 plugin.json Plugin manifest
 ```
 
@@ -379,7 +371,7 @@ homePatch: mount point + bridge component (or fallback root) → HomeInject
 ## Key Systems
 
 ### Native Class Map (`webpackCompat.ts` + `runtime/classmap.json`)
-Steam's GamepadUI uses webpack-hashed CSS classes that change on updates. The plugin ships a class map (semantic name → current hash) in `runtime/classmap.json`; `runtime/embeddedClassMap.ts` seeds it at boot into `window.__DS_CLASS_MAP` and `localStorage` (`ds_class_map`), and `webpackCompat.ts` reads tokens from it. This allows shelf cards to receive native Steam classes for CSS Loader theme compatibility. Selectors fall back to generic `[class*="…"]` patterns and to structural lookups. The map is refreshed from a device with the class-map tool when Steam changes (see [webpack-classmap.md](./webpack-classmap.md)).
+Steam's GamepadUI uses webpack-hashed CSS classes that change on updates. The plugin ships a class map (semantic name → current hash) in `runtime/classmap.json`; `runtime/embeddedClassMap.ts` seeds it at boot into `window.__DS_CLASS_MAP` and `localStorage` (`ds_class_map`), and `webpackCompat.ts` reads tokens from it. This allows shelf cards to receive native Steam classes for CSS Loader theme compatibility. Selectors fall back to generic `[class*="…"]` patterns and to structural lookups. When Steam renames classes, the seed is refreshed by hand from a device (see [webpack-classmap.md](./webpack-classmap.md)).
 
 > **Caution:** class tokens are tied to specific SteamOS builds. A Steam update can rename them silently. Never cache tokens in plugin settings or hardcode them in application logic without a fallback.
 
@@ -401,7 +393,7 @@ Each shelf with hero art enabled renders its own hero: two stacked image slots c
 | Mask wrapper 1 | `mask-image: radial-gradient(75% 83% at 50% 18%,...)` | Applied via inline style with webkit prefix |
 | Mask wrapper 2 | Same radial-gradient mask (double masking for stronger fade) | Second nested div with identical mask |
 
-The native hero does **not** use linear gradients or pseudo-elements for the bottom fade. The vignette effect is entirely achieved via radial-gradient `mask-image` on two wrapper divs, creating a soft oval reveal centered at 50% 18% (upper center).
+The native hero does **not** use linear gradients or pseudo-elements for the bottom fade. The vignette comes entirely from the radial-gradient `mask-image` on two wrapper divs, a soft oval centered at 50% 18%. Replacing it with a CSS gradient breaks CSS Loader theme compatibility.
 
 At runtime, the component discovers native classes from the recents section's sibling element and applies them for CSS Loader theme compatibility.
 
@@ -413,7 +405,7 @@ At runtime, the component discovers native classes from the recents section's si
 - Collection cache uses 60s TTL; smart-shelf resolver cache TTL defaults to 60 min (per-shelf override via `refreshIntervalMinutes`)
 - Native dimension changes require 4px tolerance + 2-cycle confirmation
 - `Shelf` is `memo`ized + carries a generation-id token on each `resolveShelfAppIds` call; in-flight resolves drop their `then`/`catch` if a newer one started, so a slow previous resolve cannot overwrite a newer result
-- nav-tree reparent poll throttled from 750 ms → 3000 ms (relies on MutationObservers + focusin for fast paths)
+- the nav-tree reparent falls back to a 3 s poll; MutationObservers and `focusin` cover the fast paths
 
 > **Note:** the API surface is `window.deckShelves.api` (major version **4**) — registries (`registerShelfSource` / `registerSmartShelfSource` / `registerFilterType` / `registerSortOption` / `registerImportType` / `registerSavedFilter` and the provider registries) and the consumer-side accessors (`getShelves`, `getSmartShelves`, `getSavedFilters`, `subscribeShelves` and the other `subscribe*` methods) are all live against the settings store. See [`plugin-api.md`](./plugin-api.md).
 
@@ -421,12 +413,10 @@ At runtime, the component discovers native classes from the recents section's si
 Optional and experimental (`recentsReplaceSource`, offered under `hideRecents`). With both settings on, Steam's own Recents row is not hidden: it shows the games of the first eligible shelf, under that shelf's title, with Steam's own tiles, art, focus and themes, and that shelf leaves the plugin's area. A failure while the feature is in use turns it off for the session: a toast, the `RecentsReplaceErrorBanner` in the QAM ("Retry" or "Disable toggle"), and plain hiding as the fallback. On a client where the feature is unavailable it stays off quietly: no error, Steam's row as it is, every shelf in the plugin's area.
 
 ### Hide Home Tabs (`hideHomeTabs`)
-When enabled, hides the native Novidades/Amigos/Recomendados tab bar. Detection uses `[role="tablist"]` as a sibling of the plugin's mount element — no hardcoded class names, compatible with SteamOS updates.
-
-> **Note:** the hero does **not** use linear gradients or pseudo-elements for the bottom vignette. The fade is achieved entirely via `mask-image: radial-gradient(...)` on two nested wrapper divs — matching the native structure discovered via CDP. Replacing it with a CSS gradient would break CSS Loader theme compatibility.
+When enabled, hides the native Home tab bar (What's New, Friends, Recommended…). Detection uses `[role="tablist"]` as a sibling of the plugin's mount element — no hardcoded class names, compatible with SteamOS updates.
 
 ### Plugin API (`pluginApi.ts`)
-External plugins can register custom shelf sources, filter types, sort options, smart-shelf modes, import formats, statistics/recommendation providers, runtime translations, and pre-baked saved filters at runtime. `pluginApi.ts` is the authoritative runtime that exposes `window.deckShelves`; the canonical types live in the `@deck-shelves/api` package (`api/src/types.ts`), which it imports for leaf types and re-declares the interface against — keep both in sync. Everything first-party (the built-in statistics providers, v3 filters/sorts/sources, …) registers through the **same** registries third-party plugins use. The full API is documented in [`plugin-api.md`](./plugin-api.md). Quick example:
+External plugins can register custom shelf sources, filter types, sort options, smart-shelf modes, import formats, statistics/recommendation providers, runtime translations, and pre-baked saved filters at runtime. `pluginApi.ts` is the runtime that exposes `window.deckShelves`; the types come from the `@deck-shelves/api` npm package, which it imports and re-exports, so the published contract and the running code cannot drift. Everything first-party (the built-in statistics providers, v3 filters/sorts/sources, …) registers through the **same** registries third-party plugins use. The full API is documented in [`plugin-api.md`](./plugin-api.md). Quick example:
 ```ts
 const cleanup = window.deckShelves.api.registerShelfSource({
  id: "my-plugin-source",
@@ -442,49 +432,49 @@ Pure aggregation in `domain/statistics.ts` (`computeLibraryStatistics`, `compute
 Locales are sliced into `i18n/<locale>/<area>.json` (home / qam / about / settings / integrations / common / setup). The loader merges every area file per locale via `import.meta.glob` — `en-US` eager, others lazy. External integrations add strings at runtime through `api.registerTranslations(locale, dict)`. `validate.mjs` enforces per-locale key-set parity + no cross-area collisions.
 
 ### Theme compatibility (`src/themes`)
-One adapter per supported look, under `themes/adapters/` (Switch Like Home, Centered Home, Obsidian, Focus Highlight Color's round patch, TiltedHome, ArtHero, No Hero Gradient, Hero Fullscreen, native Big Art, Gray Uninstalled, Clean Library Capsule, No Home Text). A `ThemeAdapter` (`themes/types.ts`) bundles everything a theme needs: `id` / `label` (diagnostics), `scope` (`root` adapters read the injected theme styles and stamp `.deck-shelves-root`; `document` adapters read computed variables and stamp `<html>`), the `data-ds-*` `flags` it owns (plus optional `<html>` mirrors and all-roots stamping), `read()` (detect → flag values), optional `vars()` (CSS custom properties on `<html>`) and optional `css(ctx)` (the rules that mirror the theme on the shelves). `themes/registry.ts` holds the ordered list and is the only place that iterates it: `applyRootThemeFlags` / `clearRootThemeFlags` (called from `HomeInject` on every Steam `<head>` mutation and on unmount), `applyDocumentThemeFlags` (called from the `shelfStyles` poll), `themeStylesheet(ctx)` (appended to the shelf stylesheet, in registry order) and `activeThemeLabels()` (diagnostics / bug reports). Adding a theme = one adapter file + one registry entry. Shared detection primitives (injected style text, token matching against live class names, the theme names read from disk) live in `themes/detect.ts`; `core/cssLoaderDetect.ts` re-exports the same names so older call sites keep working.
+One adapter per supported look, under `themes/adapters/` (Switch Like Home, Centered Home, Obsidian, Focus Highlight Color's round patch, TiltedHome, ArtHero, No Hero Gradient, Hero Fullscreen, native Big Art, Gray Uninstalled, Clean Library Capsule, No Home Text). A `ThemeAdapter` (`themes/types.ts`) bundles everything a theme needs: `id` / `label` (diagnostics), `scope` (`root` adapters read the injected theme styles and stamp `.deck-shelves-root`; `document` adapters read computed variables and stamp `<html>`), the `data-ds-*` `flags` it owns (plus optional `<html>` mirrors and all-roots stamping), `read()` (detect → flag values), optional `vars()` (CSS custom properties on `<html>`) and optional `css(ctx)` (the rules that mirror the theme on the shelves). `themes/registry.ts` holds the ordered list and is the only place that iterates it: `applyRootThemeFlags` / `clearRootThemeFlags` (called from `ShelvesContainer` on every Steam `<head>` mutation and on unmount), `applyDocumentThemeFlags` (called from the `shelfStyles` poll), `themeStylesheet(ctx)` (appended to the shelf stylesheet, in registry order) and `activeThemeLabels()` (diagnostics / bug reports). Adding a theme = one adapter file + one registry entry. Shared detection primitives (injected style text, token matching against live class names, the theme names read from disk) live in `themes/detect.ts`; `core/cssLoaderDetect.ts` re-exports the same names so older call sites keep working.
 - `isCssLoaderActive()` / `isArtHeroActive()` read `<style class="css-loader-style">` tags in the active document.
 - `getNativeRecentsClassName(mountEl)` reads the live native-recents wrapper class from `mountEl.previousElementSibling` — never hardcoded.
-- When `hideRecents=true` and a CSS Loader theme is active, `HomeInject` adds `data-ds-recents-slot="true"` plus the live wrapper class to the first DS shelf — additively (existing `ds-*` classes are preserved). Invariants enforced by the guard chain are documented inline in `HomeInject.tsx`.
+- When `hideRecents=true` and a CSS Loader theme is active, `HomeInject` adds `data-ds-recents-slot="true"` plus the live wrapper class to the first DS shelf — additively (existing `ds-*` classes are preserved). Invariants enforced by the guard chain are documented inline in `components/home/ShelvesContainer.tsx`.
 - ArtHero label overlay (in `PerShelfHero.tsx`, while `HomeInject` marks the root with `data-ds-hero-label`) clones the focused card's `.ds-card-label` as a `position: fixed` overlay above the row; tracks the focused card horizontally on row scroll; reactive to runtime CSS Loader toggles via `MutationObserver` on the Big Picture document's `<head>`.
 - TiltedHome compat applies `skew(var(--ren-tilt-angle))` to the entire `.ds-card` (image + label + glow + MoreCard + RefreshCard). Focus state composes `skew + scale + translateZ` with `!important` to win over Steam's higher-specificity `.BasicUI.NATIVE.Focusable:focus { transform: translateZ(15px) }` rule. The selector intentionally omits `.gpfocuswithin` (Steam applies that to every card when any descendant of the row has focus — including it would scale every card and erase the focus indicator).
 
 ### Refresh card on shelves (`shelf/RefreshCard.tsx` + `shelf/types.ts > REFRESHABLE_SMART_MODES`)
 Smart shelves whose result can change between two clicks (`random_pick` / `time_of_day` / `spare_time` / `recently_played`) get a Refresh card instead of the "view more in library" tile. Non-smart shelves with `sort === "random"` also get the Refresh card (it's the only non-smart case whose order can change between clicks; clicking clears the `ds-random-*` localStorage cache and re-resolves only that shelf). Spin animation is driven by a CSS keyframe via DOM class toggle (`.ds-refresh-spinning` on `iconRef`) — not React state, so `setAppIds()` reconciliation cannot cancel the animation mid-flight. Per-shelf `hideRefreshCard` and global `globalHideRefreshCard` suppress the trailing refresh card without changing recompute / cache cadence; `hideSeeMore` / `globalHideSeeMore` mirror the same per-shelf vs. global pair for the trailing "See more" card.
 
-### Filter system (`steam/index.ts > evaluateFilterGroup` + `components/filter/`)
+### Filter system (`steam/index.ts > evaluateFilterGroup` + `components/conditions/`)
 
-Filter groups are AND/OR predicates evaluated against a single source pool — never list-unions. The full library flows through `evaluateFilterGroup` once and each app is tested against every item independently. `merge` is a special filter type that wraps a nested predicate group with its own `mode: "and" | "or"` plus a sub-`items` array — useful for composing OR-of-predicates inside an outer AND group (e.g. `merge { or, [installed, nonSteam] }` to surface "Steam installed OR any non-Steam app" in one shelf). Sub-filters are edited via the recursive `MergeFilterOptions` component which renders a `<FilterPanel>` for the children; saved filters can be applied at any merge level.
+Filter groups are AND/OR predicates evaluated against a single source pool — never list-unions. The full library flows through `evaluateFilterGroup` once and each app is tested against every item independently. `merge` is a special filter type that wraps a nested predicate group with its own `mode: "and" | "or"` plus a sub-`items` array — useful for composing OR-of-predicates inside an outer AND group (e.g. `merge { or, [installed, nonSteam] }` to surface "Steam installed OR any non-Steam app" in one shelf). Sub-filters are edited via the recursive `NestedConditionEditor` component which renders a `<ConditionEditor>` for the children; saved filters can be applied at any merge level.
 
-`genres`, `categories`, `multiplayerType`, `franchise` and `vrSupport` (`steam/v3Extensions.ts`) read `rawField`, which checks a **locally-owned game's real `AppOverview` first, per field, then falls back to fetched data** — never per-object, since an owned game's overview exists but never carries genre/franchise data and only carries categories as numeric ids (`BHasStoreCategory(id)`, not name strings). `multiplayerType` and `vrSupport` have a fast local path for owned games and only need the fetch for ids the client has never seen; `genres`/`categories` (via `onlineStore.ts`'s `getCatalogMetaMap`, Store `appdetails`, one appid per request — batched requests 400 for this filter set even though `price_overview` batches fine) and `franchise` (via `SteamClient.Apps.GetCachedAppDetails`'s `associations.rgFranchises`, the only source for franchise at all) need it for *every* game, owned or not — so these three are gated behind Online Features in the picker (`isOnlineFeatureFilterType`, distinct from `isOnlineFilterType`'s source-type gate for `discount`/`priceRange`) rather than by source type, since they're meaningful on a plain library shelf. `prefetchCatalogFilterData` (+ `collectFilterGroupItemsFlat` for the tree-walking cases) warms both caches before evaluation in every filter-group resolution path: the plain library filter, a collection's own child filter, a Smart Shelf's filter group, and a composite child's `childFilter`.
+`genres`, `categories`, `multiplayerType`, `franchise` and `vrSupport` (`steam/v3Extensions.ts`) read `rawField`, which checks a **locally-owned game's real `AppOverview` first, per field, then falls back to fetched data** — never per-object, since an owned game's overview exists but never carries genre/franchise data and only carries categories as numeric ids (`BHasStoreCategory(id)`, not name strings). `multiplayerType` and `vrSupport` have a fast local path for owned games and only need the fetch for ids the client has never seen; `genres`/`categories` (via `onlineStore.ts`'s `getCatalogMetaMap`, Store `appdetails`, one appid per request — batched requests 400 for this filter set even though `price_overview` batches fine) and `franchise` (via `SteamClient.Apps.GetCachedAppDetails`'s `associations.rgFranchises`, the only source for franchise at all) need it for *every* game, owned or not — so these three are gated behind Online Features in the picker (`isOnlineFeatureFilterType`, distinct from `isOnlineFilterType`'s source-type gate for `discount`/`priceRange`) rather than by source type, since they're meaningful on a plain library shelf. `prefetchCatalogFilterData` (+ `collectFilterGroupItemsFlat` for the tree-walking cases) warms both caches before evaluation in every filter-group resolution path: the plain library filter, a collection's own child filter, a Smart Shelf's filter group, a composite child's `childFilter`, and a composite's `postFilter`.
 
 Asc/desc inversion is a separate boolean (`Shelf.sortReverse` / `SmartShelf.sortReverse`, plus `manualBaseSortReverse` for the manual case) toggled by a 40×40 icon button next to the sort dropdown in `EditShelfModal` / `EditSmartShelfModal`. The flag flows through `resolveShelfAppIds(source, limit, sort, shelfId, sortReverse)` to `applySortToIds`, which reverses the result post-sort. Skipped for `manual` (would invalidate user order) and `random` (re-reversing a shuffle adds no signal). When no explicit sort is persisted but reverse is on, `Shelf.tsx` substitutes `"alphabetical"` as the resolver sort so the reverse has somewhere to apply. The `"alphabetical"` branch in `applySortToIds` is **explicit** — without it, the internal sort registry's noop pass-through descriptor would intercept and skip sorting.
 
-Native Steam library tabs (`installed`, `great_on_deck`) post-filter the candidate set to `app_type === 1` (game) or `undefined` (unknown — allowed through) AND exclude non-Steam shortcuts, matching the native SteamOS Installed tab. Applied in both the TabMaster path (`getCustomFiltersAppsForContainer`) and the store-API path (`getTabAppIdsFromStore`); other tab ids are untouched.
+Native Steam library tabs (`installed`, `great_on_deck`) post-filter the candidate set to `app_type === 1` (game) or `undefined` (unknown — allowed through) AND exclude non-Steam shortcuts, matching the native SteamOS Installed tab. Applied in both the TabMaster path (`getCustomFiltersAppsForContainer`) and the store-API path (`queryTabStores`); other tab ids are untouched.
 
 ### Composite source (`steam/index.ts > _resolveComposite`)
 
-Composite shelves declare `{ type: "composite", combine, sources: ShelfSource[] }`. Each child source is resolved through the same `resolveShelfAppIds` entry-point — depth-counted to a `MAX_COMPOSITE_DEPTH` ceiling — and the result sets are merged either as a union (round-robin pick, keeps every child represented when the overshoot truncates) or as an intersection (set membership). Children run in parallel via `Promise.all`; each child is wrapped in a 15 s `Promise.race` so a single hung online source (e.g. a slow `get_wishlist` RPC) can't park the parent resolve indefinitely. The wishlist and store helpers (`core/onlineStore.ts`) also wrap their Decky RPC calls in `rpcWithTimeout` and fall back to stale-but-readable cache when the backend stalls, so the resolver always returns within a bounded budget.
+Composite shelves declare `{ type: "composite", combine, sources: ShelfSource[], postFilter? }`. Each child source is resolved through the same `resolveShelfAppIds` entry-point — depth-counted to a `MAX_COMPOSITE_DEPTH` ceiling — with its own `childFilter`, and the result sets are merged either as a union (round-robin pick, keeps every child represented when the overshoot truncates) or as an intersection (set membership). A child that carries its own `sort` / `sortReverse` is resolved in that order and one with its own `limit` is cut to it before the merge. The optional `postFilter` then narrows the merged app ids (`steam/compositePostFilter.ts > applyCompositePostFilter`: order kept, input untouched, price and catalog data prepared with `getPriceMap` and `prefetchCatalogFilterData` first; a game whose data for a condition is missing is left out, a negation never turns missing data into a match, and a condition type it cannot read on games outside the library empties the shelf through `availability.ts`). With a `postFilter`, each child is read up to the existing 600-game cap instead of four times the shelf limit. The shelf sort then reorders the list, except `manual`, `source_order`, and `random` when every child already came in random order, and the shelf limit cuts it: source filters → union or intersection → `postFilter` → sort → limit. A `childFilter` on the composite itself (saved by earlier versions) keeps its meaning of being added to each online child's filter before the merge. Children run in parallel via `Promise.all`; each child is wrapped in a 15 s `Promise.race` so a single hung online source (e.g. a slow `get_wishlist` RPC) can't park the parent resolve indefinitely. The wishlist and store helpers (`core/onlineStore.ts`) also wrap their Decky RPC calls in `rpcWithTimeout` and fall back to stale-but-readable cache when the backend stalls, so the resolver always returns within a bounded budget.
 
 ### Asset cache busting (`core/assetRevision.ts` + `core/steamAssets.ts`)
 
 User-replaced custom artwork (capsule, logo, hero, icon) lives at static `/customimages/<appid>.*` URLs that the browser caches by path. Without a buster, replacing the file off-screen leaves the old bitmap in the row when the user returns. `assetRevision` is a single counter `HomeInject` bumps on every popstate / pushState back to home; `getAppAssetCacheKey(appid)` returns that revision so memo dep arrays for `getLogoUrls` / `getIconUrls` / `getPortraitUrls` / `getLandscapeUrls` re-derive whenever the user comes back. Custom-image URLs append `?c=<revision>` so the browser fetches the fresh file. Steam-native loopback URLs keep their `?c=<local_cache_version>` buster from `appStore` — those are orthogonal and stable.
 
-### Settings save pipeline (`store/settingsStore.ts` + `main.py > _save_pipeline`)
+### Settings save pipeline (`store/settingsStore.ts`, `store/settingsSaveQueue.ts` + `main.py > _save_pipeline`)
 
 Concurrent `saveSettings` calls coalesce: a save in flight latches the next payload into `pendingSave`, every caller waits for the same RPC outcome. The Python `set_settings` runs the whole sanitize + read + compare-and-skip + write under `asyncio.to_thread` so the asyncio event loop keeps draining other RPCs while the disk write fsyncs. The frontend tracks `lastSaveSucceeded` in `localStorage` so a failed save survives plugin reload — on next boot the cache stays as source of truth and the next user interaction retries the write. `refreshSettings` captures a `refreshAnchor` snapshot before the background `get_settings` so an in-flight user edit can't be silently reverted by a stale backend response.
 
-### Sidecar lifecycle (`components/qam/qamExpandedStore.ts` + `DeckQAMSettings.tsx`)
+### Sidecar lifecycle (`components/qam/qamExpandedStore.ts` + `components/qam/sidecarOpenClose.ts`)
 
-QAM-expanded state is per-session: a module value mirrored in `sessionStorage`, and the `DeckQAMSettings` mount effect calls `resetQamExpanded()` (only on the visible tab instance, `isActiveTab`) to wipe even the persisted flag every time the plugin tab mounts. While the sidecar is expanded, a 300 ms poll collapses it when `m_MenuStore.m_eOpenSideMenu` changes relative to the value captured at expand, or when a tick gap over 1.5 s while the document is not visible shows a resume from background. `document.hasFocus()` is not used: the QAM document never holds DOM focus, so it collapsed the sidecar within about 300 ms. Browser-lifecycle listeners add coverage: `visibilitychange` (hidden only), `pagehide` and `freeze` collapse; `focus` and `resume` collapse only while the document is hidden. `SidecarPanel` itself bails (`return null`) when `controller.settings` is unhydrated so a freshly-remounted tab never renders the "open but empty body" bug-state. A compact action row right under the master toggle (`toggleSidecar`, the sidecar's gear icon) opens or closes the sidecar through the same `fireQamExpand` path as the dpad-right chord and the B button, so the compositor widens or narrows together with the store flag.
+QAM-expanded state is per-session: a module value mirrored in `sessionStorage`, and the mount effect of `useSidecarOpenClose` (the hook `DeckQAMSettings` calls) calls `resetQamExpanded()` (only on the visible tab instance, `isActiveTab`) to wipe even the persisted flag every time the plugin tab mounts. While the sidecar is expanded, a 300 ms poll collapses it when `m_MenuStore.m_eOpenSideMenu` changes relative to the value captured at expand, or when a tick gap over 1.5 s while the document is not visible shows a resume from background. `document.hasFocus()` is not used: the QAM document never holds DOM focus, so it collapsed the sidecar within about 300 ms. Browser-lifecycle listeners add coverage: `visibilitychange` (hidden only), `pagehide` and `freeze` collapse; `focus` and `resume` collapse only while the document is hidden. `SidecarPanel` itself bails (`return null`) when `controller.settings` is unhydrated so a freshly-remounted tab never renders the "open but empty body" bug-state. A compact action row right under the master toggle (`toggleSidecar`, the sidecar's gear icon) opens or closes the sidecar through the same `fireQamExpand` path as the dpad-right chord and the B button, so the compositor widens or narrows together with the store flag.
 
 ### Own Quick Access tab (`runtime/ownQamTab.ts`)
 
-Opt-in, off by default (`ownQamTabEnabled`, kept per device). Installed only by the copy that owns the renderer, launched by the plugin loader, with no other host present (`hostProvidesNativeTab()` in `runtime/host/resolve.ts`); both panels hide the option while another host is present and in a copy that does not own the renderer (`isHomeOwner()`). `installOwnQamTab` puts one Deck Shelves entry into the tab list Steam draws in its Quick Access panel, right after the performance tab (found through Steam's key table at run time; last when there is none), at every opening including the first one after Steam starts, and that tab shows the plugin's usual panel with its title row. It steps aside while another host shows its own Deck Shelves tab. The setting is read through the settings store's subscription; turning it on or off asks for a Steam restart (`restartSteam`). A crash guard in `localStorage` counts Steam sessions whose last draw of the tab did not complete and pauses the tab for 12 hours after two in a row. Uninstalling (plugin stop, reload, hot swap) takes everything the component changed back out of Steam, unless another party replaced it afterwards. The component also has a host role (options `yieldToHostTab`, `markerFields`, `key`, `onFirstDraw`, `guardKey`) so another host can use it for its own tab; the plugin uses the defaults.
+Opt-in, off by default (`ownQamTabEnabled`, kept per device). Installed by the plugin entry at every start. `installOwnQamTab` puts one Deck Shelves entry into the tab list Steam draws in its Quick Access panel, right after the performance tab (found through Steam's key table at run time; last when there is none), at every opening including the first one after Steam starts, and that tab shows the plugin's usual panel with its title row. The setting is read through the settings store's subscription; turning it on or off asks for a Steam restart (`restartSteam`). A crash guard in `localStorage` counts Steam sessions whose last draw of the tab did not complete and pauses the tab for 12 hours after two in a row. Uninstalling (plugin stop, reload, hot swap) takes everything the component changed back out of Steam, unless another party replaced it afterwards. The component also has a host role (options `yieldToHostTab`, `markerFields`, `key`, `onFirstDraw`, `guardKey`) so another host can use it for its own tab; the plugin uses the defaults.
 
 ### Showcase / Dynamic Idle Mode (`runtime/showcaseMode.ts`)
 
-Opt-in, off by default (`showcaseModeEnabled`). During Home inactivity, cycles focus through the user's own shelves on a timer, reusing the exact same focus-a-shelf's-first-card mechanism Side Nav's own "jump to shelf" already ships — never synthetic input. Any real interaction (a controller button via `subscribeControllerInput`, or a pointer/wheel/keydown event) stops it and re-arms the idle timer. Optional in-shelf pan (`showcasePanCards`) walks a few cards per shelf before moving on. Not built yet: a shelf-participation picker UI (the `showcaseShelfIds` setting exists without one). Also exports `isNativeScreensaverActive()` (`ScreensaverPopup`/`BIsActive()` on the active `GamepadNavigationTree`), which both Showcase and the screensaver below use to stand down if Steam's own native screensaver is somehow active.
+Opt-in, off by default (`showcaseModeEnabled`). During Home inactivity, cycles focus through the user's own shelves on a timer, reusing the exact same focus-a-shelf's-first-card mechanism Side Nav's own "jump to shelf" already ships — never synthetic input. Any real interaction (a controller button via `subscribeControllerInput`, or a pointer/wheel/keydown event) stops it and re-arms the idle timer. Optional in-shelf pan (`showcasePanCards`) walks a few cards per shelf before moving on. The `showcaseShelfIds` setting (which shelves take part) has no UI yet. Also exports `isNativeScreensaverActive()` (`ScreensaverPopup`/`BIsActive()` on the active `GamepadNavigationTree`), which both Showcase and the screensaver below use to stand down if Steam's own native screensaver is somehow active.
 
 ### Keyboard bindings (`runtime/keyboardBindings.ts`)
 
@@ -492,7 +482,7 @@ Every gamepad binding (card hide/highlight/quick-launch, Quick Search, Side Nav,
 
 ### Own idle screensaver (`runtime/screensaverInject.ts`, `runtime/steamSettingsWriter.ts`)
 
-Opt-in, off by default (`screensaverShelvesEnabled`). Replaces Steam's native idle screensaver outright (two injection-into-the-native-one approaches were tried and are confirmed dead ends) with a slideshow of shelf games/Recents and, opt-in, local screenshots. Disables Steam's own idle timeout while active, restoring it exactly on toggle-off, via an internal settings-write path located at runtime by a stable call-site string (not a hardcoded module id) and never trusted without a round-trip verification first.
+Opt-in, off by default (`screensaverShelvesEnabled`). Replaces Steam's native idle screensaver outright (injecting into the native one does not work) with a slideshow of shelf games/Recents and, opt-in, local screenshots. Disables Steam's own idle timeout while active, restoring it exactly on toggle-off, via an internal settings-write path located at runtime by a stable call-site string (not a hardcoded module id) and never trusted without a round-trip verification first.
 
 ### Cross-device settings sync (`runtime/cloudSync.ts`)
 
@@ -502,11 +492,12 @@ Opt-in, off by default (`cloudSyncEnabled`). Mirrors settings across devices on 
 
 | File | Role |
 |---|---|
-| `runtime/homePatch.tsx` | Mounts `#deck-shelves-home-root` next to native recents; `HomeBoundary` ErrorBoundary; hide helpers for recents/tabs |
+| `runtime/homePatch.tsx` | Entry of the Home patch: bridge registration, fallback root, install and uninstall. Sibling modules: `homePatchWindow.ts` (which Steam window and document hold the Home), `homePatchAnchor.ts` (where the mount goes), `homePatchMount.tsx` (the `#deck-shelves-home-root` mount, crash state, `HomeBoundary`), `homePatchRecents.ts` and `homePatchTabs.ts` (hiding and restoring the native recents row and home tabs) |
 | `runtime/recentsReplace.tsx` | Optional: Steam's Recents row shows the first eligible shelf; shelf choice, its games, crash detection, kill switch |
 | `runtime/recentsRowPatch.ts` | The part of that feature that changes Steam's Recents row |
 | `runtime/ownQamTab.ts` | Optional: the plugin's own Quick Access tab under the plugin loader alone; also usable by a host for its own tab |
-| `components/HomeInject.tsx` | React side of the mount; `ShelvesContainer`; first-shelf promotion to recents slot |
+| `components/HomeInject.tsx` | React side of the mount |
+| `components/home/ShelvesContainer.tsx` | `ShelvesContainer`; first-shelf promotion to recents slot |
 | `components/Shelf.tsx` | Per-shelf appId resolve (memoized + generation-id cancel) |
 | `components/DeckRow.tsx` | Horizontal row: title + collapse + scroll center on focus |
 | `components/shelf/GameCard.tsx` | Game tile (image fallback chain, label, badges, compat) |
@@ -543,7 +534,7 @@ SteamUIStore.GamepadNavTree
    guarded by:
      • mount-attached MutationObserver
      • parent MutationObserver
-     • 3 s poll fallback (was 750 ms — throttled in 1.6.x)
+     • 3 s poll fallback
      • focusin listener
    cleanup on unmount restores original parent ordering
 ```

@@ -9,6 +9,16 @@ vi.mock('../../runtime/sessionState', () => ({
   subscribeSessionState: () => () => {},
 }))
 
+const artLookups = vi.hoisted(() => ({ portrait: vi.fn(), landscape: vi.fn() }))
+vi.mock('../../core/steamAssets', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../core/steamAssets')>()
+  return {
+    ...actual,
+    getPortraitUrls: (appid: number) => { artLookups.portrait(appid); return actual.getPortraitUrls(appid) },
+    getLandscapeUrls: (appid: number) => { artLookups.landscape(appid); return actual.getLandscapeUrls(appid) },
+  }
+})
+
 let root: Root
 let shelf: HTMLDivElement
 let card: HTMLDivElement
@@ -37,6 +47,8 @@ beforeEach(() => {
   document.body.append(shelf)
   containerRef = { current: shelf }
   root = createRoot(mount)
+  artLookups.portrait.mockClear()
+  artLookups.landscape.mockClear()
 })
 
 afterEach(async () => {
@@ -70,8 +82,6 @@ describe('PerShelfHero label observer', () => {
     const clone = displayed()!
     const raf = vi.spyOn(globalThis, 'requestAnimationFrame')
 
-    // Let the real observer deliver the mutation without advancing a frame.
-    // A stable output node alone would also pass if the filter were missing.
     await act(async () => {
       if (kind === 'class') host.classList.toggle('visible')
       else if (kind === 'text') clone.firstChild!.textContent = 'Output-only text'
@@ -98,7 +108,6 @@ describe('PerShelfHero label observer', () => {
     const changeOutput = () => host.classList.toggle('visible')
     const changeSource = () => { source.firstChild!.textContent = 'Mixed-batch title' }
 
-    // Synchronous writes enter the same observer delivery in either order.
     await act(async () => {
       if (order === 'output-first') { changeOutput(); changeSource() }
       else { changeSource(); changeOutput() }
@@ -164,5 +173,14 @@ describe('PerShelfHero label observer', () => {
     source.textContent = 'Changed after unmount'
     await frames()
     expect(raf).not.toHaveBeenCalled()
+  })
+})
+
+describe('PerShelfHero art loading', () => {
+  it('does not look up the cards\' art in the background after mounting', async () => {
+    await render()
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000) })
+    expect(artLookups.portrait).not.toHaveBeenCalled()
+    expect(artLookups.landscape).not.toHaveBeenCalled()
   })
 })

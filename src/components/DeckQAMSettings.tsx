@@ -1,14 +1,9 @@
-import { devTrace } from "../runtime/devStamps";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
-  ConfirmModal,
-  Field,
   Focusable,
   ToggleField,
 } from '../runtime/host/decky'
 import { getMountFailed, getMountError, subscribeMountFailed } from '../runtime/homePatch'
-import { hostProvidesNativeTab } from '../runtime/host/resolve'
-import { isHomeOwner } from '../runtime/host/ownerGuard'
 import { restartSteam } from '../runtime/ownQamTab'
 import type { SettingsController } from '../features/settings/controller'
 import { usePlatform } from '../runtime/platformContext'
@@ -24,15 +19,12 @@ import { getUserDownloadsDir, joinDownloads } from '../core/userPaths'
 import { descriptorName } from '../core/descriptorName'
 
 import { icons } from './qam/icons'
-import { ActionButton } from './qam/common/ActionButton'
 import { ImportMenuButton, type ImportEntry } from './qam/common/ImportMenuButton'
+import { QamToolbar, ToolbarButton } from './qam/common/QamToolbar'
 import { openManagedModal } from './qam/common/openManagedModal'
 import { getExternalImportTypesForTarget, registerInternalImportType } from '../core/pluginApi'
-import { formatComboForDisplay, resolveBindings, parseRawCombo, matchEvent, createMatcherState, DEFAULT_BINDINGS } from '../runtime/buttonBindings'
-import { resolveKeyboardBindings, parseKeyCombo, matchKeyEvent, createKeyMatcherState, isEditableKeyTarget, heldModifiers, type KeyModifierFlags } from '../runtime/keyboardBindings'
-import { subscribeControllerInput } from '../runtime/controllerInput'
+import { formatComboForDisplay, resolveBindings } from '../runtime/buttonBindings'
 import { sidecarCancelHandler, mainCancelButtonDown } from './qam/sidecarCancel'
-import { getCurrentSettings } from '../store/settingsStore'
 import { ExportModal } from './qam/modals/ExportModal'
 import { ImportFromCustomFiltersModal } from './qam/modals/ImportFromCustomFiltersModal'
 import { ImportModal } from './qam/modals/ImportModal'
@@ -44,24 +36,27 @@ import { MountCrashBanner } from './qam/modals/MountCrashBanner'
 import { SafeModeSlot } from './qam/modals/SafeModeBanner'
 import { RecentsReplaceErrorBanner } from './qam/modals/RecentsReplaceErrorBanner'
 import { getRecentsReplaceFailed, getRecentsReplaceError, subscribeRecentsReplaceFailed } from '../runtime/recentsReplace'
+import { isReplaceFailedForced } from '../qa/harness'
 import { ResetAllModal } from './qam/modals/ResetAllModal'
-import { ShelvesPanelSection } from './qam/list/ShelvesPanelSection'
-import { SmartShelvesPanelSection } from './qam/list/SmartShelvesPanelSection'
-import { UnifiedShelvesPanelSection } from './qam/list/UnifiedShelvesPanelSection'
-import { SavedFilterRow } from './qam/list/SavedFilterRow'
-import { SavedSmartFilterRow } from './qam/list/SavedSmartFilterRow'
+import { RegularShelfList } from './qam/list/RegularShelfList'
+import { SmartShelfList } from './qam/list/SmartShelfList'
+import { UnifiedShelfList } from './qam/list/UnifiedShelfList'
+import { SavedFiltersList, SavedSmartFiltersList } from './qam/list/SavedFiltersList'
 import { SmartShelvesFirstRunBanner } from '../features/setup/SmartShelvesFirstRunBanner'
 import { CollapsibleSection, DSSliderField, PositionField, VersionFooter, type HorizontalPosition } from './ui'
 import { SlidersIcon, StackIcon, SparkleIcon, BookmarkIcon, PlusCircleIcon, OnlineIcon, SearchIcon, WandIcon, CloudIcon, GearIcon, ChevronRightIcon } from './icons'
 import { UpdateBanner } from './qam/UpdateBanner'
-import { useQamExpanded, resetQamExpanded } from './qam/qamExpandedStore'
 import { confirmAction } from './qam/modals/ConfirmActionModal'
 import { ProfilesSection } from '../features/profiles/ProfilesSection'
 import { VisualGlobalSection } from './qam/sections/VisualGlobalSection'
-import { getQamWindow, useQamCompositorSync, useIsActiveQamTab, shouldRenderSidecar } from './qam/sidecarActiveTab'
-import { SidecarPanel, useDpadExpandBridge, fireQamExpand, traceSidecarCollapse } from './qam/sidecar/SidecarPanel'
+import { useSidecarOpenClose, useSidecarAutoCollapse } from './qam/sidecarOpenClose'
+import { useSidecarShortcuts } from './qam/sidecarShortcuts'
+import { SidecarPanel } from './qam/sidecar/SidecarPanel'
+import { isToggleHiddenWithAncestors } from './qam/hiddenToggles'
+import { OnlinePrivacyModal } from './qam/modals/OnlinePrivacyModal'
 
-// Dev-only module-load stamps (the hot-swap diagnosis reads them over the debugger).
+export { OnlinePrivacyModal } from './qam/modals/OnlinePrivacyModal'
+
 if (__DEV__) {
   try {
     (globalThis as unknown as Record<string, unknown>).__ds_module_loaded__ = 'DeckQAMSettings@' + Date.now();
@@ -70,80 +65,6 @@ if (__DEV__) {
     }
     try { document.documentElement.setAttribute('data-ds-module-loaded', 'yes@' + Date.now()); } catch {}
   } catch {}
-}
-
-// Temporary diagnostic: remapped sidecar-open ("R2") reportedly doesn't
-// work — records raw controller events, read back via CDP as
-// globalThis.__ds_input_trace, instead of guessing again.
-function traceRawInput(button: number, pressed: boolean): void {
-  devTrace("__ds_input_trace", { t: Date.now(), button, pressed }, 40);
-}
-
-// Parent → sub-toggle map used both for hiding sub-toggles from the QAM
-// when the parent is hidden, and for sidecar UI consistency. Order matters
-// only for resolution: walking up via `parent` must terminate.
-const TOGGLE_PARENTS: Record<string, string> = {
-  shelfHeroBackground: 'hideRecents',
-  recentsReplaceSource: 'hideRecents',
-  onlineWishlistEnabled: 'onlineFeaturesEnabled',
-  onlineMetadataEnabled: 'onlineFeaturesEnabled',
-  onlinePriceSortEnabled: 'onlineFeaturesEnabled',
-  onlineHideOwnedGames: 'onlineFeaturesEnabled',
-  onlineHideOwnedNonSteam: 'onlineHideOwnedGames',
-  onlineHideOwnedNonSteamCloud: 'onlineHideOwnedNonSteam',
-  smartShelvesAtBottom: 'smartShelvesEnabled',
-  smartSurpriseMe: 'smartShelvesEnabled',
-};
-
-function isToggleHiddenWithAncestors(key: string, hidden: ReadonlyArray<string>): boolean {
-  if (hidden.includes(key)) return true;
-  const parent = TOGGLE_PARENTS[key];
-  return parent ? isToggleHiddenWithAncestors(parent, hidden) : false;
-}
-
-export function OnlinePrivacyModal({ closeModal, t, onAccept }: { closeModal?: () => void; t: (k: string) => string; onAccept: () => void }) {
-  return (
-    <ConfirmModal
-      strTitle={t('online_privacy_title')}
-      strOKButtonText={t('online_privacy_accept')}
-      strCancelButtonText={t('close')}
-      onOK={() => { closeModal?.(); onAccept(); }}
-      onCancel={() => closeModal?.()}
-    >
-      <div style={{ fontSize: 13, lineHeight: 1.5, marginBottom: 12 }}>{t('online_privacy_body')}</div>
-      <div style={{ fontSize: 12, opacity: 0.75, lineHeight: 1.6, borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 10 }}>
-        <div style={{ marginBottom: 4 }}>📋 {t('online_privacy_item_wishlist')}</div>
-        <div style={{ marginBottom: 4 }}>💰 {t('online_privacy_item_price')}</div>
-        <div>🌐 {t('online_privacy_item_ping')}</div>
-      </div>
-    </ConfirmModal>
-  );
-}
-
-function SavedFiltersList({ controller }: { controller: SettingsController }) {
-  const { t, settings } = controller
-  const saved = settings?.savedFilters ?? []
-  if (saved.length === 0) {
-    return <div style={{ padding: '4px 16px', opacity: 0.7 }}>{t('saved_filter_empty')}</div>
-  }
-  return (
-    <div className='deck-shelves-shelf-list'>
-      {saved.map((f) => <SavedFilterRow key={f.id} controller={controller} savedFilter={f} />)}
-    </div>
-  )
-}
-
-function SavedSmartFiltersList({ controller }: { controller: SettingsController }) {
-  const { t, settings } = controller
-  const saved = settings?.savedSmartFilters ?? []
-  if (saved.length === 0) {
-    return <div style={{ padding: '4px 16px', opacity: 0.7 }}>{t('saved_smart_filter_empty' as any)}</div>
-  }
-  return (
-    <div className='deck-shelves-shelf-list'>
-      {saved.map((f) => <SavedSmartFilterRow key={f.id} controller={controller} savedSmartFilter={f} />)}
-    </div>
-  )
 }
 
 function cloudSyncStatusText(t: any, lastSyncedAt: unknown): string {
@@ -177,230 +98,10 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
   const platform = usePlatform();
   const lightMode = useLightMode();
   const [disableHideRecents, setDisableHideRecents] = useState(false);
-  // Experimental opt-in: ask Steam to render the QAM in the wide layout
-  /* so we can show a sidecar to the right of the DS plugin tab. Drives a
-     postMessage to the SharedJSContext (window.opener of the QAM) using
-     the native Friends & Chat protocol. Dpad-right on the rightmost
-     focusable triggers the expand; dpad-left from inside the sidecar
-     collapses back. */
-  const [qamExpanded, setQamExpanded] = useQamExpanded();
-  const dsScopeRef = useRef<HTMLDivElement>(null);
-  // Sidecar management (input, compositor expansion, polling) is a singleton
-  // over shared state — only the on-screen instance should drive it (see
-  // useIsActiveQamTab above) so two mounted panels never fight over it.
-  const isActiveTab = useIsActiveQamTab(dsScopeRef);
-  useQamCompositorSync(qamExpanded, isActiveTab);
-  useDpadExpandBridge(dsScopeRef, setQamExpanded, isActiveTab);
-  /* Close the sidecar the way the dpad-left / Steam-menu paths do — narrow the
-     compositor via fireQamExpand (not just setQamExpanded) so it never leaves a
-     stale-wide empty panel. Shared by the B button (onCancelButton) below. */
-  const closeSidecar = useCallback(() => {
-    // Use the sidecar's OWN window (as the working dpad-left / Steam-return paths
-    // do) so the QamFriendsHidden narrow actually reaches the compositor —
-    // getQamWindow() can resolve a window whose opener doesn't post through.
-    const win = dsScopeRef.current?.ownerDocument?.defaultView ?? getQamWindow();
-    fireQamExpand(win, false, setQamExpanded);
-  }, [setQamExpanded]);
-  /* The button under the master toggle takes the same open/close path as the
-     dpad-right chord and the B button, so the compositor widens or narrows
-     together with the store flag (the flag alone leaves the panel off-screen). */
-  const toggleSidecar = useCallback(() => {
-    const win = dsScopeRef.current?.ownerDocument?.defaultView ?? getQamWindow();
-    fireQamExpand(win, !qamExpanded, setQamExpanded);
-  }, [qamExpanded, setQamExpanded]);
-  /* Hard reset on mount: wipe both the live ref and the sessionStorage
-     flag so a freshly-mounted DS QAM tab never inherits a stale expanded
-     state. Doing this OUTSIDE the React setter avoids racing the
-     useQamExpanded hook's initial read; setQamExpanded(false) on unmount
-     still fires the event for any concurrent listeners. */
-  useEffect(() => {
-    if (!isActiveTab) return;
-    resetQamExpanded();
-    /* Not just setQamExpanded(false): a neutral host's NATIVE tab unmounts and
-       remounts across QAM cycles (a loader's tab stays mounted), and on
-       remount the compositor can still be stale-WIDE while the store resets
-       to closed. Narrow it explicitly — idempotent, a no-op if already narrow. */
-    const win = dsScopeRef.current?.ownerDocument?.defaultView ?? getQamWindow();
-    fireQamExpand(win, false, setQamExpanded);
-    return () => setQamExpanded(false);
-  }, [setQamExpanded, isActiveTab]);
-  // First-run feature showcase (opens once; replayable from the AboutPage).
+  const { qamExpanded, setQamExpanded, dsScopeRef, isActiveTab, closeSidecar, inlineSidecar, toggleSidecar } = useSidecarOpenClose(controller);
   useFirstRunShowcase(settings, actions, controller);
-  /* Dev-only screenshot hook: opens/closes the sidecar the same way a
-     dpad-right chord does (`fireQamExpand` widens the QAM compositor window
-     via the opener postMessage AND flips the store) — the store flag alone
-     doesn't widen the window, so the panel would render off-screen. Gamepad
-     input can't be driven over CDP. Stripped from release via `if (!__DEV__)`. */
-  useEffect(() => {
-    if (!__DEV__ || !isActiveTab) return;
-    const g = globalThis as any;
-    const open = () => { fireQamExpand(getQamWindow(), true, setQamExpanded); return true; };
-    const closeHook = () => { fireQamExpand(getQamWindow(), false, setQamExpanded); };
-    g.__ds_dev_open_sidecar = open;
-    g.__ds_dev_close_sidecar = closeHook;
-    return () => {
-      try {
-        if (g.__ds_dev_open_sidecar === open) delete g.__ds_dev_open_sidecar;
-        if (g.__ds_dev_close_sidecar === closeHook) delete g.__ds_dev_close_sidecar;
-      } catch {}
-    };
-  }, [setQamExpanded, isActiveTab]);
-  /* Remappable open / close sidecar shortcuts. The defaults (dpad-right ×2 to
-     open, dpad-left to close) are served by the nav-aware positional handler
-     in `handleDpadInput`. This raw-stream listener only kicks in when the user
-     remaps a side away from its dpad default, firing that custom combo globally
-     — so the default dpad navigation stays untouched. */
-  const openMatcherRef = useRef(createMatcherState());
-  const closeMatcherRef = useRef(createMatcherState());
-  useEffect(() => {
-    if (!isActiveTab) return;
-    return subscribeControllerInput((e) => {
-      traceRawInput(e.button, e.pressed);
-      if (!e.pressed) return;
-      const s = getCurrentSettings();
-      const b = resolveBindings(s?.buttonBindings as any, (s as any)?.buttonBindingsDisabled);
-      if (b.navSidecarOpen && b.navSidecarOpen !== DEFAULT_BINDINGS.navSidecarOpen
-        && matchEvent({ button: e.button }, parseRawCombo(b.navSidecarOpen), openMatcherRef.current)) {
-        fireQamExpand(getQamWindow(), true, setQamExpanded); return;
-      }
-      if (b.navSidecarClose && b.navSidecarClose !== DEFAULT_BINDINGS.navSidecarClose
-        && matchEvent({ button: e.button }, parseRawCombo(b.navSidecarClose), closeMatcherRef.current)) {
-        fireQamExpand(getQamWindow(), false, setQamExpanded);
-      }
-    });
-  }, [setQamExpanded, isActiveTab]);
-  /* Keyboard equivalent of the pair above — an independent trigger, not a
-     replacement for the gamepad one. A real keydown reaches this window's
-     own document normally (unlike controller input, which needs the raw
-     SteamClient.Input bridge), so no bus/bridge is needed here. */
-  const openKeyMatcherRef = useRef(createKeyMatcherState());
-  const closeKeyMatcherRef = useRef(createKeyMatcherState());
-  useEffect(() => {
-    if (!isActiveTab) return;
-    const matchSidecarKey = (code: string | null, kb: ReturnType<typeof resolveKeyboardBindings>, held: KeyModifierFlags) => {
-      const now = Date.now();
-      const open = !!kb.navSidecarOpen && matchKeyEvent(code, parseKeyCombo(kb.navSidecarOpen), openKeyMatcherRef.current, now, held);
-      const close = !open && !!kb.navSidecarClose && matchKeyEvent(code, parseKeyCombo(kb.navSidecarClose), closeKeyMatcherRef.current, now, held);
-      return { open, close };
-    };
-    // Same window resolution as closeSidecar/the reset effect above —
-    // getQamWindow() alone can resolve a window whose opener doesn't
-    // post through to the compositor.
-    const resolveQamWin = () => dsScopeRef.current?.ownerDocument?.defaultView ?? getQamWindow();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.repeat || isEditableKeyTarget((e.target as HTMLElement | null)?.tagName)) return;
-      const s = getCurrentSettings();
-      const kb = resolveKeyboardBindings(s?.keyboardBindings as any, (s as any)?.keyboardBindingsDisabled);
-      const { open, close } = matchSidecarKey(e.code, kb, heldModifiers(e));
-      if (!open && !close) return;
-      fireQamExpand(resolveQamWin(), open, setQamExpanded);
-    };
-    /* deck-shelves: bound-combo match only, never preventDefault/stopPropagation.
-       Real key events only land on the QAM's own document (ownerDocument of
-       this scope) — this component's code runs in SharedJSContext, and bare
-       `document` there is SJC's own document, which never receives them. */
-    const doc = dsScopeRef.current?.ownerDocument ?? document;
-    doc.addEventListener('keydown', onKeyDown, true);
-    return () => doc.removeEventListener('keydown', onKeyDown, true);
-  }, [setQamExpanded, isActiveTab]);
-  /* Decky keeps the plugin tab mounted across QAM open/close cycles, so
-     without explicit hooks the sidecar stays expanded when the user opens
-     a Steam overlay (Steam menu, friends, etc) and comes back to the QAM.
-     None of the available signals fires reliably on every path Steam can
-     hide the QAM through — listen to all of them. */
-  useEffect(() => {
-    if (!isActiveTab) return;
-    const scope = dsScopeRef.current;
-    const doc = scope?.ownerDocument ?? document;
-    const win = doc.defaultView ?? window;
-    const trace = (label: string) => {
-      devTrace("__ds_sidecar_signals", { t: Date.now(), label, hidden: doc.hidden, hasFocus: doc.hasFocus?.() }, 40);
-    };
-    /* Genuine hide signals (doc hidden / pagehide / freeze) collapse outright.
-       The return-side signals (focus / resume) fire on focus GAIN, which Steam
-       raises spuriously while the QAM is still visible — they act only while the
-       doc is still flagged hidden, so they never collapse the sidecar under the
-       user. The m_eOpenSideMenu poll below is the authoritative leave-detector. */
-    /* The leave (Steam overlaying the QAM) fires NO event and m_eOpenSideMenu stays
-       QuickAccess (see __ds_sidecar_signals); the reliable RETURN signal is focus /
-       resume regained while the doc is still flagged hidden. Do NOT collapse on
-       `visibilitychange:visible` — that fed a compositor⇄visibility loop (collapse →
-       notifyCompositor → visible again) that pegged the renderer; focus doesn't. */
-    const collapse = (label: string) => { trace(label); setQamExpanded(false); };
-    /* On RETURN, re-assert the NARROW via fireQamExpand (posts QamFriendsHidden
-       unconditionally): the poll already set qamExpanded=false when the Steam
-       menu opened, but that narrow was dropped while the QAM hid, so it re-shows
-       stale-WIDE with no content ("open + empty"). setQamExpanded(false) is a
-       no-op here; fireQamExpand always posts. On `focus` — no resize re-fire. */
-    const collapseOnReturn = (label: string) => { trace(label); if (doc.hidden) fireQamExpand(win, false, setQamExpanded); };
-    const onVis = () => { if (doc.hidden) collapse("visibilitychange:hidden"); else trace("visibilitychange:visible"); };
-    doc.addEventListener("visibilitychange", onVis);
-    const onFocus = () => collapseOnReturn("window.focus");
-    win.addEventListener("focus", onFocus);
-    const onPageHide = () => collapse("pagehide");
-    win.addEventListener("pagehide", onPageHide);
-    const onFreeze = () => collapse("freeze");
-    const onResume = () => collapseOnReturn("resume");
-    doc.addEventListener("freeze", onFreeze);
-    doc.addEventListener("resume", onResume);
-    return () => {
-      doc.removeEventListener("visibilitychange", onVis);
-      win.removeEventListener("focus", onFocus);
-      win.removeEventListener("pagehide", onPageHide);
-      doc.removeEventListener("freeze", onFreeze);
-      doc.removeEventListener("resume", onResume);
-    };
-  }, [setQamExpanded, isActiveTab]);
-
-  // Authoritative signal for "QAM is no longer the active side menu":
-  // `SteamUIStore.WindowStore.GamepadUIMainWindowInstance.m_MenuStore
-  // .m_eOpenSideMenu`. This MobX-backed enum flips between None / MainMenu
-  /* / QuickAccess when Steam opens overlays on top of the QAM. Polling at
-     300 ms is cheap (a property read), only runs while the sidecar is
-     expanded, and stops as soon as we collapse. Captures the value seen
-     at mount as the "active QAM" reference value — anything different
-     afterwards means the QAM lost focus to another overlay. */
-  useEffect(() => {
-    if (!isActiveTab || !qamExpanded) return;
-    const doc = dsScopeRef.current?.ownerDocument ?? document;
-    const win = doc.defaultView ?? window;
-    const getMenuState = (): number | null => {
-      try {
-        const opener = (win as any).opener;
-        const ms = opener?.SteamUIStore?.WindowStore?.GamepadUIMainWindowInstance?.m_MenuStore;
-        return typeof ms?.m_eOpenSideMenu === "number" ? ms.m_eOpenSideMenu : null;
-      } catch { return null; }
-    };
-    const refValue = getMenuState();
-    let lastTick = Date.now();
-    try {
-      const g = globalThis as any;
-      if (!Array.isArray(g.__ds_sidecar_signals)) g.__ds_sidecar_signals = [];
-      g.__ds_sidecar_signals.push({ t: lastTick, label: "poll-start", ref: refValue, focus: doc.hasFocus?.() });
-      if (g.__ds_sidecar_signals.length > 40) g.__ds_sidecar_signals.shift();
-    } catch {}
-    const id = window.setInterval(() => {
-      try {
-        const now = Date.now();
-        const gap = now - lastTick;
-        lastTick = now;
-        const menuState = getMenuState();
-        const menuChanged = refValue !== null && menuState !== null && menuState !== refValue;
-        /* `doc.hasFocus()` is unusable in GamepadUI — the QAM popup document never
-           holds DOM focus even while its sidecar is in use, so the old `noFocus`
-           term collapsed on the first tick (~300 ms after open; see
-           __ds_sidecar_signals). m_eOpenSideMenu is the authoritative signal —
-           keep it + the background-resume guard (>1.5 s gap while non-visible). */
-        const resumedFromBackground = gap > 1500 && doc.visibilityState !== "visible";
-        if (menuChanged || resumedFromBackground) {
-          traceSidecarCollapse(now, menuChanged, false, refValue, menuState, gap);
-          setQamExpanded(false);
-          window.clearInterval(id);
-        }
-      } catch {}
-    }, 300);
-    return () => window.clearInterval(id);
-  }, [qamExpanded, setQamExpanded, isActiveTab]);
+  useSidecarShortcuts({ dsScopeRef, setQamExpanded, isActiveTab });
+  useSidecarAutoCollapse({ dsScopeRef, qamExpanded, setQamExpanded, isActiveTab });
   const hiddenToggles: string[] = (settings as any).qamHiddenToggles ?? []
   const hiddenSections: string[] = (settings as any).qamHiddenSections ?? []
   const isHid = (k: string) => isToggleHiddenWithAncestors(k, hiddenToggles)
@@ -413,9 +114,7 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
   const [hasCloudSync] = useState(() => {
     try { return hasCloudSyncSupport(); } catch { return false; }
   })
-  // CSS Loader presence — the force-themes toggle only shows when at least
-  // one CSS Loader theme is loaded. Re-check shortly after mount in case
-  // the panel opens before CSS Loader has injected its stylesheets.
+  // CSS Loader can inject its stylesheets after the panel opens.
   const [hasCssLoader, setHasCssLoader] = useState(() => {
     try { return isCssLoaderActive(); } catch { return false; }
   });
@@ -431,8 +130,6 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
     return () => { clearTimeout(t1); clearTimeout(t2); };
   }, []);
 
-  // Force re-render when external plugins (un)register import descriptors
-  // so the ImportMenuButton picks up the change without a full QAM remount.
   const [importsBump, setImportsBump] = useState(0)
   useEffect(() => {
     const bump = () => setImportsBump((v) => v + 1)
@@ -452,17 +149,15 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
     sync()
     return unsub
   }, [])
-  const [replaceFailed, setReplaceFailed] = useState(() => getRecentsReplaceFailed())
+  const [replaceFailed, setReplaceFailed] = useState(() => getRecentsReplaceFailed() || isReplaceFailedForced())
   const [replaceError, setReplaceError] = useState<string | null>(() => getRecentsReplaceError())
   useEffect(() => {
-    const sync = () => { setReplaceFailed(getRecentsReplaceFailed()); setReplaceError(getRecentsReplaceError()) }
+    const sync = () => { setReplaceFailed(getRecentsReplaceFailed() || isReplaceFailedForced()); setReplaceError(getRecentsReplaceError()) }
     const unsub = subscribeRecentsReplaceFailed(sync)
     sync()
     return unsub
   }, [])
 
-  // Register TabMaster import as a first-party entry on the public registry.
-  // The hook always runs; body bails when TabMaster isn't present.
   useEffect(() => {
     if (!hasTabMaster) return
     const unsub = registerInternalImportType({
@@ -475,11 +170,6 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
     return unsub
   }, [hasTabMaster, t, controller])
 
-  /* Compute whether the "hide recents" and "hero background" toggles should be
-     inactive.  They become disabled when there are no visible shelves or none of
-     the visible shelves resolve to results.  This runs regardless of the current
-     toggle value so that the UI accurately reflects the shelf state.
-     IMPORTANT: we never force-change the toggle values — only disable interaction. */
   useEffect(() => {
     let alive = true;
     const compute = async () => {
@@ -499,13 +189,9 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
     return () => { alive = false; globalThis.removeEventListener('deck-shelves-hideRecents-disabled', onEvent); };
   }, [shelves, platform]);
 
-  // Hooks must all be above this early return so call order stays stable
-  // across renders (settings flips from undefined → loaded after the first
-  // controller hydration tick).
+  // All hooks stay above this early return.
   if (!settings) return <div style={{ padding: 16 }}>{t('loading')}</div>
   const isFirstRun = shelves.length === 0 && !settings.enabled
-  // Always use the unified Create modal (Standard + Smart tabs) so
-  // users can create either type regardless of the unified-list flag.
   const handleAdd = () => openManagedModal((close) => (
     <CreateShelfModal closeModal={close} controller={controller} />
   ))
@@ -516,7 +202,7 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
   const handleImportAll = () => openManagedModal((close) => <ImportModal closeModal={close} controller={controller} initialPath={joinDownloads('deck-shelves.json')} scope='all' />)
   const handleExportAll = () => openManagedModal((close) => <ExportModal closeModal={close} controller={controller} folderPath={getUserDownloadsDir()} scope='all' />)
   const buildImportEntries = (target: 'shelves' | 'smart_shelves'): ImportEntry[] => {
-    void importsBump // re-evaluate on registry changes
+    void importsBump
     return getExternalImportTypesForTarget(target).map((d) => ({
       id: d.id,
       label: descriptorName(t, d),
@@ -534,7 +220,7 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
   const handleAddSmart = () => openManagedModal((close) => <CreateShelfModal closeModal={close} controller={controller} initialTab="smart" />)
 
   return (
-    <div ref={dsScopeRef} className='deck-shelves-qam-scope' data-ds-qam-expanded={qamExpanded ? '1' : '0'}>
+    <div ref={dsScopeRef} className='deck-shelves-qam-panel' data-ds-qam-expanded={qamExpanded ? '1' : '0'}>
       <DeckQAMStyles />
       <Focusable className='deck-shelves-qam-flex' flow-children='row' noFocusRing>
       <Focusable className='deck-shelves-qam-main' noFocusRing onCancelButton={sidecarCancelHandler(qamExpanded, closeSidecar)} onButtonDown={(evt: any) => mainCancelButtonDown(evt, qamExpanded, closeSidecar)}>
@@ -547,8 +233,6 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
         disabled={mountCrashed}
         onChange={(value: boolean) => actions.setEnabled(value)}
       />
-      {/* Compact action row (the standalone host's "View status" row style):
-          icon + label, transparent, focus tint from DeckQAMStyles. */}
       <Focusable
         className='deck-shelves-qam-sidecar-row'
         noFocusRing
@@ -566,8 +250,6 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
       ))()}
       <SafeModeSlot controller={controller} />
 
-      {/* Profiles section sits ABOVE Behavior; the component hides itself
-          when the user has zero shelves (regular + smart combined). */}
       <ProfilesSection controller={controller} hidden={isSecHid('profiles')} />
 
       {(() => {
@@ -762,7 +444,7 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
         )
         ))()}
         {(() => (
-        !isHid('ownQamTabEnabled') && !hostProvidesNativeTab() && isHomeOwner() && (
+        !isHid('ownQamTabEnabled') && (
           <ToggleField label={t('own_qam_tab_enabled' as any)} checked={(settings as any).ownQamTabEnabled === true} onChange={(value: boolean) => {
             const saved = (actions as any).setOwnQamTabEnabled(value);
             confirmAction({
@@ -830,35 +512,17 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
       )}
 
       <CollapsibleSection id='shelves' icon={<StackIcon />} title={t('shelves_section')} count={shelves.filter(s => s.enabled && !s.hidden).length} initialOpen>
-        {/* `childrenLayout="below"` + `childrenContainerWidth="max"` give Decky's
-            Field the full row width — without them the empty-label slot grabs
-            ~half the row and the `space-between` Focusable overflows right (CDP:
-            width 150 in a 300-wide scope, pushing the rightmost button to 457). */}
-        <Field className='no-sep' childrenLayout='below' childrenContainerWidth='max'>
-          <Focusable style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxSizing: 'border-box', padding: '0 16px' }}>
-            <div style={{ display: 'flex' }}>
-              <ActionButton iconNode={icons.add} onClick={handleAdd} okDescription={t('add_shelf')} />
-              <div style={{ marginLeft: '10px' }}><ActionButton iconNode={icons.import} onClick={handleImport} okDescription={t('import_shelves')} /></div>
-              <div style={{ marginLeft: '10px' }}><ActionButton iconNode={icons.export} onClick={handleExport} okDescription={t('export_shelves')} /></div>
-            </div>
-            <div style={{ display: 'flex' }}>
-              {(() => {
-                const shelfImports = buildImportEntries('shelves')
-                if (shelfImports.length === 0) return null
-                return (
-                  <div style={{ marginRight: 10 }}>
-                    <ImportMenuButton entries={shelfImports} overflowDescription={t('import_more_options' as any)} />
-                  </div>
-                )
-              })()}
-              <ActionButton iconNode={icons.reset} onClick={handleResetShelves} okDescription={t('reset_shelves')} />
-            </div>
-          </Focusable>
-        </Field>
-        <div className='deck-shelves-separator' />
+        <QamToolbar>
+          <ToolbarButton icon={icons.add} label={t('add_shelf')} onActivate={handleAdd} />
+          <ToolbarButton icon={icons.import} label={t('import_shelves')} onActivate={handleImport} />
+          <ToolbarButton icon={icons.export} label={t('export_shelves')} onActivate={handleExport} />
+          <ImportMenuButton entries={buildImportEntries('shelves')} overflowDescription={t('import_more_options')} />
+          <ToolbarButton icon={icons.reset} label={t('reset_shelves')} onActivate={handleResetShelves} />
+        </QamToolbar>
+        <div className='deck-shelves-divider' />
         {(settings as any).unifiedListEnabled === true
-          ? <UnifiedShelvesPanelSection controller={controller} />
-          : <ShelvesPanelSection controller={controller} />}
+          ? <UnifiedShelfList controller={controller} />
+          : <RegularShelfList controller={controller} />}
       </CollapsibleSection>
 
       {(() => {
@@ -914,30 +578,16 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
         {settings.smartShelvesEnabled && !settings.smartSurpriseMe && (settings.smartShelves ?? []).length > 0 && (
           <>
             <div style={{ marginTop: 8 }} />
-            <div className='deck-shelves-separator' />
-            <Field className='no-sep' childrenLayout='below' childrenContainerWidth='max'>
-              <Focusable style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxSizing: 'border-box', padding: '0 16px' }}>
-                <div style={{ display: 'flex' }}>
-                  <ActionButton iconNode={icons.add} onClick={handleAddSmart} okDescription={t('smart_add_shelf')} />
-                  <div style={{ marginLeft: '10px' }}><ActionButton iconNode={icons.import} onClick={handleImportSmart} okDescription={t('import_smart_shelves')} /></div>
-                  <div style={{ marginLeft: '10px' }}><ActionButton iconNode={icons.export} onClick={handleExportSmart} okDescription={t('export_smart_shelves')} /></div>
-                </div>
-                <div style={{ display: 'flex' }}>
-                  {(() => {
-                    const smartImports = buildImportEntries('smart_shelves')
-                    if (smartImports.length === 0) return null
-                    return (
-                      <div style={{ marginRight: 10 }}>
-                        <ImportMenuButton entries={smartImports} overflowDescription={t('import_more_options' as any)} />
-                      </div>
-                    )
-                  })()}
-                  <ActionButton iconNode={icons.reset} onClick={handleResetSmart} okDescription={t('reset_smart_shelves')} />
-                </div>
-              </Focusable>
-            </Field>
-            <div className='deck-shelves-separator' />
-            <SmartShelvesPanelSection controller={controller} />
+            <div className='deck-shelves-divider' />
+            <QamToolbar>
+              <ToolbarButton icon={icons.add} label={t('smart_add_shelf')} onActivate={handleAddSmart} />
+              <ToolbarButton icon={icons.import} label={t('import_smart_shelves')} onActivate={handleImportSmart} />
+              <ToolbarButton icon={icons.export} label={t('export_smart_shelves')} onActivate={handleExportSmart} />
+              <ImportMenuButton entries={buildImportEntries('smart_shelves')} overflowDescription={t('import_more_options')} />
+              <ToolbarButton icon={icons.reset} label={t('reset_smart_shelves')} onActivate={handleResetSmart} />
+            </QamToolbar>
+            <div className='deck-shelves-divider' />
+            <SmartShelfList controller={controller} />
           </>
         )}
         </>))()}
@@ -975,21 +625,16 @@ export function DeckQAMSettings({ controller }: { controller: SettingsController
         );
       })()}
 
-      <Field className='no-sep' childrenLayout='below' childrenContainerWidth='max'>
-        {/* `padding: 0 16px` matches the per-section action rows above
-            so the trailing import / export / reset trio aligns with the
-            shelf-list left and right edges (16 px from each side). */}
-        <Focusable style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', boxSizing: 'border-box', padding: '0 16px' }}>
-          <div style={{ display: 'flex' }}>
-            <ActionButton iconNode={icons.import} onClick={handleImportAll} okDescription={t('import_settings')} />
-            <div style={{ marginLeft: '10px' }}><ActionButton iconNode={icons.export} onClick={handleExportAll} okDescription={t('export_settings')} /></div>
-          </div>
-          <ActionButton iconNode={icons.reset} onClick={handleResetAll} okDescription={t('reset_all_button')} />
-        </Focusable>
-      </Field>
+      <div style={{ marginTop: 8 }} />
+      <div className='deck-shelves-divider' />
+      <QamToolbar>
+        <ToolbarButton icon={icons.import} label={t('import_settings')} onActivate={handleImportAll} />
+        <ToolbarButton icon={icons.export} label={t('export_settings')} onActivate={handleExportAll} />
+        <ToolbarButton icon={icons.reset} label={t('reset_all_button')} onActivate={handleResetAll} />
+      </QamToolbar>
       <VersionFooter />
       </Focusable>
-      {shouldRenderSidecar(isActiveTab, qamExpanded) && (
+      {inlineSidecar && (
         <SidecarPanel controller={controller} onCollapse={closeSidecar} />
       )}
       </Focusable>

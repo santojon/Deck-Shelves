@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { describe, it, expect, afterEach, vi } from "vitest";
+
+vi.mock("../../../core/focusRestore", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  focusElementAuto: vi.fn(() => true),
+}));
+
 import { reparentNavTreeNodes, releaseDetachedNavNodes } from "../../../components/home/navPatches/reparent";
+import { focusElementAuto } from "../../../core/focusRestore";
 
 type Node = { m_element: HTMLElement; m_rgChildren: Node[]; m_Parent: Node | null; m_Tree: unknown; GetLayout: () => number };
 const tree = { m_ID: "GamepadUI_Full_Root" } as any;
@@ -14,7 +21,7 @@ function fiberNode(el: HTMLElement, n: Node): void {
 }
 
 describe("reparentNavTreeNodes on a root the tree walk cannot reach", () => {
-  afterEach(() => { vi.unstubAllGlobals(); document.body.innerHTML = ""; });
+  afterEach(() => { vi.unstubAllGlobals(); vi.clearAllMocks(); document.body.innerHTML = ""; });
 
   it("finds the wrapper's node on its fiber and hangs it between the recents and the tabs", () => {
     const scroller = document.createElement("div");
@@ -27,7 +34,6 @@ describe("reparentNavTreeNodes on a root the tree walk cannot reach", () => {
     const scrollerNode = node(scroller, 1, rootNode);
     const recentsNode = node(recents, 0, scrollerNode);
     const tabsNode = node(tabs, 1, scrollerNode);
-    // The wrapper's node exists, points at a parent that does not list it.
     const stray = node(document.createElement("div"), 0, rootNode);
     const wrapperNode: Node = { m_element: wrapper, m_rgChildren: [], m_Parent: stray, m_Tree: tree, GetLayout: () => 1 };
     fiberNode(wrapper, wrapperNode);
@@ -37,9 +43,46 @@ describe("reparentNavTreeNodes on a root the tree walk cannot reach", () => {
     expect(reparentNavTreeNodes(mount)).toBe(1);
     expect(scrollerNode.m_rgChildren).toEqual([recentsNode, wrapperNode, tabsNode]);
     expect(wrapperNode.m_Parent).toBe(scrollerNode);
-    // Settled: a second pass changes nothing.
     expect(reparentNavTreeNodes(mount)).toBe(0);
     expect(scrollerNode.m_rgChildren).toEqual([recentsNode, wrapperNode, tabsNode]);
+  });
+
+  function misplacedWrapperWithFocusedCard() {
+    const scroller = document.createElement("div"); const mount = document.createElement("div");
+    const wrapper = document.createElement("div"); wrapper.className = "deck-shelves-root"; mount.appendChild(wrapper);
+    const card = document.createElement("div"); card.tabIndex = 0; wrapper.appendChild(card);
+    scroller.appendChild(mount); document.body.appendChild(scroller);
+    const rootNode = node(document.body, 1);
+    const scrollerNode = node(scroller, 1, rootNode);
+    const wrapperNode = node(wrapper, 1, rootNode);
+    tree.m_Root = rootNode;
+    card.focus();
+    return { mount, card, rootNode, scrollerNode, wrapperNode };
+  }
+
+  it("moves a misplaced wrapper on a client that names no active node, and the card holding the document's focus takes the focus back", () => {
+    const { mount, card, scrollerNode, wrapperNode } = misplacedWrapperWithFocusedCard();
+    vi.stubGlobal("FocusNavController", { m_ActiveContext: { m_rgGamepadNavigationTrees: [tree] } });
+    expect(reparentNavTreeNodes(mount)).toBe(1);
+    expect(wrapperNode.m_Parent).toBe(scrollerNode);
+    expect(focusElementAuto).toHaveBeenCalledTimes(1);
+    expect(focusElementAuto).toHaveBeenCalledWith(card);
+  });
+
+  it("leaves a misplaced wrapper alone while the client's active node is one of its cards", () => {
+    const { mount, card, rootNode, wrapperNode } = misplacedWrapperWithFocusedCard();
+    vi.stubGlobal("FocusNavController", { m_ActiveContext: { m_rgGamepadNavigationTrees: [tree], ActiveElementNavNode: { m_element: card } } });
+    expect(reparentNavTreeNodes(mount)).toBe(0);
+    expect(wrapperNode.m_Parent).toBe(rootNode);
+    expect(focusElementAuto).not.toHaveBeenCalled();
+  });
+
+  it("takes no focus when the moved wrapper holds none", () => {
+    const { mount, card } = misplacedWrapperWithFocusedCard();
+    card.blur();
+    vi.stubGlobal("FocusNavController", { m_ActiveContext: { m_rgGamepadNavigationTrees: [tree] } });
+    expect(reparentNavTreeNodes(mount)).toBe(1);
+    expect(focusElementAuto).not.toHaveBeenCalled();
   });
 });
 
@@ -75,7 +118,6 @@ describe("releaseDetachedNavNodes when the Home leaves the document", () => {
     expect(navTree.TransferFocus).toHaveBeenCalledWith(2, null);
     expect(parent.RemoveChild).toHaveBeenCalledTimes(1);
     expect(parent.m_rgChildren).toEqual([]);
-    // Already out: nothing more to do.
     expect(releaseDetachedNavNodes(mount)).toBe(0);
   });
 

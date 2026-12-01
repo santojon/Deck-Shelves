@@ -3,8 +3,6 @@ import { type SteamCollectionLike, type SteamCollectionStore, type SteamHostWind
 import { getPreferredSteamDocument } from "../runtime/steamHost";
 import { type SteamObject, appIdOfRow, firstStringFromKeys, getSteamClients, getSteamWindows, hasAnyMethod } from "./steamAccess";
 
-/* Library tabs: the native tab list, TabMaster's custom tabs (read through React fibers), and the app ids behind a tab. */
-
 export function slugifyTab(value: string): string {
   return value.toLowerCase().normalize("NFD").replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "_");
 }
@@ -18,12 +16,9 @@ function normalizeTabId(value: string): string {
   return slugifyTab(raw);
 }
 
-// The TabMaster plugin's context value (its tabs), read through React fibers.
 export interface TabMasterTab { id?: string; title?: string; name?: string; [key: string]: any }
 
 interface TabMasterContext { visibleTabsList?: TabMasterTab[]; tabsMap?: Map<string, TabMasterTab>; [key: string]: any }
-
-// ─── React fiber traversal for plugin context discovery ──────────────────
 
 let pluginContextCache: { ts: number; value: TabMasterContext | null } | null = null;
 
@@ -42,7 +37,6 @@ function extractTabMasterFromFiberValue(val: unknown): TabMasterContext | null {
   return null;
 }
 
-// The slice of a React fiber the walk reads.
 type FiberNode = { memoizedProps?: { value?: unknown } | null; child?: FiberNode | null; sibling?: FiberNode | null };
 
 function walkFiberForTabMasterContext(startFiber: FiberNode | null | undefined): TabMasterContext | null {
@@ -151,9 +145,10 @@ function collectDynamicTabStores(): SteamObject[] {
   const dynamic: SteamObject[] = [];
   for (const hostWindow of hostWindows) {
     try {
-      for (const [key, value] of Object.entries(hostWindow ?? {})) {
+      for (const key of Object.keys(hostWindow ?? {})) {
         const lower = key.toLowerCase();
         if (!/(tab|library|unifi|unify|deck)/.test(lower)) continue;
+        const value = hostWindow[key];
         if (hasAnyMethod(value, methodNames)) dynamic.push(value);
       }
     } catch {}
@@ -176,29 +171,59 @@ function coerceStoreAppIds(arr: unknown): number[] {
     .filter((n: number) => Number.isFinite(n));
 }
 
-async function tryFetchTabAppIds(fn: Function, store: any, candidates: string[]): Promise<number[]> {
+function isEmptyStoreList(result: unknown): boolean {
+  if (Array.isArray(result)) return result.length === 0;
+  if (!result || typeof result !== "object") return false;
+  const r = result as Record<string, any>;
+  const list = r.apps ?? r.appids ?? r.items ?? r.list ?? r.entries;
+  return Array.isArray(list) && list.length === 0;
+}
+
+interface TabStoreTally { called: boolean; answered: boolean; emptyList: boolean }
+
+type TabStoreOutcome =
+  | { status: "ok"; ids: number[] }
+  | { status: "empty" | "unavailable" | "incompatible" | "error" };
+
+async function tryFetchTabAppIds(fn: Function, store: any, candidates: string[], tally: TabStoreTally): Promise<number[]> {
   for (const id of candidates) {
+    tally.called = true;
     try {
-      const ids = coerceStoreAppIds(unwrapStoreApps(await fn.call(store, id)));
+      const result = await fn.call(store, id);
+      tally.answered = true;
+      if (isEmptyStoreList(result)) tally.emptyList = true;
+      const ids = coerceStoreAppIds(unwrapStoreApps(result));
       if (ids.length) return ids;
     } catch {}
   }
   return [];
 }
 
-export async function getTabAppIdsFromStore(tab: string): Promise<number[]> {
+function outcomeFromTally(tally: TabStoreTally): TabStoreOutcome {
+  if (!tally.called) return { status: "unavailable" };
+  if (tally.emptyList) return { status: "empty" };
+  return { status: tally.answered ? "incompatible" : "error" };
+}
+
+export async function queryTabStores(tab: string): Promise<TabStoreOutcome> {
   const raw = String(tab ?? "").trim();
-  const candidates = [raw, normalizeTabId(raw), slugifyTab(raw)].filter(Boolean);
+  const candidates = Array.from(new Set([raw, normalizeTabId(raw), slugifyTab(raw)].filter(Boolean)));
   const methods = ["GetAppsForTab", "GetTabApps", "GetVisibleAppsForTab", "ResolveTabApps", "GetAppsByTab", "GetAppIDsForTab"];
+  const tally: TabStoreTally = { called: false, answered: false, emptyList: false };
   for (const store of collectDynamicTabStores()) {
     for (const method of methods) {
       const fn = store?.[method];
       if (typeof fn !== "function") continue;
-      const ids = await tryFetchTabAppIds(fn, store, candidates);
-      if (ids.length) return ids;
+      const ids = await tryFetchTabAppIds(fn, store, candidates, tally);
+      if (ids.length) return { status: "ok", ids };
     }
   }
-  return [];
+  return outcomeFromTally(tally);
+}
+
+export async function getTabAppIdsFromStore(tab: string): Promise<number[]> {
+  const outcome = await queryTabStores(tab);
+  return outcome.status === "ok" ? outcome.ids : [];
 }
 
 const NATIVE_LIBRARY_TAB_DEFAULTS: PlatformTab[] = [
@@ -241,10 +266,7 @@ const USER_COLLECTION_ID_KEYS = ["id", "m_strId", "key"];
 
 const USER_COLLECTION_NAME_KEYS = ["displayName", "m_strName"];
 
-/* Steam builds collectionStore's system collections asynchronously after boot.
-   Reading a system-collection MobX getter (recentAppsCollection, …) before that
-   throws inside Steam's own SystemCollectionIdToName (undefined `.get`, issue
-   #113), so gate every such read on the store having its core collection built. */
+// Reading a system collection getter before Steam builds them throws inside Steam.
 function collectionStoreReady(cs: SteamCollectionStore | null | undefined): boolean {
   try { return !!(cs?.allAppsCollection ?? cs?.allGamesCollection)?.apps; } catch { return false; }
 }
@@ -289,8 +311,7 @@ function addUserCollectionTabs(cs: SteamCollectionStore | null | undefined, seen
   }
 }
 
-// Native "Recentes" tab plus user collections; uses the raw storage
-// map to avoid the MobX userCollections poisoning path.
+// Raw storage map, not the MobX `userCollections` computed.
 function buildCollectionStoreTabs(): PlatformTab[] {
   try {
     const cs = steamCollectionStore();
@@ -303,8 +324,7 @@ function buildCollectionStoreTabs(): PlatformTab[] {
 }
 
 export async function listLibraryTabs(): Promise<PlatformTab[]> {
-  // Always swallow errors: a rejected promise here empties the editor's
-  // tab dropdown. Fall back to native defaults.
+  // A rejected promise here empties the editor's tab dropdown.
   try {
     const settingsTabs = await fetchTabsFromSettingsFile();
     if (settingsTabs.length > 0) return settingsTabs;
