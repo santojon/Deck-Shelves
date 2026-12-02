@@ -1,0 +1,44 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "src/index.tsx",
+      "src/edition.tsx",
+      "src/texts.ts",
+      "src/client/**",
+      "src/places/**",
+      "src/qa/**",
+      "src/ports/**",
+      "src/tab-import/**",
+      "src/updates/**",
+      "src/test/edition/**",
+      "scripts/build/backend-modules.mjs",
+      "scripts/build/bundle-packages.mjs",
+      "scripts/build/core-backend.mjs",
+      "scripts/build/qa-flags.mjs"
+    ]
+  },
+  "formatter": {
+    "enabled": false
+  },
+  "assist": {
+    "enabled": false
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "complexity": {
+        "noExcessiveCognitiveComplexity": {
+          "level": "error",
+          "options": {
+            "maxAllowedComplexity": 5
+          }
+        }
+      },
+      "suspicious": {
+        "noExplicitAny": "error",
+        "noImportCycles": "error"
+      }
+    }
+  }
+}

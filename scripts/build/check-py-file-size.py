@@ -6,7 +6,11 @@ import sys
 from pathlib import Path
 
 MAX_LINES = 1000
-EXCLUDE_DIRS = {"__pycache__", ".deploy", "build", "dist", "node_modules", ".venv"}
+# deck_shelves_backend and shelveslabs_data are the core's backend and the data library's, copied
+# into src/backend/ and checked in their packages.
+EXCLUDE_DIRS = {
+    "__pycache__", ".deploy", "build", "dist", "node_modules", ".venv", "deck_shelves_backend", "shelveslabs_data",
+}
 
 
 def code_lines(path: Path) -> int:

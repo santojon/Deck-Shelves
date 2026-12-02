@@ -64,7 +64,7 @@ const commentLengthPlugin = {
 export default [
   {
     files: ['src/**/*.{ts,tsx}'],
-    ignores: ['src/test/**', 'src/**/*.test.{ts,tsx}', 'src/qa/**'],
+    ignores: ['src/test/**', 'src/**/*.test.{ts,tsx}'],
     languageOptions: {
       parser: tsParser,
       // projectService is needed for the type-aware async rules.
@@ -106,8 +106,8 @@ export default [
     },
   },
   {
-    // Tests and the QA harness get only the bug catchers, without size or type-aware rules.
-    files: ['src/test/**/*.{ts,tsx}', 'src/**/*.test.{ts,tsx}', 'src/qa/**/*.{ts,tsx}'],
+    // Tests get only the bug catchers, without size or type-aware rules.
+    files: ['src/test/**/*.{ts,tsx}', 'src/**/*.test.{ts,tsx}'],
     languageOptions: {
       parser: tsParser,
       parserOptions: { ecmaVersion: 'latest', sourceType: 'module', ecmaFeatures: { jsx: true } },

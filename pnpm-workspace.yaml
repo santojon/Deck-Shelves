@@ -1,3 +1,6 @@
+# Supply-chain guard: never resolve a version published less than 24 h ago.
+minimumReleaseAge: 1440
+
 overrides:
   'postcss': '^8.5.23'
   'esbuild': '^0.28.1'

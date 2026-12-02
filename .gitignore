@@ -41,6 +41,8 @@ build/*
 # Deploy staging
 .deploy/
 *.zip
+# The package's manifest, bill of materials and sums, written beside it
+/deck-shelves-v*
 
 /tmp/
 

@@ -17,14 +17,12 @@
       "DOM"
     ],
     "paths": {
-      "@host/api": ["./src/shims/host-api.ts"],
-      "@host/ui": ["./src/shims/host-ui.ts"]
+      "@host/api": ["./src/shims/host-api.ts"]
     }
   },
   "include": [
     "src/**/*.ts",
-    "src/**/*.tsx",
-    "i18n/**/*.json"
+    "src/**/*.tsx"
   ],
   "exclude": [
     "dist",
