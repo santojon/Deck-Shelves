@@ -1,4 +1,3 @@
-export const STEAM_STORE_BASE = "https://store.steampowered.com";
 export const STEAM_CDN_AKAMAI = "https://cdn.akamai.steamstatic.com";
 export const STEAM_CDN_CLOUDFLARE = "https://shared.cloudflare.steamstatic.com";
 export const STEAM_AVATARS_BASE = "https://avatars.steamstatic.com";
