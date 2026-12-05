@@ -1,0 +1,444 @@
+// The plugin's area on the client's Home: put after the recents row once the core marks it ready
+// and kept there while the client builds its Home again, with the client's blocks the core hides,
+// the look of the client's own cards and the marks of the themes that style the Home.
+import type { HomePort, Logger } from "@deck-shelves/core";
+import type { Client } from "../../client/client";
+import { listeners } from "../../client/notices";
+import {
+  atHome,
+  type MainWindow,
+  mainWindowOf,
+  menuOpen,
+  pageOf,
+  routeNotices,
+} from "../../client/windows";
+import { guarded } from "../shape";
+import { type CardLook, cardAppearance } from "./appearance";
+import { drawer } from "./area";
+import { type HiddenBlocks, hiddenBlocks, recentsBeside } from "./blocks";
+import { type HomeFocus, homeFocus, type Reach } from "./focus";
+import { buttonsOf, type HomeOverlays, homeOverlays, type Stage } from "./overlay";
+import { type Labels, labelsOf, sitsAt, type Spot, spotIn } from "./place";
+import { ownRootIn, portalIn } from "./reserve";
+import { type ThemeMarks, themeMarks } from "./themes";
+import { appsIn, tileIn } from "./tiles";
+
+export interface HomeSources {
+  readonly client: Client;
+  /** The loader's router hook, which draws a component in the client's own tree. */
+  readonly routerHook: unknown;
+  /** The loader's UI library, read last for the class names of the client's cards and rows. */
+  readonly library: unknown;
+  /** The table of the pad's buttons the UI port holds now. */
+  readonly codes: () => unknown;
+  /** The client's global object. */
+  readonly scope: unknown;
+  /** Whether a game runs now. */
+  readonly gameRunning: () => boolean;
+  /** Tells a step of the start: the area's first place in a mount, or a Home without one. */
+  readonly step?: (name: string) => void;
+  /** Where the client's card measures stay from one start to the next. */
+  readonly storage?: Storage;
+}
+
+/** What the port keeps across the areas the core mounts, one after another. */
+interface Parts {
+  readonly from: HomeSources;
+  readonly log: Logger;
+  readonly cards: CardLook;
+  readonly blocks: HiddenBlocks;
+  readonly marks: ThemeMarks;
+  readonly focus: HomeFocus;
+  readonly overlays: HomeOverlays;
+  rebuilt(): void;
+}
+
+/** One area, from the core's mount to its removal. */
+interface Area {
+  readonly port: Parts;
+  readonly changed: MutationObserver;
+  readonly draws: ReturnType<typeof drawer>;
+  /** The core marked the area ready. */
+  shown: boolean;
+  ended: boolean;
+  root: HTMLElement | undefined;
+  /** The block of the client's recents row, as last found beside the root. */
+  recents: HTMLElement | undefined;
+  placed: boolean;
+  placedBefore: boolean;
+  /** A Home without the area's place was told once in this mount. */
+  toldNoPlace: boolean;
+  /** The client's cards are still to be read. */
+  unread: boolean;
+  labels: Labels | undefined;
+  /** The window and the router the listeners are on. */
+  wired: MainWindow | undefined;
+  unwire: (() => void)[];
+  frame: number | undefined;
+  kept: ReturnType<typeof setTimeout> | undefined;
+  retry: ReturnType<typeof setTimeout> | undefined;
+  tries: { left: number; ms: number };
+}
+
+const ROOT_ID = "deck-shelves-home-root";
+// A row of its own, as wide as the Home, above nothing of the client's.
+const ROOT_STYLE = "width:100%;display:block;position:relative;z-index:0;margin:0;padding:0;";
+// The client takes a few frames to build its Home again; the area's cards stay for that long.
+const KEPT_MS = 600;
+// A client that is still starting has no window yet: it is looked for again for about a minute,
+// each wait twice the one before.
+const FIRST_TRY = { left: 7, ms: 500 };
+const REFUSED = "The Home did not take the plugin's area.";
+
+function rootFor(page: Document): HTMLElement {
+  const root = page.createElement("div");
+  root.id = ROOT_ID;
+  root.style.cssText = ROOT_STYLE;
+  return root;
+}
+
+// A root left by a copy that ended without taking it out would show a second, dead area.
+function alone(page: Document, root: HTMLElement): void {
+  const others = Array.from(page.querySelectorAll(`#${ROOT_ID}`)).filter((el) => el !== root);
+  for (const other of others) other.remove();
+}
+
+function listen(view: Window, name: string, run: () => void): () => void {
+  view.addEventListener(name, run);
+  return () => view.removeEventListener(name, run);
+}
+
+// The client has its texts a moment after it starts; the names are kept once it gives them.
+function names(a: Area): Labels {
+  if (!a.labels?.recents.length) a.labels = labelsOf(a.port.from.client.texts);
+  return a.labels;
+}
+
+function unwired(a: Area): void {
+  if (a.frame !== undefined) a.wired?.view.cancelAnimationFrame(a.frame);
+  a.frame = undefined;
+  for (const stop of a.unwire.splice(0)) stop();
+  a.wired = undefined;
+}
+
+// One look at the next frame of the Home's window, however many changes ask for it.
+function soon(a: Area): void {
+  const view = a.wired?.view;
+  if (a.frame !== undefined || !view) return;
+  a.frame = view.requestAnimationFrame(() => {
+    a.frame = undefined;
+    check(a);
+  });
+}
+
+function tryLater(a: Area): void {
+  if (a.tries.left === 0 || a.retry !== undefined) return;
+  a.retry = setTimeout(() => {
+    a.retry = undefined;
+    a.tries = { left: a.tries.left - 1, ms: a.tries.ms * 2 };
+    check(a);
+  }, a.tries.ms);
+}
+
+// A window that loads its page again drops what listened to it, and says nothing once the new
+// page is there.
+function unloaded(a: Area): void {
+  unwired(a);
+  clearTimeout(a.retry);
+  a.retry = undefined;
+  a.tries = FIRST_TRY;
+  lost(a);
+  a.changed.disconnect();
+  tryLater(a);
+}
+
+function resized(a: Area): void {
+  a.unread = true;
+  soon(a);
+}
+
+// The listeners follow the window and the router the client has now.
+function follow(a: Area, main: MainWindow | undefined): void {
+  if (main?.view === a.wired?.view && main?.router === a.wired?.router) return;
+  unwired(a);
+  if (!main) return;
+  a.wired = main;
+  a.unwire = [
+    routeNotices(main.router, () => soon(a), a.port.log),
+    listen(main.view, "pagehide", () => unloaded(a)),
+    listen(main.view, "resize", () => resized(a)),
+  ];
+}
+
+function put(a: Area, root: HTMLElement, spot: Spot): boolean {
+  const done = guarded(a.port.log, "the area was not put on the Home", () => {
+    spot.parent.insertBefore(root, spot.before);
+    return true;
+  });
+  if (!done) a.draws.fail(REFUSED);
+  return done === true;
+}
+
+// While nothing of the area is in the document, any change of the Home's page may bring its
+// place; with the router elsewhere, only the router's next move does.
+function search(a: Area, main: MainWindow | undefined, page: Document | undefined): void {
+  a.changed.disconnect();
+  if (!page) tryLater(a);
+  else if (atHome(main)) a.changed.observe(page.body, { childList: true, subtree: true });
+}
+
+// With the area in its place, only what holds it can take it out; the row is observed too until
+// its cards have been read.
+function observe(a: Area, root: HTMLElement, row: HTMLElement | undefined): void {
+  a.changed.disconnect();
+  for (let box = root.parentElement; box; box = box.parentElement)
+    a.changed.observe(box, { childList: true });
+  if (row) a.changed.observe(row, { childList: true, subtree: true });
+}
+
+// The cards are read with the row in the layout: before it is hidden, the first time.
+function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
+  const { blocks, cards } = a.port;
+  const recents = recentsBeside(root, spot, a.recents);
+  a.recents = recents;
+  if (a.unread) a.unread = !blocks.laidOut(recents, () => cards.read(recents));
+  blocks.apply(root, recents);
+  observe(a, root, a.unread ? recents : undefined);
+}
+
+function lost(a: Area): void {
+  if (!a.placed) return;
+  a.placed = false;
+  a.recents = undefined;
+  a.port.marks.off();
+  a.port.blocks.release(a.root);
+  a.kept = setTimeout(() => a.draws.into(undefined), KEPT_MS);
+  // Last: whoever hears the overlay close may remove the area.
+  a.port.overlays.left();
+}
+
+// The area has its place: what it keeps up there starts, and the core hears of a Home built
+// again.
+function taken(a: Area, root: HTMLElement, spot: Spot | undefined): void {
+  clearTimeout(a.kept);
+  a.placed = true;
+  hold(a, root, spot);
+  a.port.marks.on(root);
+  a.draws.into(root);
+  if (a.placedBefore) a.port.rebuilt();
+  else a.port.from.step?.("the Home's area was placed");
+  a.placedBefore = true;
+}
+
+function arrive(a: Area, spot: Spot): void {
+  const page = spot.parent.ownerDocument;
+  const root = a.root ?? rootFor(page);
+  a.root = root;
+  a.port.focus.follow(root);
+  a.port.blocks.sweep(page);
+  alone(page, root);
+  if (put(a, root, spot)) taken(a, root, spot);
+}
+
+// The root lies in the page: it goes back to its place when the client moved it. It can also
+// come back by itself, with the box that held it.
+function settle(a: Area, root: HTMLElement): void {
+  const spot = spotIn(root.ownerDocument, root, names(a));
+  if (spot && !sitsAt(root, spot)) put(a, root, spot);
+  if (a.placed) hold(a, root, spot);
+  else taken(a, root, spot);
+}
+
+// Once a mount: a start whose Home never shows the area's place says so in the plugin's log.
+function noPlace(a: Area, main: MainWindow | undefined, page: Document | undefined): void {
+  if (a.toldNoPlace || !page || !atHome(main)) return;
+  a.toldNoPlace = true;
+  a.port.from.step?.("the Home shows no place for the area yet");
+}
+
+function seek(a: Area, main: MainWindow | undefined, page: Document | undefined): void {
+  lost(a);
+  if (a.ended) return;
+  const spot = page && atHome(main) ? spotIn(page, undefined, names(a)) : undefined;
+  if (spot) {
+    arrive(a, spot);
+    return;
+  }
+  noPlace(a, main, page);
+  search(a, main, page);
+}
+
+const lying = (a: Area, page: Document | undefined) =>
+  a.root?.isConnected && a.root.ownerDocument === page ? a.root : undefined;
+
+function pass(a: Area): void {
+  if (!a.shown || a.ended) return;
+  const main = mainWindowOf(a.port.from.client);
+  follow(a, main);
+  const page = pageOf(main);
+  const root = lying(a, page);
+  if (root) settle(a, root);
+  else seek(a, main, page);
+  // The Home can stay in the page a moment after the client moved on from it.
+  if (!atHome(main)) a.port.overlays.left();
+}
+
+// Nothing the client's page does may throw into the client or the core.
+function check(a: Area): void {
+  guarded(a.port.log, "the Home was not looked at", () => pass(a));
+}
+
+function ready(a: Area): void {
+  if (a.shown) return;
+  a.shown = true;
+  check(a);
+}
+
+function remove(a: Area): void {
+  if (a.ended) return;
+  a.ended = true;
+  clearTimeout(a.kept);
+  clearTimeout(a.retry);
+  unwired(a);
+  a.changed.disconnect();
+  a.port.overlays.gone();
+  a.port.focus.stop();
+  a.port.marks.off();
+  a.port.blocks.release(a.root);
+  a.draws.stop();
+  a.root?.remove();
+}
+
+function areaOf(port: Parts, content: () => unknown, failed: (detail: string) => void): Area {
+  const { from, log } = port;
+  // An area that failed ends itself: the client's blocks show again whenever the core removes it.
+  const broken = (detail: string) => {
+    remove(a);
+    failed(detail);
+  };
+  const a: Area = {
+    port,
+    changed: new MutationObserver(() => soon(a)),
+    draws: drawer(
+      {
+        routerHook: from.routerHook,
+        portal: portalIn(from.scope),
+        rootIn: (host) => ownRootIn(from.scope, from.library, host),
+        content,
+        failed: broken,
+        arrived: () => check(a),
+      },
+      log,
+    ),
+    shown: false,
+    ended: false,
+    root: undefined,
+    recents: undefined,
+    placed: false,
+    placedBefore: false,
+    toldNoPlace: false,
+    unread: true,
+    labels: undefined,
+    wired: undefined,
+    unwire: [],
+    frame: undefined,
+    kept: undefined,
+    retry: undefined,
+    tries: FIRST_TRY,
+  };
+  return a;
+}
+
+/**
+ * The port, the focus on its area, and what takes a live area off the Home. With the area come
+ * the overlay over the whole Home and the apps of the client's recents row.
+ */
+export function homePort(from: HomeSources, log: Logger) {
+  const rebuilt = listeners<void>(log);
+  const cards = cardAppearance(from.library, log, from.storage);
+  let area: Area | undefined;
+  const main = () => mainWindowOf(from.client);
+  // The area while it sits on the Home; an area that was removed keeps what it last knew.
+  const placed = () => (area?.placed && !area.ended ? area : undefined);
+  // In front: the controller interface on its Home, with the area there and no game running.
+  const front = () => {
+    const at = main();
+    return !!placed() && !!pageOf(at) && atHome(at) && !from.gameRunning();
+  };
+  // Any page of the controller interface, while no game runs and the loader draws its component.
+  const anyPage = () => {
+    const page = pageOf(main());
+    return page && !from.gameRunning() && area?.draws.drawing() ? page : undefined;
+  };
+
+  const reach: Reach = {
+    view: () => main()?.view,
+    root: () => placed()?.root,
+    recents: () => placed()?.recents,
+    tile: (appId) => tileIn(cards, placed()?.recents, appId),
+    free: () => front() && !menuOpen(main()) && !overlays.holding(),
+  };
+  const focus = homeFocus(reach, log);
+  const stage: Stage = {
+    page: (anywhere) => {
+      if (anywhere) return anyPage();
+      return front() && area?.draws.carries() ? area.root?.ownerDocument : undefined;
+    },
+    box: () => placed()?.root?.parentElement ?? undefined,
+    cover: (shown) => area?.draws.cover(shown),
+    get buttons() {
+      return buttonsOf(from.codes());
+    },
+    focus,
+  };
+  const overlays = homeOverlays(stage, log);
+  const kept: Parts = {
+    from,
+    log,
+    cards,
+    blocks: hiddenBlocks(),
+    marks: themeMarks(from.library, log),
+    focus,
+    overlays,
+    rebuilt: () => rebuilt.tell(),
+  };
+  // The core asks for a block to go or come back while its area is drawn.
+  const again = () => {
+    if (area) check(area);
+  };
+
+  const port: HomePort = {
+    mount(content, failed) {
+      if (area) remove(area);
+      const made = areaOf(kept, content, failed);
+      area = made;
+      return { ready: () => ready(made), remove: () => remove(made) };
+    },
+    hideNative(block) {
+      kept.blocks.want(block);
+      again();
+      return () => {
+        kept.blocks.unwant(block);
+        again();
+      };
+    },
+    subscribeRebuilt: (listener) => rebuilt.add(listener),
+    overlay: (options) => overlays.open(options),
+    recentsRow: () => appsIn(cards, placed()?.recents),
+    cardAppearance: cards.member,
+  };
+  return {
+    port,
+    focus,
+    /** Where the area, the client's recents row and its tiles are now. */
+    reach,
+    /** Hears the Home built again, as the port's own subscription does. */
+    rebuilt: (listener: () => void) => rebuilt.add(listener),
+    stop() {
+      overlays.stop();
+      focus.stop();
+      if (area) remove(area);
+      kept.marks.stop();
+    },
+  };
+}

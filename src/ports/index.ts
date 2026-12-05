@@ -1,0 +1,261 @@
+// The ports this edition fills for the core, over what the loader and the client give.
+import type { Logger } from "@deck-shelves/core";
+import type { CoreBindings, CoreStart } from "@deck-shelves/core/integrations";
+import { version as CORE_VERSION } from "@deck-shelves/core/package.json";
+import { createAppLifecycle, createClientPlaces, createClientUi } from "@open-gaming-tools/steam";
+import { type HostUiPort, isShRoot } from "@shelveslabs/ui";
+import React from "react";
+import { clientOf } from "../client/client";
+import { moveTo } from "../client/focus";
+import { mainWindowOf, pageOf } from "../client/windows";
+import { GITHUB_RELEASES } from "../constants";
+import { accountPort } from "./account";
+import { appMenuPort } from "./app-menu";
+import { isOwn } from "./app-menu/items";
+import { appEventsPort } from "./app-events";
+import { backendPort, checkedBackend } from "./backend";
+import { clientSettingsPort } from "./client-settings";
+import { coexistencePort } from "./coexistence";
+import { deviceReadings } from "./device";
+import { earlierRecordsPort } from "./earlier-records";
+import { environmentPort, systemOf } from "./environment";
+import { filePickerPort } from "./file-picker";
+import { homePort } from "./home";
+import { ownRootIn } from "./home/reserve";
+import { hostPagePort } from "./host-page";
+import { inputPort } from "./input";
+import { type InstanceRecord, instanceRecord } from "./instances";
+import { libraryPort } from "./library";
+import { lifecyclePort } from "./lifecycle";
+import type { Loader } from "./loader";
+import { navigationPort, pageMovesOf } from "./navigation";
+import { networkPort } from "./network";
+import { notificationsPort } from "./notifications";
+import { type Activation, installOwnTab, ownTabWhileHeld } from "./own-tab";
+import { pagesPort } from "./pages";
+import { powerGuard } from "./power";
+import { quickAccess } from "./quick-access";
+import { armedWhileHeld, recentsPort } from "./recents";
+import { roamingStoragePort } from "./roaming-storage";
+import { memberOf } from "./shape";
+import { sidecar } from "./sidecar";
+import { deviceStorage, storagePort } from "./storage";
+import { type ComponentSource, libraryComponents, uiPort } from "./ui";
+
+/** The ports version these bindings are written for. */
+export const PORTS_VERSION = "2.4.0";
+
+const DESKTOP = new Set(["windows", "macos"]);
+
+// Not `instanceof`: the Home's elements belong to another window.
+const isNode = (value: unknown): value is Node =>
+  typeof value === "object" && value !== null && "nodeType" in value;
+const OWN: HostUiPort = { focus: { moveTo } };
+
+/** `scope` is the client's global object, and `record` its record of the plugin's copies. */
+export function bindings(
+  loader: Loader,
+  log: Logger,
+  scope: object = globalThis,
+  record: InstanceRecord = instanceRecord(scope),
+  step?: (name: string) => void,
+) {
+  const client = clientOf(scope);
+  // The plugin's own entries in a game menu's list are not the client's.
+  const places = createClientPlaces({ pluginRoot: isShRoot, ownElement: isOwn });
+  const { lent } = loader;
+  const focusMember = (name: string) => memberOf(memberOf(ui.port.components, "focus"), name);
+  const codes = () => focusMember("buttonCodes");
+  const column = sidecar({
+    focus: () => focusMember("FocusTarget"),
+    codes,
+    places,
+    shown: () => panel.shown(),
+    log,
+  });
+  const panel = quickAccess(column.Beside);
+  const mounted = createClientUi({ react: React, pluginRoot: isShRoot });
+  const lentComponents = libraryComponents(lent.library);
+  // The first source that has a member gives it: the edition's own focus move, through the
+  // client's navigation, then what the client has mounted, then the loader's library. Menus and
+  // dialogs are the UI library's own.
+  const sources: ComponentSource[] = [
+    { current: () => OWN },
+    { current: () => mounted.map, subscribe: (listener) => mounted.subscribe(listener) },
+    { current: () => lentComponents },
+  ];
+  const ui = uiPort(React, sources, log);
+  const navigation = pageMovesOf(client, lent.library);
+  const account = accountPort(client, log);
+  // Every call waits until the backend's core is the bundle's.
+  const checked = checkedBackend(backendPort(loader.call), CORE_VERSION, log);
+  const backend = checked.port;
+  // The client keeps a single listener for the user's activity, and the edition has no use for it:
+  // without that notice, whoever holds the listener keeps it.
+  const lifecycle = createAppLifecycle({ global: scope, notices: ["lifetime", "suspend", "resume"] });
+  const appEvents = appEventsPort(lifecycle, document, log);
+  // The edition's own polls and the presses it tells wait while a game runs.
+  const guard = powerGuard({
+    client,
+    appEvents: appEvents.port,
+    running: () => lifecycle.running(),
+    log,
+  });
+  const library = libraryPort(
+    {
+      client,
+      navigation,
+      desktop: DESKTOP.has(systemOf(navigator.userAgent) ?? ""),
+      call: backend.call,
+      account: account.current,
+      guard,
+    },
+    log,
+  );
+  const device = deviceReadings(
+    {
+      client,
+      call: backend.call,
+      guard,
+      appEvents: appEvents.port,
+      foldersMoved: library.renewFolders,
+    },
+    log,
+  );
+  const home = homePort(
+    {
+      client,
+      routerHook: loader.routerHook,
+      library: lent.library,
+      codes,
+      scope,
+      gameRunning: guard.gameRunning,
+      step,
+      storage: deviceStorage(),
+    },
+    log,
+  );
+  const input = inputPort(
+    {
+      client,
+      codes,
+      gameRunning: guard.gameRunning,
+      own: (target) => isNode(target) && home.reach.root()?.contains(target) === true,
+    },
+    log,
+  );
+  // The library's text fields bring the client's keyboard up for themselves.
+  const keyboard = input.port.keyboard;
+  if (keyboard) ui.lend("keyboard", { show: (field: Element) => keyboard.show(field) });
+  const recents = recentsPort(
+    { routerHook: loader.routerHook, library: lent.library, scope },
+    log,
+  );
+  const appMenu = appMenuPort(
+    { library: lent.library, places, apps: client.apps, home: home.reach, rebuilt: home.rebuilt },
+    log,
+  );
+  const notifications = notificationsPort(
+    {
+      page: () => panel.page() ?? pageOf(mainWindowOf(client)),
+      rootIn: (host) => ownRootIn(scope, lent.library, host),
+      gameRunning: guard.gameRunning,
+      lent,
+    },
+    log,
+  );
+  // An image the user changed while away from the Home shows when the Home is back.
+  const stops = [
+    notifications.stop,
+    ui.stop,
+    library.stop,
+    device.stop,
+    input.stop,
+    guard.stop,
+    appEvents.stop,
+    home.stop,
+    recents.stop,
+    appMenu.stop,
+    column.stop,
+    home.rebuilt(library.renewArt),
+    // A Home built again can be in a window the client made anew.
+    home.rebuilt(() => {
+      input.follow();
+      device.follow();
+      guard.check();
+    }),
+    // The column closes with the panel, and what the client has mounted is read as it opens.
+    panel.port.subscribeShown((shown) => {
+      if (shown) void mounted.read();
+      else column.port.close?.();
+    }),
+  ];
+  const ports: CoreBindings = {
+    lifecycle: lifecyclePort(scope),
+    environment: environmentPort(window, device.member),
+    ui: ui.port,
+    quickAccess: panel.port,
+    pages: pagesPort(loader.routerHook, navigation, log),
+    notifications: notifications.port,
+    backend,
+    storage: storagePort(),
+    library: library.port,
+    account,
+    appEvents: appEvents.port,
+    home: home.port,
+    recents: recents.port,
+    appMenu: appMenu.port,
+    navigation: navigationPort({ client, navigation, focus: home.focus }, log),
+    roamingStorage: roamingStoragePort(memberOf(client.steam, "RoamingStorage")),
+    earlierRecords: earlierRecordsPort(),
+    hostPage: hostPagePort(client.steam, GITHUB_RELEASES, log),
+    coexistence: coexistencePort(scope, record, log),
+    network: networkPort({
+      call: backend.call,
+      account: account.current,
+      scope,
+      session: () => client.session,
+      log,
+    }),
+    sidecar: column.port,
+    filePicker: filePickerPort(lent.pick),
+    input: input.port,
+    clientSettings: clientSettingsPort({ client, library: lent.library, scope }, log),
+  };
+  // The same panel in the plugin's own tab of the client's strip.
+  const ownTab = (activation: Activation) =>
+    installOwnTab({
+      ...panel.tab,
+      activation,
+      reach: {
+        page: () => mainWindowOf(client)?.view.document,
+        library: lent.library,
+        scope,
+        storage: deviceStorage(),
+      },
+      log,
+    });
+  return {
+    ports,
+    panel: { titleView: panel.titleView, content: panel.content, icon: panel.icon },
+    /** The core in the bundle, and the one the backend runs. */
+    versions: checked.versions,
+    /** What the bindings put in the client on their own, while the started copy holds it. */
+    follow(start: CoreStart) {
+      // The Home is up by now, with the client's own components mounted around it.
+      void mounted.read();
+      column.follow(() => start.features?.store.current());
+      const stops = [
+        armedWhileHeld(start, recents.arm),
+        ownTabWhileHeld(start, ownTab),
+        appMenu.follow(start),
+      ];
+      return () => {
+        for (const stop of stops) stop();
+      };
+    },
+    stop() {
+      for (const stop of stops) stop();
+    },
+  };
+}

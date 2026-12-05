@@ -1,0 +1,156 @@
+// The blocks of the client's own Home the plugin hides while its area is there: the one with the
+// recents row and the ones with the Home's tabs. A block goes with `display: none`, the one way
+// out of the layout that the client's controller navigation follows too.
+import type { HomeBlock } from "@deck-shelves/core";
+import type { Spot } from "./place";
+
+const MARK = "data-ds-hidden";
+// The recents block clears the client's header; with it gone the area leaves that room itself.
+const HEADER_ROOM = "56px";
+const STYLE = { attributes: true, attributeFilter: ["style"] };
+
+/** The inline `display` a block had before it was hidden. */
+interface Kept {
+  readonly value: string;
+  readonly priority: string;
+}
+
+const styled = (el: Element | null | undefined): el is HTMLElement => !!el && "style" in el;
+
+/** Whether the client lays its Home out with one large piece of art. */
+export const largeArt = (page: Document) => page.querySelector(".BigArtMode") !== null;
+
+// Without the row's label, the block right before the area is the row's when it holds a grid, and
+// in the client's large-art layout, whose single game carries no label at all.
+function before(root: HTMLElement): HTMLElement | undefined {
+  const block = root.previousElementSibling;
+  if (!styled(block)) return undefined;
+  const known = block.querySelector('[role="grid"]') !== null || largeArt(root.ownerDocument);
+  return known ? block : undefined;
+}
+
+// A block once known as the row's stays the row's while it lies beside the area: hidden, the
+// client may stop drawing what told it apart.
+const still = (root: HTMLElement, known: HTMLElement | undefined) =>
+  known?.isConnected && known.parentElement === root.parentElement ? known : undefined;
+
+/** The block of the client's recents row beside the area, never one that holds the area. */
+export function recentsBeside(
+  root: HTMLElement,
+  spot: Spot | undefined,
+  known: HTMLElement | undefined,
+): HTMLElement | undefined {
+  const block = spot?.recents ?? still(root, known) ?? before(root);
+  return block?.contains(root) ? undefined : block;
+}
+
+const tabsBeside = (root: HTMLElement): HTMLElement[] =>
+  Array.from(root.parentElement?.children ?? [])
+    .filter(styled)
+    .filter((block) => block !== root && block.querySelector('[role="tablist"]') !== null);
+
+function uncover(block: HTMLElement, kept: Kept | undefined): void {
+  block.style.removeProperty("display");
+  if (kept?.value) block.style.setProperty("display", kept.value, kept.priority);
+}
+
+function restore(block: HTMLElement, kept: Kept | undefined): void {
+  uncover(block, kept);
+  block.removeAttribute(MARK);
+}
+
+function cover(block: HTMLElement): void {
+  if (block.style.display !== "none") block.style.setProperty("display", "none", "important");
+}
+
+function room(root: HTMLElement, clear: boolean): void {
+  if (clear) root.style.setProperty("margin-top", HEADER_ROOM, "important");
+  else root.style.removeProperty("margin-top");
+}
+
+// What is wanted, of what the Home shows beside the root.
+function targets(
+  wanted: ReadonlySet<HomeBlock>,
+  root: HTMLElement,
+  recents: HTMLElement | undefined,
+): Map<HTMLElement, HomeBlock> {
+  const row = wanted.has("recents") ? recents : undefined;
+  const tabs = wanted.has("tabs") ? tabsBeside(root) : [];
+  const found = new Map<HTMLElement, HomeBlock>(tabs.map((block) => [block, "tabs"]));
+  return row ? found.set(row, "recents") : found;
+}
+
+function show(hidden: Map<HTMLElement, Kept>, block: HTMLElement): void {
+  restore(block, hidden.get(block));
+  hidden.delete(block);
+}
+
+function hide(hidden: Map<HTMLElement, Kept>, block: HTMLElement, name: HomeBlock): void {
+  const { style } = block;
+  if (!hidden.has(block))
+    hidden.set(block, {
+      value: style.getPropertyValue("display"),
+      priority: style.getPropertyPriority("display"),
+    });
+  cover(block);
+  block.setAttribute(MARK, name);
+}
+
+/** The hides the core asked for, held on whatever the Home shows now. */
+export function hiddenBlocks() {
+  const wanted = new Set<HomeBlock>();
+  const hidden = new Map<HTMLElement, Kept>();
+  // The client can write a block's style again without making the block anew.
+  const rewritten = new MutationObserver(() => Array.from(hidden.keys()).forEach(cover));
+
+  // The records of the plugin's own writes go with the disconnect.
+  function follow(): void {
+    rewritten.disconnect();
+    for (const block of hidden.keys()) rewritten.observe(block, STYLE);
+  }
+
+  return {
+    want: (block: HomeBlock) => void wanted.add(block),
+    unwant: (block: HomeBlock) => void wanted.delete(block),
+
+    /** Hides what is wanted beside the root, and shows what was hidden and is not it any more. */
+    apply(root: HTMLElement, recents: HTMLElement | undefined): void {
+      const now = targets(wanted, root, recents);
+      const gone = Array.from(hidden.keys()).filter((block) => !now.has(block));
+      for (const block of gone) show(hidden, block);
+      for (const [block, name] of now) hide(hidden, block, name);
+      room(root, Array.from(now.values()).includes("recents"));
+      follow();
+    },
+
+    /**
+     * Reads a block's layout. A hidden block is back in the layout for the read alone, hidden
+     * again before the page is drawn.
+     */
+    laidOut<T>(block: HTMLElement | undefined, read: () => T): T {
+      const kept = block && hidden.get(block);
+      if (!block || !kept) return read();
+      uncover(block, kept);
+      try {
+        return read();
+      } finally {
+        cover(block);
+      }
+    },
+
+    /** Shows every block again; what the core wants hidden stays wanted. */
+    release(root: HTMLElement | undefined): void {
+      for (const block of Array.from(hidden.keys())) show(hidden, block);
+      follow();
+      if (root) room(root, false);
+    },
+
+    /** Shows the blocks a copy that ended without showing them left hidden. */
+    sweep(page: Document): void {
+      const marked = Array.from(page.querySelectorAll<HTMLElement>(`[${MARK}]`));
+      for (const block of marked.filter((left) => !hidden.has(left))) restore(block, undefined);
+    },
+  };
+}
+
+export type HiddenBlocks = ReturnType<typeof hiddenBlocks>;
