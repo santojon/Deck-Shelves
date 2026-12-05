@@ -1,0 +1,405 @@
+{
+  "categories": [
+    "shelves",
+    "smart",
+    "saved_filters",
+    "alerts",
+    "game_lists",
+    "profiles",
+    "button_bindings",
+    "integrations",
+    "visual_global",
+    "online",
+    "behavior",
+    "qam_visibility",
+    "showcase",
+    "screensaver",
+    "developer",
+    "data"
+  ],
+  "fields": {
+    "shelves": { "category": "shelves", "classes": ["account", "syncList"], "default": [] },
+    "allShelvesOrder": {
+      "category": "shelves",
+      "classes": ["account"],
+      "default": [],
+      "maxLength": 64
+    },
+    "smartShelves": { "category": "smart", "classes": ["account", "syncList"], "default": [] },
+    "smartShelvesEnabled": { "category": "smart", "default": false },
+    "smartShelvesAtBottom": { "category": "smart", "default": false },
+    "smartSurpriseMe": { "category": "smart", "default": false },
+    "smartSurpriseMeCount": { "category": "smart", "default": 0, "min": 0, "max": 5 },
+    "savedFilters": {
+      "category": "saved_filters",
+      "classes": ["account", "syncList"],
+      "default": []
+    },
+    "savedSmartFilters": {
+      "category": "saved_filters",
+      "classes": ["account", "syncList"],
+      "default": []
+    },
+    "alerts": { "category": "alerts", "classes": ["account", "syncList"], "default": [] },
+    "alertsEnabled": { "category": "alerts", "default": true },
+    "pinnedGames": {
+      "category": "game_lists",
+      "classes": ["account", "syncList"],
+      "default": [],
+      "maxItems": 200
+    },
+    "gameQueue": {
+      "category": "game_lists",
+      "classes": ["account", "syncList"],
+      "default": [],
+      "maxItems": 200
+    },
+    "gameTags": {
+      "category": "game_lists",
+      "classes": ["account", "syncList"],
+      "default": [],
+      "maxItems": 300
+    },
+    "profiles": { "category": "profiles", "classes": ["account", "syncList"], "default": [] },
+    "activeProfileName": {
+      "category": "profiles",
+      "classes": ["account", "localOnly"],
+      "maxLength": 64
+    },
+    "profileTriggersEnabled": { "category": "profiles" },
+    "factoryProfileTrigger": { "category": "profiles" },
+    "buttonBindings": {
+      "category": "button_bindings",
+      "default": {
+        "cardHideRemove": "X",
+        "cardHighlightToggle": "Y",
+        "cardQuickLaunch": "VIEW",
+        "navSearch": "L1+R1",
+        "navSideNav": "L1+L1"
+      },
+      "values": [
+        "cardHideRemove",
+        "cardHighlightToggle",
+        "cardQuickLaunch",
+        "navSearch",
+        "navSideNav",
+        "navSidecarOpen",
+        "navSidecarClose"
+      ],
+      "maxLength": 32
+    },
+    "buttonBindingsDisabled": {
+      "category": "button_bindings",
+      "default": [],
+      "values": [
+        "cardHideRemove",
+        "cardHighlightToggle",
+        "cardQuickLaunch",
+        "navSearch",
+        "navSideNav",
+        "navSidecarOpen",
+        "navSidecarClose"
+      ]
+    },
+    "keyboardBindings": {
+      "category": "button_bindings",
+      "default": {},
+      "values": [
+        "cardHideRemove",
+        "cardHighlightToggle",
+        "cardQuickLaunch",
+        "navSearch",
+        "navSideNav",
+        "navSidecarOpen",
+        "navSidecarClose"
+      ],
+      "maxLength": 64
+    },
+    "keyboardBindingsDisabled": {
+      "category": "button_bindings",
+      "default": [],
+      "values": [
+        "cardHideRemove",
+        "cardHighlightToggle",
+        "cardQuickLaunch",
+        "navSearch",
+        "navSideNav",
+        "navSidecarOpen",
+        "navSidecarClose"
+      ]
+    },
+    "cardActionShortcutsEnabled": { "category": "button_bindings", "default": true },
+    "integrationsEnabled": { "category": "integrations", "default": {}, "maxLength": 64 },
+    "featureToggles": { "category": "integrations", "default": {}, "maxLength": 64 },
+    "globalMatchNativeSize": { "category": "visual_global", "default": false },
+    "globalHighlightFirst": { "category": "visual_global", "default": false },
+    "globalHighlightAll": { "category": "visual_global", "default": false },
+    "globalHighlightRandom": { "category": "visual_global" },
+    "globalHideStatusLine": { "category": "visual_global", "default": false },
+    "globalHideNewBadge": { "category": "visual_global", "default": false },
+    "globalHideDiscountBadge": { "category": "visual_global", "default": false },
+    "discountBadgeMode": {
+      "category": "visual_global",
+      "values": ["percent", "price", "both", "percent_price"]
+    },
+    "discountBadgeFocusMode": {
+      "category": "visual_global",
+      "values": ["percent", "price", "both", "percent_price"]
+    },
+    "globalHideCompatIcons": { "category": "visual_global", "default": false },
+    "globalHideNonSteamBadge": { "category": "visual_global", "default": false },
+    "globalHideShelfTitle": { "category": "visual_global", "default": false },
+    "globalHideGameNames": { "category": "visual_global", "default": false },
+    "globalHideInstallIndicator": { "category": "visual_global", "default": false },
+    "globalHideSeeMore": { "category": "visual_global", "default": false },
+    "globalHideRefreshCard": { "category": "visual_global", "default": false },
+    "globalDedupeByName": { "category": "visual_global", "default": false },
+    "globalHeroEnabled": { "category": "visual_global", "default": false },
+    "globalEnableLogo": { "category": "visual_global" },
+    "globalEnableIcon": { "category": "visual_global" },
+    "globalEnableDescription": { "category": "visual_global" },
+    "globalDescriptionBelowLogo": { "category": "visual_global" },
+    "globalLogoPosition": { "category": "visual_global", "values": ["left", "center", "right"] },
+    "globalDescriptionPosition": {
+      "category": "visual_global",
+      "values": ["left", "center", "right"]
+    },
+    "globalLogoSize": { "category": "visual_global", "min": 50, "max": 200 },
+    "globalLogoTopOffset": { "category": "visual_global", "min": -50, "max": 100 },
+    "globalFullPageShelf": { "category": "visual_global" },
+    "globalIconVerticalAlign": {
+      "category": "visual_global",
+      "values": ["top", "center", "bottom"]
+    },
+    "globalShelfTitlePosition": {
+      "category": "visual_global",
+      "values": ["left", "center", "right"]
+    },
+    "globalGameNamePosition": {
+      "category": "visual_global",
+      "values": ["left", "center", "right"]
+    },
+    "globalPlaytimePosition": {
+      "category": "visual_global",
+      "values": ["left", "center", "right"]
+    },
+    "globalDescriptionHeight": { "category": "visual_global", "min": 1, "max": 3 },
+    "globalDescriptionScale": { "category": "visual_global", "min": 100, "max": 200 },
+    "globalLogoBelowShelf": { "category": "visual_global" },
+    "globalDescriptionLogoGap": { "category": "visual_global", "min": -40, "max": 80 },
+    "globalGameInfoAbove": { "category": "visual_global", "default": false },
+    "globalFriendsPlayingOverlay": { "category": "visual_global", "default": false },
+    "globalFriendsPlayingOverlayRecent": { "category": "visual_global", "default": false },
+    "onlineFeaturesEnabled": { "category": "online", "default": false },
+    "onlineWishlistEnabled": { "category": "online", "default": true },
+    "onlinePriceSortEnabled": { "category": "online", "default": true },
+    "onlinePrivacyAccepted": { "category": "online", "default": false },
+    "onlineHideOwnedGames": { "category": "online", "default": false },
+    "onlineHideOwnedNonSteam": { "category": "online", "default": false },
+    "onlineHideOwnedNonSteamCloud": { "category": "online", "default": false },
+    "onlineMetadataEnabled": { "category": "online", "default": false },
+    "enabled": { "category": "behavior", "default": false },
+    "hideRecents": { "category": "behavior", "default": false },
+    "recentsReplaceSource": { "category": "behavior", "default": false },
+    "hideHomeTabs": { "category": "behavior", "default": false },
+    "shelfHeroBackground": { "category": "behavior", "default": false },
+    "forceThemeCss": { "category": "behavior", "default": false },
+    "lightModeEnabled": { "category": "behavior", "default": false },
+    "offlineModeEnabled": { "category": "behavior", "default": false },
+    "updateNotifyEnabled": { "category": "behavior", "default": true },
+    "sideNavEnabled": { "category": "behavior" },
+    "betaChannelEnabled": { "category": "behavior", "classes": ["localOnly"] },
+    "updateNotifyDismissedVersion": { "category": "behavior", "maxLength": 64 },
+    "contextSearchEnabled": { "category": "behavior" },
+    "contextSearchKeyboardEnabled": { "category": "behavior" },
+    "contextSearchOnEnter": { "category": "behavior" },
+    "gameContextMenuEnabled": { "category": "behavior", "default": true },
+    "ownQamTabEnabled": {
+      "category": "behavior",
+      "classes": ["deviceLocal", "localOnly"],
+      "default": false
+    },
+    "advancedModeEnabled": { "category": "behavior", "default": false },
+    "templateSuggestionsEnabled": { "category": "behavior", "default": false },
+    "removalSuggestionsEnabled": { "category": "behavior" },
+    "autoCollapseEnabled": { "category": "behavior" },
+    "notificationsDisabled": { "category": "behavior" },
+    "notificationsDisabledAreas": { "category": "behavior", "maxLength": 32, "maxItems": 16 },
+    "showcaseSeen": { "category": "behavior", "classes": ["localOnly"] },
+    "setupWizardSeen": { "category": "behavior", "classes": ["localOnly"] },
+    "lastSetupApply": { "category": "behavior", "maxLength": 64, "maxItems": 64 },
+    "cloudSyncEnabled": { "category": "behavior", "classes": ["localOnly"], "default": false },
+    "cloudSyncLastSyncedAt": { "category": "behavior", "classes": ["localOnly"] },
+    "historyEnabled": { "category": "data", "classes": ["localOnly"] },
+    "rewindSeasonalEntry": { "category": "data" },
+    "rewindReducedMotion": { "category": "data" },
+    "recoveryWarnMegabytes": { "category": "data", "min": 50, "max": 2000 },
+    "schemaVersion": { "category": "behavior", "classes": ["bookkeeping"] },
+    "syncTombstones": {
+      "category": "behavior",
+      "classes": ["account", "bookkeeping"],
+      "maxLength": 64
+    },
+    "preferencesUpdatedAt": { "category": "behavior", "classes": ["bookkeeping"] },
+    "qamHiddenToggles": { "category": "qam_visibility", "default": [], "maxLength": 64 },
+    "qamHiddenSections": { "category": "qam_visibility", "default": [], "maxLength": 64 },
+    "unifiedListEnabled": { "category": "qam_visibility", "default": false },
+    "showcaseModeEnabled": { "category": "showcase", "default": false },
+    "showcaseStartAfterSeconds": { "category": "showcase", "default": 60, "min": 15, "max": 600 },
+    "showcaseDwellSeconds": { "category": "showcase", "default": 10, "min": 3, "max": 120 },
+    "showcaseRandomize": { "category": "showcase", "default": false },
+    "showcaseStopOnInteraction": { "category": "showcase", "default": true },
+    "showcaseShelfIds": {
+      "category": "showcase",
+      "classes": ["account"],
+      "default": [],
+      "maxLength": 64,
+      "maxItems": 64
+    },
+    "showcasePanCards": { "category": "showcase", "default": true },
+    "showcaseCardsPerShelf": { "category": "showcase", "default": 5, "min": 1, "max": 20 },
+    "showcaseCardDwellSeconds": { "category": "showcase", "default": 4, "min": 1, "max": 60 },
+    "screensaverShelvesEnabled": { "category": "screensaver", "default": false },
+    "screensaverShelvesIncludeScreenshots": { "category": "screensaver", "default": false },
+    "screensaverOnlineScreenshotsEnabled": { "category": "screensaver", "default": false },
+    "screensaverIdleBackupAcSec": {
+      "category": "screensaver",
+      "classes": ["deviceLocal", "localOnly"],
+      "min": 0
+    },
+    "screensaverIdleBackupBatterySec": {
+      "category": "screensaver",
+      "classes": ["deviceLocal", "localOnly"],
+      "min": 0
+    },
+    "screensaverStartAfterSeconds": {
+      "category": "screensaver",
+      "default": 60,
+      "min": 15,
+      "max": 600
+    },
+    "screensaverDwellSeconds": { "category": "screensaver", "default": 8, "min": 3, "max": 120 },
+    "screensaverLogoEnabled": { "category": "screensaver", "default": true },
+    "screensaverLogoSize": { "category": "screensaver", "default": 100, "min": 50, "max": 200 },
+    "screensaverLogoPosition": {
+      "category": "screensaver",
+      "default": "left",
+      "values": ["left", "center", "right"]
+    },
+    "screensaverLogoAtTop": { "category": "screensaver", "default": false },
+    "screensaverLogoOffset": { "category": "screensaver", "default": 8, "min": 0, "max": 50 },
+    "screensaverLogoOnScreenshots": { "category": "screensaver", "default": true },
+    "screensaverShelfBatchSize": { "category": "screensaver", "default": 5, "min": 1, "max": 20 },
+    "screensaverDescriptionEnabled": { "category": "screensaver", "default": false },
+    "screensaverDescriptionAboveLogo": { "category": "screensaver", "default": false },
+    "screensaverDescriptionLogoGap": {
+      "category": "screensaver",
+      "default": 10,
+      "min": -40,
+      "max": 80
+    },
+    "verboseLoggingEnabled": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "devModeEnabled": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayEnabled": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayCorner": {
+      "category": "developer",
+      "classes": ["deviceLocal", "localOnly"],
+      "values": ["tl", "tr", "bl", "br"]
+    },
+    "debugOverlayVertical": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayFps": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayStats": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayPerShelf": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayOutlines": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayFocus": { "category": "developer", "classes": ["deviceLocal", "localOnly"] },
+    "debugOverlayTransparent": {
+      "category": "developer",
+      "classes": ["deviceLocal", "localOnly"]
+    },
+    "nativeIntegrationsEnabled": {
+      "classes": ["deviceLocal", "localOnly", "notExported"],
+      "default": false
+    },
+    "nativeIntegrationAreas": {
+      "classes": ["deviceLocal", "localOnly", "notExported"],
+      "default": [],
+      "maxLength": 32
+    },
+    "nativeIntegrationsConsented": {
+      "classes": ["deviceLocal", "localOnly", "notExported"],
+      "default": [],
+      "maxLength": 32
+    },
+    "accountSettings": { "classes": ["deviceLocal", "localOnly", "notExported"], "maxItems": 16 }
+  },
+  "shelf": {
+    "id": { "maxLength": 64 },
+    "title": { "default": "Shelf", "maxLength": 64 },
+    "source": { "default": { "type": "tab", "tab": "all" } },
+    "enabled": { "default": true },
+    "hidden": { "default": false },
+    "limit": { "default": 20, "min": 1, "max": 100 },
+    "randomHoldHours": { "min": 0, "max": 168 },
+    "matchNativeSize": { "default": false },
+    "highlightFirst": { "default": false },
+    "highlightAll": { "default": false },
+    "hideStatusLine": { "default": false },
+    "hideNewBadge": { "default": false },
+    "hideDiscountBadge": { "default": false },
+    "hideCompatIcons": { "default": false },
+    "hideNonSteamBadge": { "default": false },
+    "hideShelfTitle": { "default": false },
+    "hideGameNames": { "default": false },
+    "hideInstallIndicator": { "default": false },
+    "hideSeeMore": { "default": false },
+    "hideRefreshCard": { "default": false },
+    "discountBadgeMode": { "values": ["percent", "price", "both", "percent_price"] },
+    "discountBadgeFocusMode": { "values": ["percent", "price", "both", "percent_price"] }
+  },
+  "smartShelf": {
+    "id": { "maxLength": 64 },
+    "title": { "default": "Shelf", "maxLength": 64 },
+    "mode": { "maxLength": 64 },
+    "enabled": { "default": true },
+    "hidden": { "default": false },
+    "limit": { "min": 1, "max": 100 },
+    "randomHoldHours": { "min": 0, "max": 168 },
+    "refreshIntervalMinutes": { "min": 1, "max": 43200 },
+    "compositeModes": { "maxLength": 64, "maxItems": 5 }
+  },
+  "alert": {
+    "enabled": { "default": true },
+    "leaving": { "default": false }
+  },
+  "look": {
+    "descriptionScale": { "min": 100, "max": 200 },
+    "logoSize": { "min": 50, "max": 200 },
+    "logoTopOffset": { "min": -50, "max": 100 },
+    "descriptionHeight": { "min": 1, "max": 3 },
+    "descriptionLogoGap": { "min": -40, "max": 80 },
+    "logoPosition": { "values": ["left", "center", "right"] },
+    "descriptionPosition": { "values": ["left", "center", "right"] },
+    "shelfTitlePosition": { "values": ["left", "center", "right"] },
+    "gameNamePosition": { "values": ["left", "center", "right"] },
+    "playtimePosition": { "values": ["left", "center", "right"] },
+    "iconVerticalAlign": { "values": ["top", "center", "bottom"] }
+  },
+  "card": {
+    "position": { "default": 0, "min": 0, "max": 999 },
+    "image": { "maxLength": 1024 },
+    "heroImage": { "maxLength": 1024 },
+    "text": { "maxLength": 64 },
+    "linkValue": { "maxLength": 512 },
+    "size": { "default": "normal", "values": ["normal", "featured"] },
+    "shadowMode": { "values": ["never", "onFocus", "always"] }
+  },
+  "limits": {
+    "idLength": 64,
+    "savedFilterLimit": { "min": 1, "max": 100 },
+    "descriptionLength": 200,
+    "unknownFields": { "maxKeys": 64, "maxKeyLength": 64, "maxBytes": 65536 },
+    "visibility": { "maxRules": 20, "kindLength": 40, "maxListItems": 32 },
+    "gameTags": { "tagLength": 40, "perGame": 20, "total": 1000 },
+    "tombstoneDays": 60
+  }
+}

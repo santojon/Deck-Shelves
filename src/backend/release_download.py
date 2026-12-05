@@ -1,46 +1,59 @@
 """What the manual-update download may fetch and how its file may be named: this project's
-release assets on GitHub's hosts, saved under a bare .zip name."""
+release assets on GitHub's hosts, of a version newer than the installed one, saved under a bare
+.zip name."""
+import json
 import os
 import re
-from typing import Any
+from typing import Any, Optional, Tuple
+from urllib.parse import urlsplit
+
+from secure_http import CheckedRedirects
 
 
-# Manual-update downloads only ever follow GitHub release-asset hosts.
+# The hosts a release asset is served from. The download and each of its redirects stay on them.
 _RELEASE_ASSET_HOSTS = ("github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com")
 
 
 def _is_github_asset_url(url: str) -> bool:
     try:
-        from urllib.parse import urlsplit
         p = urlsplit(url)
-        host = (p.hostname or "").lower()
-        return p.scheme == "https" and (host in _RELEASE_ASSET_HOSTS or host.endswith(".githubusercontent.com"))
+        return p.scheme == "https" and p.netloc.lower() in _RELEASE_ASSET_HOSTS
     except Exception:
         return False
 
 
-_RELEASE_DOWNLOAD_PREFIX = "/santojon/Deck-Shelves/releases/download/"
+class ReleaseRedirects(CheckedRedirects):
+    """Follows a redirect only to a release asset host over HTTPS."""
+
+    refusal = "download redirected off the release hosts"
+
+    def allowed(self, url: str) -> bool:
+        return _is_github_asset_url(url)
 
 
-def _is_release_download_url(url: str) -> bool:
-    """The URL the frontend may ask for: this project's own release assets on
-    github.com (redirects to GitHub's asset hosts are checked separately)."""
-    try:
-        from urllib.parse import urlsplit
-        p = urlsplit(url)
-        return p.scheme == "https" and (p.hostname or "").lower() == "github.com" and p.path.startswith(_RELEASE_DOWNLOAD_PREFIX)
-    except Exception:
-        return False
+# A tag or a file name: letters, digits and `._+-`, never starting with a dot. No segment can be
+# empty, `.` or `..`, and nothing percent-encoded reaches a server that might decode it.
+_SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._+-]*"
+_RELEASE_ASSET = re.compile(
+    re.escape("https://github.com/santojon/Deck-Shelves/releases/download/") + f"({_SEGMENT})/({_SEGMENT})"
+)
 
 
-def _safe_zip_name(name: str) -> str:
+def release_asset(url: Any) -> Optional[Tuple[str, str]]:
+    """The tag and the file name of one of this project's release downloads, an address that is
+    exactly `https://github.com/santojon/Deck-Shelves/releases/download/<tag>/<name>`; None for
+    any other."""
+    found = _RELEASE_ASSET.fullmatch(url) if isinstance(url, str) else None
+    return (found.group(1), found.group(2)) if found else None
+
+
+def _safe_zip_name(name: Any) -> str:
     """Reduce a caller-supplied filename to a bare basename ending in .zip so it
     can never escape the download dir (path traversal) or write an executable."""
-    base = os.path.basename((name or "").strip())
-    base = re.sub(r"[^A-Za-z0-9._-]", "", base)
-    if not base or not base.lower().endswith(".zip"):
+    if not isinstance(name, str):
         return ""
-    return base
+    base = re.sub(r"[^A-Za-z0-9._-]", "", os.path.basename(name.strip()))
+    return base if base.lower().endswith(".zip") else ""
 
 
 _SHA256_HEX = re.compile(r"[0-9a-f]{64}")
@@ -62,3 +75,48 @@ def _expected_sha256(digest: Any) -> str:
     if not _SHA256_HEX.fullmatch(value):
         raise DigestError("digest_invalid")
     return value
+
+
+_VERSION = re.compile(r"v?(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?(?:\+[0-9A-Za-z.-]+)?")
+
+
+def _pre_release_rank(pre: Optional[str]) -> Tuple[Any, ...]:
+    # A version without a pre-release ranks above any with one; numeric parts rank below the others.
+    if pre is None:
+        return (1,)
+    return (0, tuple((0, int(part), "") if part.isdigit() else (1, 0, part) for part in pre.split(".")))
+
+
+def version_rank(text: Any) -> Optional[Tuple[Any, ...]]:
+    """A SemVer version's precedence, as a tuple that compares the same way; None for anything else."""
+    found = _VERSION.fullmatch(text.strip()) if isinstance(text, str) else None
+    if not found:
+        return None
+    major, minor, patch, pre = found.groups()
+    return (int(major), int(minor), int(patch), _pre_release_rank(pre))
+
+
+def pre_release(text: Any) -> bool:
+    """Whether a version is a pre-release (`3.5.0-beta.1`); False for anything that is not a version."""
+    rank = version_rank(text)
+    return rank is not None and rank[3] != (1,)
+
+
+def installed_version(folder: Optional[str]) -> str:
+    """The plugin's version, from the package.json the package carries beside main.py; "" unread."""
+    if not folder:
+        return ""
+    try:
+        with open(os.path.join(folder, "package.json"), encoding="utf-8") as f:
+            version = json.load(f).get("version")
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return version if isinstance(version, str) else ""
+
+
+def newer_refusal(tag: str, installed: str) -> str:
+    """Why the release of a tag may not be fetched over the installed version; "" when it is newer."""
+    candidate, current = version_rank(tag), version_rank(installed)
+    if candidate is None or current is None:
+        return "version_unknown"
+    return "" if candidate > current else "version_not_newer"

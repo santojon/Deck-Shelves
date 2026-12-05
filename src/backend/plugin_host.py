@@ -1,13 +1,6 @@
-"""Host abstraction for the Python backend.
-
-The backend runs under two hosts from the same files: the plugin loader
-(which injects a `decky` module) and a neutral runner (which does not, and
-must not be emulated). This module is the ONLY place that knows about the
-loader module — everything else imports `logger` / `settings_dir` from here,
-so the backend has no hard dependency on any host.
-"""
+"""The logger the edition's methods write to: the loader's, or one on stderr where the loader's
+module is absent, as in the tests."""
 import logging
-import os
 import sys
 
 try:
@@ -17,9 +10,6 @@ except ImportError:
 
 
 def _make_stderr_logger() -> logging.Logger:
-    """Neutral fallback logger. The runner treats the child's stderr as a
-    free-form log sink (stdout is reserved for line-delimited JSON RPC), so
-    logging to stderr surfaces in the host's structured log."""
     log = logging.getLogger("deck-shelves")
     if not log.handlers:
         handler = logging.StreamHandler(sys.stderr)
@@ -31,18 +21,3 @@ def _make_stderr_logger() -> logging.Logger:
 
 
 logger = getattr(_loader, "logger", None) or _make_stderr_logger()
-
-
-def settings_dir() -> str:
-    """The settings directory, resolved at runtime per host.
-
-    Order: the neutral host's canonical env var first (so a machine hosting
-    both keeps a single source of truth), then the loader env / attribute,
-    then a conventional fallback for bare local-dev.
-    """
-    return (
-        os.environ.get("DECK_SHELVES_SETTINGS_DIR")
-        or os.environ.get("DECKY_PLUGIN_SETTINGS_DIR")
-        or getattr(_loader, "DECKY_PLUGIN_SETTINGS_DIR", "")
-        or os.path.expanduser("~/.config/decky-loader/settings/deck-shelves")
-    )
