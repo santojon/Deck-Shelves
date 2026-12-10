@@ -1,0 +1,640 @@
+// @vitest-environment jsdom
+import { act, createElement } from "react";
+import { createPortal } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { homePort } from "../../ports/home";
+import { fakeClient } from "./fake-client";
+import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
+import { fakeLoader, quietLog } from "./fake-loader";
+
+const ROOT_ID = "deck-shelves-home-root";
+const content = () => createElement("div", { className: "deck-shelves-root" }, "shelves");
+
+let open: FakeHome[] = [];
+let stops: (() => unknown)[] = [];
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+});
+
+afterEach(async () => {
+  for (const stop of stops) await stop();
+  for (const home of open) home.close();
+  open = [];
+  stops = [];
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+// The plugin's own waits, and nothing of what React schedules for itself.
+const fakeWaits = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+interface Given {
+  home?: FakeHome;
+  /** The loader's router hook; the stand-in's, which takes a component, when left out. */
+  routerHook?: unknown;
+  /** What the client's global object holds besides its stores. */
+  scope?: Record<string, unknown>;
+  /** Hears the start's steps. */
+  step?: (name: string) => void;
+}
+
+function bound(given: Given = {}) {
+  const home = given.home ?? fakeHome();
+  open.push(home);
+  const loader = fakeLoader();
+  const scope: Record<string, unknown> = {
+    ...fakeClient({ texts: TEXTS }).scope,
+    SteamUIStore: home.store,
+    ReactDOM: { createRoot, createPortal },
+    ...given.scope,
+  };
+  const routerHook = "routerHook" in given ? given.routerHook : loader.loader.routerHook;
+  const made = homePort({ ...readOf(scope), routerHook, library: {}, codes: () => undefined, step: given.step }, quietLog);
+  stops.push(() => act(async () => made.stop()));
+  return { ...made, home, loader, scope };
+}
+
+/** An area the core mounted and marked ready, with the loader drawing its component. */
+async function shown(given: Given = {}) {
+  const b = bound(given);
+  const failed = vi.fn();
+  const handle = b.port.mount(content, failed);
+  const tree = await loaderTree(b.loader.components);
+  stops.push(tree.leave);
+  await act(async () => handle.ready());
+  return { ...b, handle, failed, tree };
+}
+
+const drawnIn = (home: FakeHome) => home.root()?.textContent ?? "";
+
+describe("the area on the client's Home", () => {
+  it("is put after the recents row only once the core marks it ready", async () => {
+    const b = bound();
+    const handle = b.port.mount(content, vi.fn());
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    expect(b.home.root()).toBeNull();
+    await act(async () => handle.ready());
+    const root = b.home.root();
+    expect(root?.previousElementSibling).toBe(b.home.recents);
+    expect(root?.nextElementSibling).toBe(b.home.tabs);
+    expect(drawnIn(b.home)).toBe("shelves");
+  });
+
+  it("leaves nothing behind once it is removed", async () => {
+    fakeWaits();
+    const home = fakeHome();
+    const added = vi.spyOn(home.view, "addEventListener");
+    const taken = vi.spyOn(home.view, "removeEventListener");
+    const frames = vi.spyOn(home.view, "requestAnimationFrame");
+    const b = await shown({ home });
+    home.leave();
+    await home.frame();
+    await act(async () => b.handle.remove());
+    expect(home.root()).toBeNull();
+    expect(b.loader.components.size).toBe(0);
+    expect(home.listening()).toBe(0);
+    expect(taken).toHaveBeenCalledTimes(added.mock.calls.length);
+    expect(vi.getTimerCount()).toBe(0);
+    // Nothing follows the page any more: the only frames asked for are this test's own two.
+    frames.mockClear();
+    home.build();
+    home.go("/library/home");
+    home.view.dispatchEvent(new Event("resize"));
+    await home.frame();
+    expect(frames).toHaveBeenCalledTimes(2);
+    expect(home.page.getElementById(ROOT_ID)).toBeNull();
+  });
+
+  it("does not come back after a second removal or a late ready", async () => {
+    const b = await shown();
+    await act(async () => b.handle.remove());
+    await act(async () => {
+      b.handle.remove();
+      b.handle.ready();
+    });
+    expect(b.home.root()).toBeNull();
+  });
+
+  it("goes back after the row when the client puts something between them", async () => {
+    const b = await shown();
+    const root = b.home.root() as HTMLElement;
+    b.home.box.insertBefore(b.home.page.createElement("section"), root);
+    await b.home.frame();
+    expect(root.previousElementSibling).toBe(b.home.recents);
+  });
+
+  it("is not moved while it sits in its place", async () => {
+    const b = await shown();
+    const moved = vi.spyOn(b.home.box, "insertBefore");
+    b.home.box.append(b.home.page.createElement("section"));
+    await b.home.frame();
+    expect(moved).not.toHaveBeenCalled();
+  });
+
+  it("takes out a root of the same id that it did not make", async () => {
+    const home = fakeHome();
+    const left = home.page.createElement("div");
+    left.id = ROOT_ID;
+    home.box.append(left);
+    await shown({ home });
+    expect(left.isConnected).toBe(false);
+    expect(home.page.querySelectorAll(`#${ROOT_ID}`)).toHaveLength(1);
+  });
+
+  it("is not put on the client's desktop interface", async () => {
+    const home = fakeHome();
+    home.page.body.classList.add("DesktopUI");
+    await shown({ home });
+    expect(home.root()).toBeNull();
+  });
+});
+
+describe("the Home the client builds again", () => {
+  it("gets the same root back after its new recents row, and the core is told", async () => {
+    const b = await shown();
+    const told = vi.fn();
+    const stop = b.port.subscribeRebuilt?.(told);
+    const root = b.home.root();
+    b.home.leave();
+    await b.home.frame();
+    expect(root?.isConnected).toBe(false);
+    b.home.build();
+    await b.home.frame();
+    expect(b.home.root()).toBe(root);
+    expect(root?.previousElementSibling).toBe(b.home.recents);
+    expect(drawnIn(b.home)).toBe("shelves");
+    expect(told).toHaveBeenCalledTimes(1);
+    stop?.();
+    b.home.leave();
+    await b.home.frame();
+    b.home.build();
+    await b.home.frame();
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it("is told too when the client puts back the Home it had, the area in it", async () => {
+    const b = await shown();
+    const told = vi.fn();
+    b.port.subscribeRebuilt?.(told);
+    const back = b.home.leave();
+    await b.home.frame();
+    back();
+    await b.home.frame();
+    expect(told).toHaveBeenCalledTimes(1);
+    expect(drawnIn(b.home)).toBe("shelves");
+  });
+
+  it("is not told of the first time the area is put", async () => {
+    const b = bound({ routerHook: {} });
+    const told = vi.fn();
+    b.port.subscribeRebuilt?.(told);
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    b.home.leave()();
+    await b.home.frame();
+    expect(b.home.root()).not.toBeNull();
+    expect(told).not.toHaveBeenCalled();
+  });
+
+  it("keeps the area's cards for a moment after the Home goes, then lets them go", async () => {
+    fakeWaits();
+    const b = await shown();
+    const root = b.home.root() as HTMLElement;
+    b.home.leave();
+    await b.home.frame();
+    await wait(599);
+    expect(root.textContent).toBe("shelves");
+    await wait(1);
+    expect(root.textContent).toBe("");
+    b.home.build();
+    await b.home.frame();
+    expect(drawnIn(b.home)).toBe("shelves");
+  });
+
+  it("keeps the cards when the Home is back within that moment", async () => {
+    fakeWaits();
+    const b = await shown();
+    const card = b.home.root()?.firstElementChild;
+    b.home.leave();
+    await b.home.frame();
+    await wait(300);
+    b.home.build();
+    await b.home.frame();
+    await wait(600);
+    expect(b.home.root()?.firstElementChild).toBe(card);
+  });
+});
+
+describe("the signs that the Home is there", () => {
+  it("tell the start's log once a mount when the Home shows no place, then when the area is placed", async () => {
+    const home = fakeHome();
+    const steps: string[] = [];
+    const back = home.leave();
+    await shown({ home, step: (name) => steps.push(name) });
+    home.go("/library/home");
+    await home.frame();
+    expect(steps).toEqual(["the Home shows no place for the area yet"]);
+    back();
+    await home.frame();
+    home.build();
+    await home.frame();
+    expect(home.root()).not.toBeNull();
+    expect(steps).toEqual(["the Home shows no place for the area yet", "the Home's area was placed"]);
+  });
+
+  it("are not looked for in the page while the client's router is elsewhere", async () => {
+    const home = fakeHome({ path: "/library/app/1001" });
+    const looked = vi.spyOn(home.page, "querySelectorAll");
+    await shown({ home });
+    home.box.append(home.page.createElement("div"));
+    await home.frame();
+    expect(home.root()).toBeNull();
+    expect(looked).not.toHaveBeenCalled();
+    home.go("/library/home");
+    await home.frame();
+    expect(home.root()?.previousElementSibling).toBe(home.recents);
+  });
+
+  it("are looked for at every change of the page while the router tells nothing", async () => {
+    const home = fakeHome();
+    Reflect.deleteProperty(home.store.WindowStore.GamepadUIMainWindowInstance, "m_history");
+    const back = home.leave();
+    await shown({ home });
+    expect(home.root()).toBeNull();
+    back();
+    await home.frame();
+    expect(home.root()).not.toBeNull();
+  });
+
+  it("are looked for a few times when the client has no window yet", async () => {
+    fakeWaits();
+    const home = fakeHome();
+    const b = bound({ home, routerHook: {}, scope: { SteamUIStore: undefined } });
+    const handle = b.port.mount(content, vi.fn());
+    handle.ready();
+    expect(vi.getTimerCount()).toBe(1);
+    await wait(500 + 1000);
+    expect(home.root()).toBeNull();
+    b.scope.SteamUIStore = home.store;
+    await wait(2000);
+    expect(home.root()).not.toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("are given up after about a minute without a window", async () => {
+    fakeWaits();
+    const b = bound({ scope: { SteamUIStore: undefined } });
+    b.port.mount(content, vi.fn()).ready();
+    await wait(63_000);
+    expect(vi.getTimerCount()).toBe(1);
+    await wait(500);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("are looked for again when the window loads its page anew", async () => {
+    fakeWaits();
+    const b = await shown();
+    const root = b.home.root() as HTMLElement;
+    b.home.view.dispatchEvent(new Event("pagehide"));
+    root.remove();
+    expect(b.home.listening()).toBe(0);
+    await wait(500);
+    expect(b.home.root()).toBe(root);
+    expect(b.home.listening()).toBe(1);
+  });
+});
+
+describe("the client's blocks the core hides", () => {
+  it("go out of the layout and come back as they were", async () => {
+    const b = await shown();
+    b.home.recents.style.display = "flex";
+    const showRecents = b.port.hideNative?.("recents");
+    const showTabs = b.port.hideNative?.("tabs");
+    expect(b.home.recents.style.display).toBe("none");
+    expect(b.home.recents.style.getPropertyPriority("display")).toBe("important");
+    expect(b.home.recents.getAttribute("data-ds-hidden")).toBe("recents");
+    expect(b.home.tabs.style.display).toBe("none");
+    expect(b.home.tabs.getAttribute("data-ds-hidden")).toBe("tabs");
+    showRecents?.();
+    expect(b.home.recents.style.display).toBe("flex");
+    expect(b.home.recents.hasAttribute("data-ds-hidden")).toBe(false);
+    expect(b.home.tabs.style.display).toBe("none");
+    showTabs?.();
+    expect(b.home.tabs.style.display).toBe("");
+  });
+
+  it("leave the room of the client's header above the area while the row is hidden", async () => {
+    const b = await shown();
+    const root = b.home.root() as HTMLElement;
+    const show = b.port.hideNative?.("recents");
+    expect(root.style.marginTop).toBe("56px");
+    show?.();
+    expect(root.style.marginTop).toBe("");
+  });
+
+  it("are hidden as soon as the area is put, when the core asked before", async () => {
+    const b = bound({ routerHook: {} });
+    b.port.hideNative?.("tabs");
+    expect(b.home.tabs.style.display).toBe("");
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    expect(b.home.tabs.style.display).toBe("none");
+  });
+
+  it("stay hidden when the client makes the block anew or writes its style again", async () => {
+    const b = await shown();
+    b.port.hideNative?.("recents");
+    const root = b.home.root() as HTMLElement;
+    const anew = b.home.page.createElement("div");
+    anew.append(b.home.grid);
+    b.home.recents.replaceWith(anew);
+    await b.home.frame();
+    expect(anew.style.display).toBe("none");
+    expect(root.previousElementSibling).toBe(anew);
+    anew.setAttribute("style", "opacity: 1");
+    await b.home.frame();
+    expect(anew.style.display).toBe("none");
+  });
+
+  it("are hidden again on the Home the client builds anew", async () => {
+    const b = await shown();
+    b.port.hideNative?.("recents");
+    const gone = b.home.recents;
+    b.home.leave();
+    await b.home.frame();
+    expect(gone.style.display).toBe("");
+    b.home.build();
+    await b.home.frame();
+    expect(b.home.recents.style.display).toBe("none");
+    expect(b.home.tabs.style.display).toBe("");
+  });
+
+  it("come back when the area is removed", async () => {
+    const b = await shown();
+    b.port.hideNative?.("recents");
+    b.port.hideNative?.("tabs");
+    await act(async () => b.handle.remove());
+    expect(b.home.recents.style.display).toBe("");
+    expect(b.home.tabs.style.display).toBe("");
+    expect(b.home.page.querySelector("[data-ds-hidden]")).toBeNull();
+  });
+
+  it("are the block before the area in the client's large-art layout", async () => {
+    const home = fakeHome({ label: "grid" });
+    home.grid.removeAttribute("role");
+    const b = await shown({ home });
+    expect(b.home.root()?.previousElementSibling).toBe(home.recents);
+    const show = b.port.hideNative?.("recents");
+    expect(home.recents.style.display).toBe("");
+    show?.();
+    home.box.classList.add("BigArtMode");
+    b.port.hideNative?.("recents");
+    expect(home.recents.style.display).toBe("none");
+  });
+
+  it("stay hidden when the hidden row stops carrying the client's name for it", async () => {
+    const b = await shown();
+    b.port.hideNative?.("recents");
+    b.home.grid.remove();
+    b.home.box.append(b.home.page.createElement("div"));
+    await b.home.frame();
+    expect(b.home.recents.style.display).toBe("none");
+  });
+
+  it("come back when a copy that ended without showing them left them hidden", async () => {
+    const home = fakeHome();
+    home.tabs.style.display = "none";
+    home.tabs.setAttribute("data-ds-hidden", "tabs");
+    await shown({ home });
+    expect(home.tabs.style.display).toBe("");
+    expect(home.tabs.hasAttribute("data-ds-hidden")).toBe(false);
+  });
+});
+
+describe("what draws the area", () => {
+  it("is the plugin's own root where the loader takes no component", async () => {
+    const b = bound({ routerHook: {} });
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    expect(drawnIn(b.home)).toBe("shelves");
+    await act(async () => handle.remove());
+    expect(b.home.page.getElementById(ROOT_ID)).toBeNull();
+  });
+
+  it("is the plugin's own root on a client whose React DOM carries no tree elsewhere", async () => {
+    const b = bound({ scope: { ReactDOM: { createRoot } } });
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    expect(b.loader.components.size).toBe(0);
+    expect(drawnIn(b.home)).toBe("shelves");
+  });
+
+  it("is the plugin's own root while the loader's component is late", async () => {
+    fakeWaits();
+    const warned = vi.spyOn(quietLog, "warn");
+    const b = bound();
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    await wait(7_999);
+    expect(drawnIn(b.home)).toBe("");
+    await wait(1);
+    expect(drawnIn(b.home)).toBe("shelves");
+    expect(warned).toHaveBeenCalledTimes(1);
+
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    expect(b.home.page.querySelectorAll(".deck-shelves-root")).toHaveLength(1);
+    expect(b.home.root()?.firstElementChild?.className).toBe("deck-shelves-root");
+  });
+
+  it("is one draw of the loader's component when the loader draws it twice", async () => {
+    const b = bound();
+    const handle = b.port.mount(content, vi.fn());
+    const twice = new Map(b.loader.components);
+    for (const [name, component] of b.loader.components) twice.set(`${name} again`, component);
+    const tree = await loaderTree(twice);
+    stops.push(tree.leave);
+    await act(async () => handle.ready());
+    expect(b.home.page.querySelectorAll(".deck-shelves-root")).toHaveLength(1);
+
+    const [first] = twice.keys();
+    twice.delete(`${first} again`);
+    await tree.draw();
+    expect(b.home.page.querySelectorAll(".deck-shelves-root")).toHaveLength(1);
+    expect(drawnIn(b.home)).toBe("shelves");
+  });
+
+  it("is the loader's component alone while it is drawn", async () => {
+    fakeWaits();
+    const warned = vi.spyOn(quietLog, "warn");
+    const b = await shown();
+    await wait(60_000);
+    expect(warned).not.toHaveBeenCalled();
+    expect(b.home.root()?.firstElementChild?.className).toBe("deck-shelves-root");
+  });
+
+  it("tells the core when the area throws while it is drawn, and draws nothing more", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const b = bound();
+    const failed = vi.fn();
+    const handle = b.port.mount(() => {
+      throw new Error("no shelves today");
+    }, failed);
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    await act(async () => handle.ready());
+    expect(failed.mock.calls).toEqual([["no shelves today"]]);
+    expect(drawnIn(b.home)).toBe("");
+  });
+
+  it("ends an area that failed: its root goes and the client's blocks show again", async () => {
+    const b = bound();
+    b.port.hideNative?.("recents");
+    b.port.hideNative?.("tabs");
+    const failed = vi.fn();
+    const handle = b.port.mount(() => {
+      throw new Error("no shelves today");
+    }, failed);
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    await act(async () => handle.ready());
+    expect(failed).toHaveBeenCalledTimes(1);
+    expect(b.home.root()).toBeNull();
+    expect([b.home.recents.style.display, b.home.tabs.style.display]).toEqual(["", ""]);
+    expect(b.loader.components.size).toBe(0);
+    b.home.build();
+    await b.home.frame();
+    expect(b.home.root()).toBeNull();
+  });
+
+  it("fails the area, and spares the loader's draw, when the client will not carry it", async () => {
+    const refusing = () => {
+      throw new Error("not here");
+    };
+    const b = bound({ scope: { ReactDOM: { createRoot, createPortal: refusing } } });
+    const failed = vi.fn();
+    const handle = b.port.mount(content, failed);
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    await act(async () => handle.ready());
+    expect(failed.mock.calls).toEqual([["The client gave no way to draw on the Home."]]);
+    expect(b.home.root()).toBeNull();
+  });
+
+  it("fails the area on a client that gives no way to draw it", async () => {
+    const b = bound({ routerHook: {}, scope: { ReactDOM: undefined } });
+    const failed = vi.fn();
+    const handle = b.port.mount(content, failed);
+    await act(async () => handle.ready());
+    expect(failed.mock.calls).toEqual([["The client gave no way to draw on the Home."]]);
+  });
+
+  it("makes its own root with the call the loader's library finds", async () => {
+    const asked: unknown[] = [];
+    const library = {
+      findModuleByExport(isIt: (value: unknown, name: string) => boolean) {
+        asked.push(isIt(undefined, "createRoot"), isIt(undefined, "render"));
+        return { createRoot };
+      },
+    };
+    const home = fakeHome();
+    open.push(home);
+    const scope = { ...fakeClient({ texts: TEXTS }).scope, SteamUIStore: home.store };
+    const made = homePort({ ...readOf(scope), routerHook: {}, library, codes: () => undefined }, quietLog);
+    stops.push(() => act(async () => made.stop()));
+    const handle = made.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    expect(asked).toEqual([true, false]);
+    expect(drawnIn(home)).toBe("shelves");
+  });
+
+  it("takes the place of an area the core mounted before", async () => {
+    const b = await shown();
+    const first = b.home.root();
+    const handle = b.port.mount(content, vi.fn());
+    await b.tree.draw();
+    await act(async () => handle.ready());
+    expect(first?.isConnected).toBe(false);
+    expect(b.home.page.querySelectorAll(".deck-shelves-root")).toHaveLength(1);
+  });
+});
+
+describe("the look of the client's cards, read where the area is put", () => {
+  const cards = (home: FakeHome, width = 134) =>
+    [0, width + 12].map((left) => clientCard(home.page, { width, height: 201, art: 201, left }));
+  const widthOf = (b: ReturnType<typeof bound>) =>
+    b.port.cardAppearance?.current()?.measures?.width;
+
+  // The row's inline display at each read of its cards.
+  function displayAtReads(home: FakeHome): string[] {
+    const seen: string[] = [];
+    const find = home.recents.querySelectorAll.bind(home.recents);
+    home.recents.querySelectorAll = ((selector: string) => {
+      seen.push(home.recents.style.display);
+      return find(selector);
+    }) as typeof home.recents.querySelectorAll;
+    return seen;
+  }
+
+  it("is read when the area is put, before the row is hidden", async () => {
+    const home = fakeHome();
+    home.grid.append(...cards(home));
+    const shownAs = displayAtReads(home);
+    const b = bound({ home, routerHook: {} });
+    b.port.hideNative?.("recents");
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    expect(widthOf(b)).toBe(134);
+    expect(shownAs[0]).toBe("");
+    expect(home.recents.style.display).toBe("none");
+  });
+
+  it("is read off a hidden row put back in the layout for the read alone", async () => {
+    const home = fakeHome();
+    const b = bound({ home, routerHook: {} });
+    b.port.hideNative?.("recents");
+    const handle = b.port.mount(content, vi.fn());
+    await act(async () => handle.ready());
+    expect(home.recents.style.display).toBe("none");
+    const shownAs = displayAtReads(home);
+    home.grid.append(...cards(home));
+    await home.frame();
+    expect(shownAs.at(-1)).toBe("");
+    expect(widthOf(b)).toBe(134);
+    expect(home.recents.style.display).toBe("none");
+    expect(home.recents.getAttribute("data-ds-hidden")).toBe("recents");
+  });
+
+  it("is read once the row gets its cards, when it had none", async () => {
+    const b = await shown();
+    const told = vi.fn();
+    b.port.cardAppearance?.subscribe(told);
+    expect(b.port.cardAppearance?.current()).toBeUndefined();
+    b.home.grid.append(...cards(b.home));
+    await b.home.frame();
+    expect(widthOf(b)).toBe(134);
+    b.home.grid.append(b.home.page.createElement("div"));
+    await b.home.frame();
+    expect(told).toHaveBeenCalledTimes(1);
+  });
+
+  it("is read again when the Home's window changes size", async () => {
+    const home = fakeHome();
+    const drawn = cards(home);
+    home.grid.append(...drawn);
+    const b = await shown({ home });
+    for (const [at, card] of drawn.entries())
+      sized(card, { width: 200, height: 300, left: at * 212 });
+    await home.frame();
+    expect(widthOf(b)).toBe(134);
+    home.view.dispatchEvent(new Event("resize"));
+    await home.frame();
+    expect(widthOf(b)).toBe(200);
+  });
+});

@@ -1,0 +1,159 @@
+import {
+  BackendError,
+  type BackendPort,
+  type EnvironmentPort,
+  type RecentsPort,
+  type RecentsStatus,
+} from "@deck-shelves/core";
+import { describe, expect, it } from "vitest";
+import { qaFlags } from "../../../scripts/build/qa-flags.mjs";
+import { forcedParty } from "../../qa/flags";
+import { qaDocument } from "../../qa/document";
+import { qaLog, qaPorts, qaScreens, qaStart } from "../../qa";
+import { failingRecents, movedClock, qaBackend } from "../../qa/ports";
+import { quietLog } from "./fake-loader";
+
+const USER = { schemaVersion: 3, enabled: true, shelves: [{ id: "mine", title: "Mine" }] };
+
+const backendOf = (calls: string[]): BackendPort => ({
+  call: async (method) => {
+    calls.push(method);
+    return method === "get_settings" ? { state: USER, rev: 4 } : { method };
+  },
+});
+
+describe("the QA flags of a build", () => {
+  it("are the DS_QA_ variables set, without the prefix, and none in production", () => {
+    const env = { DS_QA_ALERTS_FIXTURE: "1", DS_QA_LEVEL: "light", DS_QA_DEVELOPER: "", HOME: "/home" };
+    expect(qaFlags(env, "development")).toEqual({ ALERTS_FIXTURE: "1", LEVEL: "light" });
+    expect(qaFlags(env, "production")).toEqual({});
+  });
+
+  it("stop the build on a name that is not one", () => {
+    expect(() => qaFlags({ DS_QA_ALERT: "1" }, "development")).toThrow("DS_QA_ALERT is not a QA flag");
+  });
+});
+
+describe("the settings a QA build shows", () => {
+  it("start from the user's, and the flags combine", () => {
+    const doc = qaDocument({ state: USER }, { SMART_SHELVES_FIXTURE: "1", LEVEL: "light" });
+    expect(doc.shelves).toEqual(USER.shelves);
+    expect(doc.lightModeEnabled).toBe(true);
+    expect((doc.smartShelves as unknown[]).length).toBe(4);
+  });
+
+  it("are the defaults on a fresh install and empty on a first run", () => {
+    expect(qaDocument(USER, { FRESH_INSTALL: "1" })).toEqual({});
+    expect(qaDocument(USER, { FORCE_FIRST_RUN: "1" })).toMatchObject({ enabled: false, shelves: [] });
+  });
+
+  it("put the test shelves in place, with a hidden one when asked", () => {
+    const doc = qaDocument(USER, { FORCE_ALL_SHELVES_HIDE_RECENTS: "1", FORCE_HIDDEN_SHELF: "1" });
+    const shelves = doc.shelves as { id: string; hidden?: boolean }[];
+    expect(doc.hideRecents).toBe(true);
+    expect(shelves.map((shelf) => shelf.id).slice(0, 2)).toEqual(["mine", "qa-installed"]);
+    expect(shelves).toHaveLength(8);
+    expect(shelves.filter((shelf) => shelf.hidden).map((shelf) => shelf.id)).toEqual(["qa-hidden"]);
+  });
+
+  it("carry 30 shelves and 17 smart ones at 50 games on the stress fixture", () => {
+    const doc = qaDocument(USER, { STRESS_FIXTURE: "1" });
+    const stress = (doc.shelves as { id: string; limit: number }[]).filter((shelf) => shelf.id !== "mine");
+    expect(stress).toHaveLength(30);
+    expect(doc.smartShelves).toHaveLength(17);
+    expect(stress.every((shelf) => shelf.limit === 50)).toBe(true);
+  });
+
+  it("follow the sample alerts on their own shelves, which the other fixtures add to", () => {
+    const doc = qaDocument(USER, { ALERTS_FIXTURE: "1", FORCE_HIDDEN_SHELF: "1", SAVED_FILTERS_FIXTURE: "1" });
+    const ids = (list: unknown) => (list as { id: string }[]).map((item) => item.id);
+    expect(doc.alertsEnabled).toBe(true);
+    expect((doc.alerts as unknown[]).length).toBeGreaterThan(5);
+    expect(ids(doc.shelves)).toContain("sample-installed");
+    expect(ids(doc.shelves)).toContain("qa-hidden");
+    expect(ids(doc.savedFilters)).toEqual(expect.arrayContaining(["sample-wishlist", "qa-favorites"]));
+  });
+});
+
+describe("the backend of a QA build", () => {
+  it("reads through the flags and refuses every write", async () => {
+    const calls: string[] = [];
+    const backend = qaBackend(backendOf(calls), { DEVELOPER: "1" });
+    await expect(backend.call("get_settings")).resolves.toMatchObject({ devModeEnabled: true });
+    await expect(backend.call("get_wishlist")).resolves.toEqual({ method: "get_wishlist" });
+    await expect(backend.call("data_status")).resolves.toEqual({ on: false, reason: "fixture" });
+    for (const write of ["set_settings", "data_call", "create_backup", "download_release", "erase_all_data"]) {
+      await expect(backend.call(write)).rejects.toBeInstanceOf(BackendError);
+    }
+    expect(calls).toEqual(["get_settings", "get_wishlist"]);
+  });
+});
+
+describe("the bindings of a QA build", () => {
+  it("keep the cloud storage out and the client's idle times unwritten", async () => {
+    let wrote = false;
+    const ports = qaPorts(
+      {
+        roamingStorage: { read: async () => undefined, write: async () => {} },
+        clientSettings: {
+          readIdle: async () => ({}),
+          writeIdle: async () => {
+            wrote = true;
+          },
+        },
+      } as never,
+      {},
+    );
+    expect(ports.roamingStorage).toBeUndefined();
+    await ports.clientSettings?.writeIdle({} as never);
+    expect(wrote).toBe(false);
+  });
+
+  it("tell a recents row that failed, and never provide it", async () => {
+    const heard: RecentsStatus[] = [];
+    let provided = false;
+    const provide = () => {
+      provided = true;
+    };
+    const port = failingRecents({ provide } as unknown as RecentsPort);
+    port.statuses((status) => heard.push(status));
+    port.provide({} as never);
+    await Promise.resolve();
+    expect(provided).toBe(false);
+    expect(heard.map((status) => status.kind)).toEqual(["failed"]);
+  });
+
+  it("move the clock to the Rewind's release day, or to the day named", () => {
+    const at = Date.UTC(2026, 11, 12, 9);
+    const environment = { clock: { now: () => at } } as unknown as EnvironmentPort;
+    const day = (value: string) => new Date(movedClock(environment, value).clock.now()).toISOString().slice(0, 10);
+    expect(day("1")).toBe("2026-12-23");
+    expect(day("2027-01-10")).toBe("2027-01-10");
+  });
+});
+
+describe("the start of a QA build", () => {
+  it("stores nothing and takes the invented year only when asked", () => {
+    expect(qaStart({})).toEqual({ fixtureBuild: true, sampleHistory: undefined });
+    expect(typeof qaStart({ SAMPLE_YEAR: "1" }).sampleHistory).toBe("function");
+  });
+
+  it("makes the panel and the Home fail under their flags", () => {
+    expect(qaScreens({}, { FORCE_QAM_ERROR: "1", FORCE_HOME_CRASH: "1" }).failing).toEqual(["panel", "home"]);
+    expect(qaScreens({}, {}).failing).toEqual([]);
+  });
+
+  it("forces a party present or absent", () => {
+    expect(forcedParty("tabs", { FORCE_TABMASTER: "present" })).toBe(true);
+    expect(forcedParty("cloud", { FORCE_UNIFIDECK: "absent" })).toBe(false);
+    expect(forcedParty("badges", {})).toBeUndefined();
+  });
+
+  it("logs that it writes nothing, and the sample lines asked for", () => {
+    const lines: string[] = [];
+    const log = { ...quietLog, info: (m: string) => lines.push(m), warn: (m: string) => lines.push(m) };
+    qaLog({ ...log, error: (m: string) => lines.push(m) }, { LOG_LINES: "1" });
+    expect(lines[0]).toBe("QA flags on: nothing is written");
+    expect(lines).toHaveLength(41);
+  });
+});

@@ -1,6 +1,11 @@
-export async function call<T = unknown>(_method: string, ..._args: unknown[]): Promise<T> {
-  throw new Error('@host/api call() is stubbed in tests; mock the caller');
+// The loader is not there in a test process: the plugin's calls fail and nothing is lent.
+export async function call(_method: string, ..._args: unknown[]): Promise<unknown> {
+  throw new Error("@host/api call() is stubbed in tests; mock the caller");
 }
-export const toaster = { toast: (_: unknown) => {} };
-export async function openFilePicker(): Promise<null> { return null; }
-export function definePlugin(factory: any) { return factory; }
+export const definePlugin = (factory: (api: unknown) => unknown) => factory;
+export const routerHookOf = (_api: unknown): unknown => undefined;
+export const lentLibrary = (): unknown => undefined;
+export const lentToast = (_toast: unknown): boolean => false;
+export async function lentPick(): Promise<unknown> {
+  return undefined;
+}

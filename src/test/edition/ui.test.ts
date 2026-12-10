@@ -1,0 +1,89 @@
+import type { HostUiPort } from "@shelveslabs/ui";
+import { describe, expect, it, vi } from "vitest";
+import { type ComponentSource, libraryComponents, uiPort } from "../../ports/ui";
+import { quietLog } from "./fake-loader";
+
+const Row = () => null;
+const Other = () => null;
+const fixed = (port: HostUiPort): ComponentSource => ({ current: () => port });
+const componentsOf = (port: ReturnType<typeof uiPort>["port"]) =>
+  port.components as HostUiPort & { reportFailure(path: string, detail: string): void };
+
+const FULL_LIBRARY = {
+  Focusable: Row,
+  GamepadButton: { OK: 1 },
+  showContextMenu: () => {},
+  Menu: Row,
+  MenuItem: Row,
+  showModal: () => ({ Close() {} }),
+  ConfirmModal: Row,
+  ToggleField: Row,
+};
+
+describe("the loader's library as a source", () => {
+  it("lends only its focus target and its table of the pad's buttons", () => {
+    expect(libraryComponents(FULL_LIBRARY)).toEqual({
+      focus: { FocusTarget: Row, buttonCodes: { OK: 1 } },
+    });
+  });
+
+  it("leaves out a member the library lacks or holds as something else", () => {
+    const port = libraryComponents({ ...FULL_LIBRARY, GamepadButton: undefined, Focusable: "row" });
+    expect(port.focus).toEqual({ FocusTarget: undefined, buttonCodes: undefined });
+    expect(libraryComponents(null).focus?.FocusTarget).toBeUndefined();
+  });
+});
+
+describe("the UI port", () => {
+  it("takes each member from the first source that has it", () => {
+    const moveTo = () => true;
+    const own = fixed({ focus: { moveTo } });
+    const mounted = fixed({ focus: { FocusTarget: Row } });
+    const lent = fixed(libraryComponents({ ...FULL_LIBRARY, Focusable: Other }));
+    const { focus } = componentsOf(uiPort({}, [own, mounted, lent], quietLog).port);
+    expect(focus).toEqual({ FocusTarget: Row, moveTo, buttonCodes: { OK: 1 } });
+  });
+
+  it("gives the focus family alone: menus, dialogs and rows are the UI library's own", () => {
+    const source = fixed({
+      focus: { FocusTarget: Row },
+      dialogs: { open: () => {}, ConfirmPrompt: Row },
+      choice: { openMenu: () => {}, ActionMenu: Row },
+      controls: { ToggleRow: Row },
+    });
+    const components = componentsOf(uiPort({}, [source], quietLog).port);
+    expect(components.dialogs).toBeUndefined();
+    expect(components.choice).toBeUndefined();
+    expect(components.controls).toBeUndefined();
+    expect(components.focus).toEqual({ FocusTarget: Row, moveTo: undefined, buttonCodes: undefined });
+  });
+
+  it("puts a member that failed aside for every source, and logs it once", () => {
+    const warn = vi.fn();
+    const sources = [fixed({ focus: { FocusTarget: Row } }), fixed({ focus: { FocusTarget: Other } })];
+    const components = componentsOf(uiPort({}, sources, { ...quietLog, warn }).port);
+    components.reportFailure("focus.FocusTarget", "TypeError: no target");
+    components.reportFailure("focus.FocusTarget", "TypeError: no target");
+    expect(components.focus?.FocusTarget).toBeUndefined();
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("follows a source whose members change, on the object the core keeps", () => {
+    let map: HostUiPort = {};
+    const listeners = new Set<() => void>();
+    const live: ComponentSource = {
+      current: () => map,
+      subscribe(listener) {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const ui = uiPort({}, [fixed({}), live], quietLog);
+    const components = componentsOf(ui.port);
+    map = { focus: { FocusTarget: Row } };
+    for (const listener of listeners) listener();
+    expect(components.focus?.FocusTarget).toBe(Row);
+    ui.stop();
+    expect(listeners.size).toBe(0);
+  });
+});

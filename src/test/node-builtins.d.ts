@@ -9,3 +9,9 @@ declare module "node:path" {
   export function dirname(p: string): string;
   export function join(...parts: string[]): string;
 }
+declare module "node:fs" {
+  export function readFileSync(path: string, encoding: string): string;
+}
+declare module "node:module" {
+  export function createRequire(from: string): { resolve(name: string): string };
+}

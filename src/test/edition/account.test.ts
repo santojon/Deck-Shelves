@@ -1,0 +1,46 @@
+import { describe, expect, it } from "vitest";
+import { accountPort } from "../../ports/account";
+import { quietLog } from "./fake-loader";
+
+const ID = "76561198000000042";
+const signedIn = (strSteamID: unknown) => ({ GetCurrentUser: () => ({ strSteamID }) });
+const account = (session: unknown) => accountPort({ session }, quietLog);
+
+describe("the account", () => {
+  it("gives the id the client holds for the signed-in user", () => {
+    expect(account(signedIn(ID)).current()).toBe(ID);
+  });
+
+  it("is unknown while nobody is signed in, and for an id of another shape", () => {
+    for (const id of ["76561197960265728", "76561198", "1234567890123456789", 7, undefined])
+      expect(account(signedIn(id)).current()).toBeUndefined();
+    expect(account(undefined).current()).toBeUndefined();
+  });
+
+  it("reads the user the client keeps when it has no call for it, or the call fails", () => {
+    const kept = { m_CurrentUser: { strSteamID: ID } };
+    expect(account(kept).current()).toBe(ID);
+    const failing = {
+      ...kept,
+      GetCurrentUser() {
+        throw new Error("not yet");
+      },
+    };
+    expect(account(failing).current()).toBe(ID);
+  });
+
+  it("finds the user of a client that made its session after the plugin started", () => {
+    const client: { session: unknown } = { session: undefined };
+    const port = accountPort(client, quietLog);
+    expect(port.current()).toBeUndefined();
+    client.session = signedIn(ID);
+    expect(port.current()).toBe(ID);
+  });
+
+  it("follows the client, which sends no notice of a sign-in", () => {
+    const stop = account(signedIn(ID)).subscribe(() => {
+      throw new Error("no notice is expected");
+    });
+    expect(stop()).toBeUndefined();
+  });
+});
