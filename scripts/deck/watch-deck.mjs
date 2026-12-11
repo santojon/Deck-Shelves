@@ -15,7 +15,7 @@ if (fs.existsSync(dotEnvPath)) {
 
 const hard = process.argv.includes("--hard");
 const host = process.argv.filter((arg) => !arg.startsWith("--"))[2] || process.env.DECK_HOST || "";
-const roots = ["src", "i18n", "assets", "main.py", "plugin.json", "package.json", "vite.plugin.config.ts"];
+const roots = ["src", "texts", "assets", "main.py", "plugin.json", "package.json", "vite.plugin.config.ts"];
 const watchers = [];
 let timer = null;
 let running = false;

@@ -60,16 +60,12 @@ try {
   if (Test-Path (Join-Path $ProjectRoot '.deploy')) { Remove-Item -Recurse -Force (Join-Path $ProjectRoot '.deploy') }
   New-Item -ItemType Directory -Force -Path (Join-Path $StageDir 'dist') | Out-Null
   Copy-Item 'plugin.json', 'package.json', 'main.py' $StageDir
-  New-Item -ItemType Directory -Force -Path (Join-Path $StageDir 'src\backend') | Out-Null
-  Get-ChildItem -Path (Join-Path $ProjectRoot 'src\backend') -Filter '*.py' -File |
-    ForEach-Object { Copy-Item $_.FullName (Join-Path $StageDir 'src\backend') }
+  & node scripts/build/backend-modules.mjs (Join-Path $StageDir 'src\backend')
   & node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync(process.argv[1]));if(!p.flags.includes("debug"))p.flags.push("debug");fs.writeFileSync(process.argv[1],JSON.stringify(p,null,2)+"\n")' (Join-Path $StageDir 'plugin.json')
   Copy-Item -Recurse -Force (Join-Path $ProjectRoot 'dist\*') (Join-Path $StageDir 'dist')
-  foreach ($d in 'assets', 'i18n') {
-    if (Test-Path (Join-Path $ProjectRoot $d)) {
-      New-Item -ItemType Directory -Force -Path (Join-Path $StageDir $d) | Out-Null
-      Copy-Item -Recurse -Force (Join-Path $ProjectRoot "$d\*") (Join-Path $StageDir $d)
-    }
+  if (Test-Path (Join-Path $ProjectRoot 'assets')) {
+    New-Item -ItemType Directory -Force -Path (Join-Path $StageDir 'assets') | Out-Null
+    Copy-Item -Recurse -Force (Join-Path $ProjectRoot 'assets\*') (Join-Path $StageDir 'assets')
   }
 
   Invoke-Remote $SshOpts "rm -rf '$TempRemote'" | Out-Null

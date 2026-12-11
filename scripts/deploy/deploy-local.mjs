@@ -4,11 +4,12 @@
 import { spawnSync } from "node:child_process";
 import {
   existsSync, mkdirSync, rmSync, cpSync, copyFileSync,
-  readFileSync, writeFileSync, readdirSync,
+  readFileSync, writeFileSync,
 } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { copyBackend } from "../build/backend-modules.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const SLUG = "deck-shelves";
@@ -58,24 +59,18 @@ try {
 }
 mkdirSync(join(dest, "dist"), { recursive: true });
 
-// Manifest with the debug flag, main.py and the backend modules in the repo layout.
+// Manifest with the debug flag, main.py and the backend the package carries, in the repo layout.
 const pluginJson = JSON.parse(readFileSync(join(ROOT, "plugin.json"), "utf8"));
 pluginJson.flags = Array.isArray(pluginJson.flags) ? pluginJson.flags : [];
 if (!pluginJson.flags.includes("debug")) pluginJson.flags.push("debug");
 writeFileSync(join(dest, "plugin.json"), JSON.stringify(pluginJson, null, 2) + "\n");
 copyFileSync(join(ROOT, "package.json"), join(dest, "package.json"));
 copyFileSync(join(ROOT, "main.py"), join(dest, "main.py"));
-const backendDest = join(dest, "src", "backend");
-mkdirSync(backendDest, { recursive: true });
-for (const f of readdirSync(join(ROOT, "src", "backend"))) {
-  if (f.endsWith(".py")) copyFileSync(join(ROOT, "src", "backend", f), join(backendDest, f));
-}
+copyBackend(ROOT, join(dest, "src", "backend"));
 
-// Frontend + optional asset trees.
+// Frontend and assets.
 cpSync(join(ROOT, "dist"), join(dest, "dist"), { recursive: true });
-for (const d of ["assets", "i18n"]) {
-  if (existsSync(join(ROOT, d))) cpSync(join(ROOT, d), join(dest, d), { recursive: true });
-}
+if (existsSync(join(ROOT, "assets"))) cpSync(join(ROOT, "assets"), join(dest, "assets"), { recursive: true });
 
 if (!existsSync(join(dest, "dist", "index.js"))) {
   console.warn("[deploy:local] WARN: dist/index.js missing after copy.");

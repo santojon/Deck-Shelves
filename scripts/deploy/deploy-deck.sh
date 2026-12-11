@@ -51,17 +51,16 @@ rm -f "$BUILD_LOG"
 rm -rf .deploy
 mkdir -p "${STAGE_DIR}/dist"
 cp plugin.json package.json main.py "${STAGE_DIR}/"
-mkdir -p "${STAGE_DIR}/src/backend"
-for pyf in src/backend/*.py; do
-  cp "$pyf" "${STAGE_DIR}/src/backend/"
-done
+node scripts/build/backend-modules.mjs "${STAGE_DIR}/src/backend"
+# What this sends is a test build: its version says so, and when it was built, to the loader and
+# the logs.
+node -e 'const fs=require("fs"),f=process.argv[1],p=JSON.parse(fs.readFileSync(f)),t=new Date().toISOString().replace(/[-:]/g,"").slice(0,13);fs.writeFileSync(f,fs.readFileSync(f,"utf8").replace(`"version": "${p.version}"`,`"version": "${p.version}-test.${t}Z"`))' "${STAGE_DIR}/package.json"
 # Dev deploys get the debug flag; the repo's plugin.json never carries it.
 if [[ "$RELEASE" != "1" ]]; then
   node -e 'const fs=require("fs"),p=JSON.parse(fs.readFileSync(process.argv[1]));if(!p.flags.includes("debug"))p.flags.push("debug");fs.writeFileSync(process.argv[1],JSON.stringify(p,null,2)+"\n")' "${STAGE_DIR}/plugin.json"
 fi
 rsync -a dist/ "${STAGE_DIR}/dist/"
 if [[ -d assets ]]; then mkdir -p "${STAGE_DIR}/assets" && rsync -a assets/ "${STAGE_DIR}/assets/"; fi
-if [[ -d i18n ]]; then mkdir -p "${STAGE_DIR}/i18n" && rsync -a i18n/ "${STAGE_DIR}/i18n/"; fi
 
 # Upload to a temp dir the deck user owns, then move it into the root-owned plugin dir.
 TEMP_REMOTE="/tmp/ds_deploy_${PLUGIN_SLUG}"

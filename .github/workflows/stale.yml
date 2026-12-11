@@ -55,7 +55,7 @@ jobs:
             close_message: ''
     steps:
       - name: Stale (${{ matrix.bucket }})
-        uses: actions/stale@v11
+        uses: actions/stale@4391f3da665fdf50b6810c1a66712fb9ba21aa93 # v11.0.0
         with:
           repo-token: ${{ secrets.GITHUB_TOKEN }}
           debug-only: ${{ github.event_name == 'workflow_dispatch' && inputs.debug_only }}

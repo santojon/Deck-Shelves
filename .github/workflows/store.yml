@@ -20,7 +20,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch'
     steps:
       - name: Checkout
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
@@ -69,14 +69,16 @@ jobs:
           echo "✅ Release zip: $ZIP ($(wc -c < "$ZIP" | tr -d ' ') bytes)"
           unzip -l "$ZIP" | head -30
 
+      # A token of its own: it pushes to the database fork and opens the pull request in the store's
+      # repository, which the release token of this repository cannot reach.
       - name: Clone database fork & prepare submission
         env:
-          GH_TOKEN: ${{ secrets.SUBMIT_TOKEN }}
+          GH_TOKEN: ${{ secrets.STORE_TOKEN }}
+          FORK: ${{ inputs.database_fork || vars.DECKY_DATABASE_FORK }}
         run: |
           set -euo pipefail
           PLUGIN="${{ steps.meta.outputs.plugin_name }}"
           PLUGIN_SLUG="${PLUGIN// /-}"
-          FORK="${{ inputs.database_fork || vars.DECKY_DATABASE_FORK }}"
           FORK_OWNER="${FORK%%/*}"
           COMMIT="${{ steps.meta.outputs.commit }}"
           VERSION="${{ steps.meta.outputs.version }}"
@@ -86,8 +88,8 @@ jobs:
           REPO_URL="https://github.com/${{ github.repository }}"
 
           if [[ -z "${GH_TOKEN:-}" ]]; then
-            echo "❌ SUBMIT_TOKEN secret is not set."
-            echo "   Add a Personal Access Token with 'repo' scope as a repository secret named SUBMIT_TOKEN."
+            echo "❌ STORE_TOKEN secret is not set."
+            echo "   Add a token that can push to the database fork and open its pull request, as a repository secret named STORE_TOKEN."
             exit 1
           fi
 

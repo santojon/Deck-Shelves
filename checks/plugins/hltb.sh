@@ -44,8 +44,9 @@ run_checks() {
 
   if grep -rq --exclude-dir=test "rt_last_time_played\|minutes_playtime\|last_played" "$src" 2>/dev/null; then
     local unsafe_access
-    # Optional chaining, try/catch, comments, type decls and guarded key arrays are fine.
-    unsafe_access=$(grep -rn --exclude-dir=test "rt_last_time_played\|minutes_playtime\|last_played" "$src" 2>/dev/null | grep -Ev '\?[.:?]|try|catch|//|typeof |type |interface |^[^:]+:[0-9]+:\s*(const|let|var|export const|export let)\s+\w+\s*=\s*\[|^[^:]+:[0-9]+:\s*(rt_last_time_played|minutes_playtime|last_played)\s*:' | head -3)
+    # Optional chaining, try/catch, comments, type decls, guarded key arrays and reads through
+    # the shape guard are fine.
+    unsafe_access=$(grep -rn --exclude-dir=test "rt_last_time_played\|minutes_playtime\|last_played" "$src" 2>/dev/null | grep -Ev '\?[.:?]|try|catch|//|typeof |type |interface |memberOf\(|^[^:]+:[0-9]+:\s*(const|let|var|export const|export let)\s+\w+\s*=\s*\[|^[^:]+:[0-9]+:\s*(rt_last_time_played|minutes_playtime|last_played)\s*:' | head -3)
     if [[ -z "$unsafe_access" ]]; then
       echo "  ✅ Playtime field access is guarded"
       ((pass++))

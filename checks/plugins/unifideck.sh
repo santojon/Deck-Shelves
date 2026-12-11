@@ -73,11 +73,12 @@ run_checks() {
     ((pass++))
   fi
 
-  if grep -rq "UnifiDeckStore\|UnifyDeckStore" "$src" 2>/dev/null; then
-    echo "  ✅ Dynamic collection store probing includes UnifiDeck"
+  # The launcher of a shortcut is read from the collections UnifiDeck names in the client.
+  if grep -qi 'unifideck' "$src/ports/library/launchers.ts" 2>/dev/null; then
+    echo "  ✅ Launchers read from the collections UnifiDeck names"
     ((pass++))
   else
-    echo "  ⚠️  No UnifiDeck store probing (collections from UnifiDeck won't be discovered)"
+    echo "  ⚠️  No read of UnifiDeck's collections (its launchers won't be told apart)"
     ((fail++))
   fi
 

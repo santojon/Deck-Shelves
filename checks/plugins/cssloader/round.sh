@@ -5,66 +5,37 @@ run_checks() {
   local root="$1"
   local pass=0
   local fail=0
-  local src="$root/src"
+  local home="$root/src/ports/home"
 
-  if grep -rq 'detectNativeCardRadius' "$src" 2>/dev/null; then
-    echo "  ✅ Runtime border-radius detection from native Steam cards"
+  if grep -q 'borderRadius' "$home/appearance.ts" 2>/dev/null; then
+    echo "  ✅ The corner of the client's own cards is read at run time"
     ((pass++))
   else
-    echo "  ❌ No native card radius detection — Round theme radius won't be inherited"
+    echo "  ❌ The client's card corner is not read — the Round theme's radius won't be inherited"
     ((fail++))
   fi
 
-  if grep -rq '\-\-ds-card-radius' "$src" 2>/dev/null; then
-    echo "  ✅ --ds-card-radius CSS variable allows theme override"
+  if grep -q '\-\-round-radius-size' "$home/themes.ts" 2>/dev/null; then
+    echo "  ✅ The theme is detected by the variable it sets"
     ((pass++))
   else
-    echo "  ❌ Missing --ds-card-radius — cannot adapt to Round theme"
+    echo "  ❌ No detection of the theme's radius variable"
     ((fail++))
   fi
 
-  if grep -rq 'border-radius.*var(--ds-card-radius' "$src" 2>/dev/null; then
-    echo "  ✅ Card art border-radius reads from CSS variable"
+  if grep -q 'sh-corner: var(--round-radius-size)' "$home/theme-rules.ts" 2>/dev/null; then
+    echo "  ✅ The theme's radius becomes the corner of every row and control"
     ((pass++))
   else
-    echo "  ❌ Card art border-radius is hardcoded — won't match Round theme"
+    echo "  ❌ The theme's radius does not reach the rows and controls"
     ((fail++))
   fi
 
-  if grep -rq "overflow.*hidden" "$src/components/shelf/GameCard.tsx" 2>/dev/null; then
-    echo "  ✅ Card containers use overflow:hidden (content clipped to border-radius)"
+  if grep -q 'data-ds-round-ring' "$home/theme-rules.ts" 2>/dev/null; then
+    echo "  ✅ The focus ring follows the theme's shape for it"
     ((pass++))
   else
-    echo "  ❌ Missing overflow:hidden — content may bleed past rounded corners"
-    ((fail++))
-  fi
-
-  local hardcoded_zero
-  hardcoded_zero=$(grep -rn 'borderRadius.*:\s*0[^.]' "$src/components/shelf/GameCard.tsx" 2>/dev/null | grep -v 'var(' | grep -v '//' | head -3)
-  if [[ -z "$hardcoded_zero" ]]; then
-    echo "  ✅ No hardcoded borderRadius: 0 overriding theme"
-    ((pass++))
-  else
-    echo "  ⚠️  Hardcoded borderRadius: 0 found — may override Round theme:"
-    echo "      $(echo "$hardcoded_zero" | head -2)"
-    ((fail++))
-  fi
-
-  local selector_count
-  selector_count=$(grep -c 'Panel\.Focusable\|ds-card\|ds-row\|detectNativeCardRadius' "$src/components/shelf/shelfStyles.ts" 2>/dev/null || echo "0")
-  if [[ "$selector_count" -ge 3 ]]; then
-    echo "  ✅ Radius detection uses $selector_count selector references for broad theme support"
-    ((pass++))
-  else
-    echo "  ⚠️  Only $selector_count selector references — may miss some theme configurations"
-    ((fail++))
-  fi
-
-  if grep -rq 'cachedCardRadius' "$src" 2>/dev/null; then
-    echo "  ✅ Detected radius is cached (no repeated DOM queries)"
-    ((pass++))
-  else
-    echo "  ⚠️  Radius not cached — may cause layout thrashing"
+    echo "  ❌ The focus ring ignores the theme's shape"
     ((fail++))
   fi
 

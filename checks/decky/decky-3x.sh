@@ -23,11 +23,11 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -q 'DFL\|deckyFrontendLib' "$root/src/shims/host-ui.ts" 2>/dev/null; then
-    echo "  ✅ host-ui shim talks to Decky's runtime UI (DFL)"
+  if ! grep -rlqw -e DFL -e deckyFrontendLib "$root/src" --exclude=host-api.ts --exclude-dir=test 2>/dev/null; then
+    echo "  ✅ only the host-api shim reads Decky's runtime UI (DFL)"
     ((pass++))
   else
-    echo "  ❌ host-ui shim missing Decky runtime UI wiring"
+    echo "  ❌ Decky's runtime UI read outside the host-api shim"
     ((fail++))
   fi
 

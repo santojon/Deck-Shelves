@@ -18,7 +18,7 @@ run_checks() {
     return $fail
   fi
 
-  local required_shims=("react.ts" "react-dom.ts" "react-dom-client.ts" "react-jsx-runtime.ts")
+  local required_shims=("react.ts" "react-jsx-runtime.ts" "host-api.ts")
   for shim in "${required_shims[@]}"; do
     if [[ -f "$shims_dir/$shim" ]]; then
       echo "  ✅ shim: $shim"
@@ -60,7 +60,7 @@ run_checks() {
     ((fail += dom_issues))
   fi
 
-  if [[ -f "$root/src/runtime/platform.ts" ]]; then
+  if [[ -f "$root/src/ports/environment.ts" ]]; then
     echo "  ✅ Platform abstraction layer exists"
     ((pass++))
   else

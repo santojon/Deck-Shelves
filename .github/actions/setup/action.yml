@@ -1,12 +1,12 @@
 name: Setup
-description: pnpm, Node 26, the locked dependencies and the Python tools the checks use.
+description: pnpm, Node 26, the locked dependencies, the Python tools the checks use and the release tag the update tests start from.
 
 runs:
   using: composite
   steps:
-    - uses: pnpm/action-setup@v6
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-    - uses: actions/setup-node@v7
+    - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
       with:
         node-version: 26
         cache: pnpm
@@ -15,6 +15,14 @@ runs:
       shell: bash
       run: pnpm install --frozen-lockfile
 
+    # Fixed versions, moved by hand like the lockfile: the same lint and tests on every run.
     - name: Install Python tools
       shell: bash
-      run: python3 -m pip install --upgrade ruff pytest
+      run: python3 -m pip install ruff==0.15.16 pytest==9.0.2
+
+    # The update tests run the 3.4.2 backend as its tag holds it; a full clone has the tag already.
+    - name: Fetch the 3.4.2 tag
+      shell: bash
+      run: |
+        git rev-parse -q --verify refs/tags/v3.4.2 >/dev/null ||
+          git fetch --no-tags --depth=1 origin refs/tags/v3.4.2:refs/tags/v3.4.2

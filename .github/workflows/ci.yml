@@ -17,7 +17,7 @@ jobs:
     # Skip the bump-only commit on main (the auto-commit from bump.yml).
     if: "!startsWith(github.event.head_commit.message, 'chore: bump version')"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
@@ -29,17 +29,18 @@ jobs:
           bash scripts/ci/arm64-pydeps-audit.sh requirements.txt
           python3 scripts/ci/elf-arch-audit.py deck-shelves-v*.zip --forbid x86_64 --forbid i386
 
-      - name: Upload zip
-        uses: actions/upload-artifact@v7
+      # The package, its manifest, its bill of materials and their sums.
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deck-shelves-${{ github.sha }}
-          path: deck-shelves-v*.zip
+          path: deck-shelves-v*
 
   validate-arm64:
     runs-on: ubuntu-24.04-arm
     if: "!startsWith(github.event.head_commit.message, 'chore: bump version')"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 

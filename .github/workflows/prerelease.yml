@@ -29,7 +29,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - uses: ./.github/actions/setup
 
@@ -75,17 +75,31 @@ jobs:
       - name: Typecheck, lint, build, tests, package and compat
         run: pnpm run validate:ci
 
+      # One package, picked before anything is attested; the files beside it say what it is made of.
+      - name: Pick the package
+        id: package
+        run: python3 scripts/ci/release_assets.py pick >> "$GITHUB_OUTPUT"
+
       # Refuse a binary for a foreign architecture, as in CI.
       - name: Audit package architecture
-        run: python3 scripts/ci/elf-arch-audit.py deck-shelves-v*.zip --forbid x86_64 --forbid i386
+        env:
+          PACKAGE: ${{ steps.package.outputs.package }}
+        run: python3 scripts/ci/elf-arch-audit.py "$PACKAGE" --forbid x86_64 --forbid i386
 
-      # Keyless provenance; check with `gh attestation verify <file> --repo santojon/Deck-Shelves`.
+      # Keyless provenance for the package and the files beside it; a failure stops the pre-release here.
       - name: Attest build provenance
-        continue-on-error: true
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: |
-            deck-shelves-v*.zip
+          subject-path: ${{ steps.package.outputs.files }}
+
+      # The source is this branch's commit: the tag only exists once the pre-release is published.
+      - name: Verify the attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FILES: ${{ steps.package.outputs.files }}
+        run: |
+          mapfile -t files <<< "$FILES"
+          bash scripts/ci/verify-attestations.sh "${files[@]}"
 
       - name: Extract [Unreleased] notes
         id: notes
@@ -97,8 +111,10 @@ jobs:
             echo "BODY_EOF"
           } >> "$GITHUB_OUTPUT"
 
+      # A draft until the uploaded files are the attested ones: nothing is public before that.
       - name: Create GitHub pre-release
-        uses: softprops/action-gh-release@v3
+        id: release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
           token: ${{ secrets.SUBMIT_TOKEN || github.token }}
           tag_name: ${{ steps.version.outputs.tag }}
@@ -107,8 +123,32 @@ jobs:
           body: ${{ steps.notes.outputs.body }}
           prerelease: true
           generate_release_notes: ${{ steps.notes.outputs.body == '' }}
-          files: |
-            deck-shelves-v*.zip
+          draft: true
+          files: ${{ steps.package.outputs.files }}
+
+      - name: Check the uploaded files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+          FILES: ${{ steps.package.outputs.files }}
+        run: |
+          set -euo pipefail
+          mapfile -t files <<< "$FILES"
+          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" |
+            python3 scripts/ci/release_assets.py match "${files[@]}"
+
+      - name: Publish the pre-release
+        env:
+          GH_TOKEN: ${{ secrets.SUBMIT_TOKEN || github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false > /dev/null
+
+      - name: Remove the draft of a failed pre-release
+        if: failure() && steps.release.outputs.id != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ steps.release.outputs.id }}
+        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
 
       - name: Comment on [Unreleased]-linked issues
         env:

@@ -30,14 +30,12 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq 'SP_REACTDOM' "$root/src/shims/" 2>/dev/null; then
-    echo "  ✅ SP_REACTDOM used as shim fallback (backward compat)"
-    ((pass++))
-  elif ! grep -rq 'SP_REACTDOM' "$root/src/" 2>/dev/null; then
-    echo "  ✅ No SP_REACTDOM usage"
+  # The Home's area is the only part that reaches the client's React DOM, read with a guard.
+  if ! grep -rl 'SP_REACTDOM' "$root/src/" 2>/dev/null | grep -qv '/src/ports/home/reserve\.ts$'; then
+    echo "  ✅ SP_REACTDOM read only by the Home's area"
     ((pass++))
   else
-    echo "  ⚠️  SP_REACTDOM used outside shims"
+    echo "  ⚠️  SP_REACTDOM read outside the Home's area"
     ((fail++))
   fi
 

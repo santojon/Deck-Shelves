@@ -10,10 +10,9 @@ permissions: {}
 jobs:
   enforce:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
       - name: Ensure squash merge and delete-branch-on-merge
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
           script: |
@@ -34,7 +33,7 @@ jobs:
             }
 
       - name: Sync labels (create required, delete deprecated)
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
           script: |
@@ -67,18 +66,18 @@ jobs:
               { name: "priority::medium",   color: "FBCA04", description: "Medium — fix planned for an upcoming release" },
               { name: "priority::low",      color: "0E8A16", description: "Low — backlog, addressed when capacity allows" },
               // Area labels
-              { name: "area::core",         color: "5319E7", description: "src/core/ — sensitive logic" },
-              { name: "area::runtime",      color: "5319E7", description: "src/runtime/ — Steam integration" },
-              { name: "area::ui",           color: "1D76DB", description: "src/components/ — React UI" },
-              { name: "area::integrations", color: "5319E7", description: "src/integrations/ — external APIs" },
-              { name: "area::store",        color: "1D76DB", description: "src/store/ — global state" },
-              { name: "area::domain",       color: "0E8A16", description: "src/domain/ — pure business rules" },
-              { name: "area::steam",        color: "5319E7", description: "src/steam/ — Steam resolver" },
-              { name: "area::i18n",         color: "FFD700", description: "i18n/ — locale files" },
+              { name: "area::core",         color: "5319E7", description: "The core package — shelves, filters, screens" },
+              { name: "area::runtime",      color: "5319E7", description: "src/ports/, src/client/ — the client and the loader" },
+              { name: "area::ui",           color: "1D76DB", description: "src/places/ — the plugin's rows on the screens" },
+              { name: "area::integrations", color: "5319E7", description: "src/tab-import/ — other plugins' data" },
+              { name: "area::store",        color: "1D76DB", description: "Settings store and sync (core package)" },
+              { name: "area::domain",       color: "0E8A16", description: "Shelf, filter and sort rules (core package)" },
+              { name: "area::steam",        color: "5319E7", description: "Reads of the Steam client's stores" },
+              { name: "area::i18n",         color: "FFD700", description: "texts/ — the plugin's catalogs" },
               { name: "area::tests",        color: "C5DEF5", description: "src/test/ — test suite" },
               { name: "area::ci",           color: "000000", description: ".github/ — workflows / CI" },
               { name: "area::docs",         color: "0075CA", description: "docs/ — documentation" },
-              { name: "area::backend",      color: "FFA500", description: "main.py — Python backend" },
+              { name: "area::backend",      color: "FFA500", description: "main.py, src/backend/ — Python backend" },
               // Lifecycle / triage labels (used by the stale workflow and by hand)
               { name: "stale",          color: "795548", description: "No recent activity — pending triage or auto-close" },
               { name: "needs-info",     color: "FBCA04", description: "Waiting on the reporter for more information" },
@@ -113,7 +112,7 @@ jobs:
             }
 
       - name: Ensure branch protection defaults
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
           script: |
@@ -135,5 +134,5 @@ jobs:
               });
               core.info(`Branch protection for ${branch} ensured.`);
             } catch (e) {
-              core.warning('Failed to update branch protection: ' + e.message);
+              core.setFailed('Failed to update branch protection: ' + e.message);
             }

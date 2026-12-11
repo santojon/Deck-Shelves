@@ -7,10 +7,10 @@ run_checks() {
   local fail=0
   local src="$root/src"
 
-  # The theme's own --center-home-padding var is allowed; only hardcoded class names or style imports count.
+  # The theme's own --center-home-* variables are allowed; only hardcoded class names or style imports count.
   local hits
   hits="$(grep -Rin "center[-_ ]home\|centerhome" "$src" --exclude-dir=__pycache__ 2>/dev/null \
-    | grep -v -- '--center-home-padding' \
+    | grep -v -- '--center-home-' \
     | grep -v '^\s*//' \
     | grep -v '^\s*\*')" || true
 
