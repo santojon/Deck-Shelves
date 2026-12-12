@@ -1,0 +1,69 @@
+// A development build on QA flags: the plugin over the real client and the real library, with
+// fixture settings, and nothing it changes written anywhere. Only `edition.tsx` calls this, and
+// only under `__QA_ON__`, so a production build drops it.
+import type { Logger } from "@deck-shelves/core";
+import type { CoreBindings } from "@deck-shelves/core/integrations";
+import type { ScreensOptions } from "@deck-shelves/core/presentation";
+import { sampleYear } from "@deck-shelves/core/reference";
+import { deviceStorage, storagePort } from "../ports/storage";
+import { QA_FLAGS, type QaFlags } from "./flags";
+import { failingRecents, movedClock, qaBackend, releasedScope } from "./ports";
+
+type Ports = CoreBindings;
+
+const recentsOf = (ports: Ports, flags: QaFlags) =>
+  flags.FORCE_REPLACE_FAILED && ports.recents ? failingRecents(ports.recents) : ports.recents;
+
+const environmentOf = (ports: Ports, flags: QaFlags) =>
+  flags.REWIND_DAY && ports.environment ? movedClock(ports.environment, flags.REWIND_DAY) : ports.environment;
+
+// The client's idle times and its cloud storage are the user's too: neither is written.
+const clientSettingsOf = (ports: Ports): Ports["clientSettings"] =>
+  ports.clientSettings && { ...ports.clientSettings, writeIdle: async () => {} };
+
+/** The bindings with fixture settings, memory storage and the forced failures. */
+export function qaPorts(ports: Ports, flags: QaFlags = QA_FLAGS): Ports {
+  return {
+    ...ports,
+    backend: ports.backend && qaBackend(ports.backend, flags),
+    storage: storagePort(deviceStorage()),
+    recents: recentsOf(ports, flags),
+    environment: environmentOf(ports, flags),
+    clientSettings: clientSettingsOf(ports),
+    roamingStorage: undefined,
+  };
+}
+
+const wantsYear = (flags: QaFlags) => Boolean(flags.SAMPLE_YEAR || flags.REWIND_DAY);
+
+/** What the start takes on fixture data: nothing stored, and the invented year when asked. */
+export const qaStart = (flags: QaFlags = QA_FLAGS) => ({
+  fixtureBuild: true,
+  sampleHistory: wantsYear(flags) ? sampleYear() : undefined,
+});
+
+const failing = (flags: QaFlags) => [
+  ...(flags.FORCE_QAM_ERROR ? (["panel"] as const) : []),
+  ...(flags.FORCE_SHELF_ERROR || flags.FORCE_HOME_CRASH ? (["home"] as const) : []),
+];
+
+/** The screens with the places the flags make fail. */
+export const qaScreens = (options: ScreensOptions, flags: QaFlags = QA_FLAGS): ScreensOptions => ({
+  ...options,
+  failing: failing(flags),
+});
+
+/** The scope the update check asks: one that always answers 99.0.0 under its flag. */
+export const qaReleases = (scope: unknown, flags: QaFlags = QA_FLAGS): unknown =>
+  flags.UPDATE_AVAILABLE ? releasedScope : scope;
+
+const LEVELS = ["info", "warn", "error"] as const;
+
+/** Says the build is on fixture data, then the sample lines `LOG_LINES` asks for. */
+export function qaLog(log: Logger, flags: QaFlags = QA_FLAGS): void {
+  log.warn("QA flags on: nothing is written", { flags: Object.keys(flags) });
+  const lines = flags.LOG_LINES ? Math.max(Number(flags.LOG_LINES) || 0, 40) : 0;
+  for (let i = 1; i <= lines; i++) {
+    log[LEVELS[i % LEVELS.length] ?? "info"](`qa: sample line ${i} of ${lines}`, { line: i });
+  }
+}
