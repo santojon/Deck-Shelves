@@ -66,12 +66,14 @@ Paste these into the DevTools console of the page named.
 // Big Picture: the class chain of the focused element
 document.activeElement?.className
 
-// SharedJSContext: plugin API version and the shelves as the API sees them
-window.deckShelves?.version
-window.deckShelves?.api.getShelves()
+// Big Picture: the theme marks on the plugin's area
+[...(document.getElementById("deck-shelves-home-root")?.attributes ?? [])]
+  .filter((a) => a.name.startsWith("data-ds-"))
+  .map((a) => `${a.name}=${a.value}`)
 
-// SharedJSContext: the class map in use (see webpack-classmap.md)
-JSON.parse(localStorage.getItem("ds_class_map") ?? "null")
+// SharedJSContext: the plugin API's version and the shelves as the API sees them
+window.deckShelves?.contractVersion
+window.deckShelves?.api.getShelves()
 ```
 
 The DevTools Performance and Memory tabs work on these pages as on any web

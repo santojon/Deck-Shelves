@@ -547,9 +547,7 @@ same data (TabMaster 3.1):
 
 ## Implementation
 
-- Filter evaluation: `src/steam/filterEval.ts` → `evaluateFilterItem()`, `evaluateFilterGroup()`; the store-metadata and tag conditions in `src/steam/v3Extensions.ts`
-- What makes a shelf unavailable: `src/steam/availability.ts`
-- Rewrites of older ids: `src/domain/retired.ts`
-- Filter UI: `src/components/conditions/ConditionEditor.tsx`
-- Legacy conversion: `src/domain/settings.ts` → `legacyFilterToGroup()`
-- Custom filter types: `src/domain/customfilters.ts`
+- Conditions, sorts, the rewrites of older ids and what makes a shelf unavailable live in the Deck Shelves core (`@deck-shelves/core`), which evaluates them with `@santojon/resolver` over the game fields, filter types and sort keys of `@open-gaming-tools/game-criteria`.
+- The condition editor is the core's.
+- The plugin reads the library the conditions run on from the Steam client, in its Library binding (`src/ports/library/`), and the library folders and shortcut tags from its backend.
+- The TabMaster import, which turns tabs into conditions, is in `src/tab-import/`.

@@ -26,15 +26,21 @@ Git Bash or WSL, and `pnpm run deploy:deck:win` is the PowerShell deploy.
 
 ## Code
 
-- ESLint and TypeScript enforce the style (complexity at most 10, files at most
-  1000 lines). New lint suppressions are not accepted; split the code instead.
+- ESLint, Biome and TypeScript enforce the style: a function's cognitive
+  complexity at most 5 in the plugin's code (Biome) and in the backend's own
+  modules (ruff), no explicit `any`, no import cycles, files at most 1000 lines.
+  New lint suppressions are not accepted; split the code instead.
+- Most of Deck Shelves (shelves, filters, the panel, the editors, the settings)
+  is the Deck Shelves core package; this repository fills the core's ports from
+  the loader and the Steam client. A change to a screen or a feature usually
+  belongs in the core; see [docs/architecture.md](docs/architecture.md).
 - Comments only where the code can't say it.
 - The Home runs inside Steam's UI on a handheld: no polling where an event
   exists, every effect cleans up, stable props on cards and rows. See
   [docs/performance.md](docs/performance.md).
-- New UI text goes into `i18n/<locale>/<area>.json` for **every** locale (use
-  the English text where you have no translation). Text that Steam itself shows
-  is read from the Steam client, not added there.
+- The plugin's own UI text goes into `texts/<locale>.json` for **every**
+  locale (use the English text where you have no translation). Text that Steam
+  itself shows is read from the Steam client, not added there.
 
 ## Pull requests
 

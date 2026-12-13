@@ -3,21 +3,27 @@
 The plugin shares a handheld's CPU and battery with whatever game is running,
 and its Home code runs inside Steam's own UI. A wasted re-render or a timer
 that never stops costs frame time and battery on every device it is installed
-on. This page lists the rules the code follows and the tools available to
-measure it.
+on. This page lists the rules the code follows, in the Deck Shelves core and in
+this plugin's bindings, and the tools available to measure it.
 
 ## Rules
 
 - **No polling where an event exists.** Settings changes reach shelves through
-  one refresh emitter (`src/core/shelfRefresh.ts`); hardware, session and
-  time-based visibility rules re-evaluate on Steam events or on a one-shot
-  timer set to the next boundary.
+  one refresh in the core; hardware, session and time-based visibility rules
+  re-evaluate on Steam events or on a one-shot timer set to the next boundary.
+  The bindings read the Steam client when the core asks, and follow the
+  client's own notices rather than reading again on a clock.
+- **The plugin's own polls wait.** The few readings that have no notice (the
+  device's readings, the friends' activity, the details a shown shelf needs)
+  pause while a game runs or the system sleeps, and the performance counters,
+  frame rate and peripherals are read only while a rule or a shown shelf reads
+  them, as the core tells the plugin.
 - **Every timer, observer and subscription is disposed.** Effects clean up on
   unmount; observers watch the plugin's own mount, not the whole document.
   The performance panel counts the active ones, so a leak shows up as a number
   that only grows.
-- **Stable props on cards and rows.** `Shelf`, `DeckRow` and `GameCard` are
-  memoized; values are computed by the parent and passed by reference.
+- **Stable props on cards and rows.** The core's rows and cards are memoized;
+  values are computed by the parent and passed by reference.
 - **Stale work is dropped.** Each shelf resolve carries a generation id; a slow
   resolve that finishes after a newer one started is ignored.
 - **No endless animations.** An infinite CSS animation keeps the compositor
@@ -68,33 +74,22 @@ across every shelf for the given time. Run it alongside `deck:perf` to see the
 cost under sustained input. Needs remote debugging (see [cdp.md](./cdp.md))
 and `pip install websocket-client` on the machine running it.
 
-### Fixtures
-
-Development builds can seed shelves so a measurement starts from a known
-state (see [qa-manual.md](./qa-manual.md#qa-harness-flags)):
-
-- `pnpm run qa:stress-fixture`: 30 regular and 17 smart shelves at the
-  50-card limit with varied sources and display options.
-
-Fixture data is never written to the device's settings file. Deploy a normal
-build afterwards (`pnpm run deploy:deck:hard`).
-
 ### DevTools
 
 The Performance tab on the `SharedJSContext` and Big Picture pages records
 scripting and layout cost of a Home interaction; the Memory tab shows whether
-heap grows across repeated Home visits. Development builds also log
-`[perf]` timings from `src/core/perf.ts` to the console.
+heap grows across repeated Home visits.
 
 ## Reporting a change
 
 Measure on a device, not on a desktop client: the Deck's CPU budget is the one
 that matters. For a `[PERF]` pull request, put before/after numbers in the
-description, and say which tool and fixture produced them.
+description, and say which tool produced them.
 
 ## Known costs
 
-- The About pages are bundled with the main chunk rather than loaded on demand.
+- Everything but the other languages' texts is in the main chunk, the About
+  pages included, rather than loaded on demand.
 - On a very large library, the first resolve of a store-metadata filter
   (genres, categories, franchise) covers part of the games and fills in the
   rest over the next refreshes.

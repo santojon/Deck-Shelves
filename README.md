@@ -8,7 +8,7 @@
 [![CI](https://github.com/santojon/Deck-Shelves/actions/workflows/ci.yml/badge.svg)](https://github.com/santojon/Deck-Shelves/actions/workflows/ci.yml)
 [![Release](https://github.com/santojon/Deck-Shelves/actions/workflows/release.yml/badge.svg)](https://github.com/santojon/Deck-Shelves/actions/workflows/release.yml)
 [![TypeCheck](https://img.shields.io/badge/typecheck-clean-brightgreen?logo=typescript&logoColor=white)](tsconfig.json)
-[![Compatibility](https://img.shields.io/badge/checks-40%2F40-brightgreen?logo=steamdeck&logoColor=white)](scripts/build/validate-compat.mjs)
+[![Compatibility](https://img.shields.io/badge/checks-39%2F39-brightgreen?logo=steamdeck&logoColor=white)](scripts/build/validate-compat.mjs)
 [![Platform](https://img.shields.io/badge/platform-SteamOS%20%C2%B7%20Linux%20%C2%B7%20Windows-purple?logo=steamdeck&logoColor=white)](https://github.com/ValveSoftware/SteamOS)
 [![Downloads](https://img.shields.io/github/downloads/santojon/Deck-Shelves/total.svg?label=downloads&color=blue)](https://github.com/santojon/Deck-Shelves/releases/latest)
 [![GitHub release](https://img.shields.io/github/v/release/santojon/Deck-Shelves?label=latest&color=blue)](https://github.com/santojon/Deck-Shelves/releases/latest)
@@ -49,9 +49,11 @@ walks through the first shelves. Questions and ideas go to the
     - [Online (opt-in)](#online-opt-in)
     - [Extras](#extras)
   - [Installation](#installation)
-    - [From the Decky Store](#from-the-decky-store)
     - [From a zip](#from-a-zip)
     - [From a URL](#from-a-url)
+    - [From the Decky Store](#from-the-decky-store)
+    - [Checking a download](#checking-a-download)
+  - [What changes in 3.5](#what-changes-in-35)
   - [Limitations](#limitations)
   - [Privacy](#privacy)
   - [Documentation](#documentation)
@@ -174,11 +176,10 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 
 ## Installation
 
-### From the Decky Store
-
-1. Install [Decky Loader](https://decky.xyz).
-2. Open the Decky Store and search for **Deck Shelves**.
-3. Install, and restart Steam if asked.
+Each version is published first on the
+[Releases page](https://github.com/santojon/Deck-Shelves/releases/latest); the
+Decky Store gets it later. All three ways need
+[Decky Loader](https://decky.xyz).
 
 ### From a zip
 
@@ -200,6 +201,54 @@ zip. Use it only if you need it:
 
 Settings survive reinstalls and updates.
 
+### From the Decky Store
+
+1. Open the Decky Store and search for **Deck Shelves**.
+2. Install, and restart Steam if asked.
+
+The store may list an older version than the Releases page. A 2.x version
+from the store keeps its settings where a zip's install does not look, so 3.5
+installed from a zip starts without them. To bring them along: in 2.x, export
+your settings to a file; in 3.5, turn on Advanced mode, then on the Advanced
+tools page import that file under Snapshots and restore it.
+
+### Checking a download
+
+Each release carries, beside the zip, a manifest of every file in it with its
+origin and SHA-256 (`.manifest.json`), the list of the libraries it includes
+with their licenses (`.cdx.json`, CycloneDX) and the sums of the three
+(`.sha256`). With all four in one folder:
+
+```bash
+sha256sum -c deck-shelves-v<version>.sha256
+gh attestation verify deck-shelves-v<version>.zip --repo santojon/Deck-Shelves
+```
+
+The second line checks that the zip was built by this repository's release
+workflow; the manifest and the list can be checked the same way.
+
+## What changes in 3.5
+
+Deck Shelves 3.5 shows what 3.4 shows, but runs on the Deck Shelves core
+package: the shelves, the panel, the editors and the settings come from it, and
+this plugin fills in what only the loader and the Steam client can give.
+[RELEASE_NOTES.md](RELEASE_NOTES.md) has the full list; the parts to know
+before updating:
+
+- **It needs a Steam client that runs ES modules.** 3.5 runs on the Steam
+  client builds that run their interface as ES modules, under Decky Loader 4;
+  on an earlier client build, keep 3.4.2.
+- **Your 3.4 settings come along once.** The first start copies them into a
+  `core` folder inside the plugin's settings folder and leaves 3.4's files as
+  they were, so installing 3.4 again shows your settings as of the update.
+- **Sync between 3.4 and 3.5 devices stops.** Update every device on the
+  account to keep them in step.
+- **Plugins built on version 4 of the Deck Shelves API** stop working until
+  they move to version 5; see the [plugin API](docs/plugin-api.md) notes.
+- **Switching between the zip and the store install keeps your settings.** The
+  loader gives each its own folder, and both read the copy 3.5 keeps in
+  `~/.local/share/deck-shelves/core`.
+
 ## Limitations
 
 - **Steam updates can break things.** The plugin works inside Steam's own UI
@@ -216,11 +265,14 @@ Settings survive reinstalls and updates.
 
 ## Privacy
 
-Online features are off by default. With them on, the plugin reads Steam's own
-store and community endpoints. Artwork the Steam client has not cached loads
-from Steam's image servers, as it does in Steam itself. The update check (on by
-default, can be turned off) asks GitHub's releases API. There is no analytics,
-and your Steam account ID is never stored or sent; see [SECURITY.md](SECURITY.md).
+Online features are off by default. With them on, the plugin reads Steam's
+store and, for your wishlist, Steam's Web API: the wishlist is read with your
+Steam session, and the backend's fallback sends your account's Steam ID, and
+for a private wishlist your session's token, to that API. Artwork the Steam
+client has not cached loads from Steam's image servers, as it does in Steam
+itself. The update check (on by default, can be turned off) asks GitHub's
+releases API. There is no analytics, and your settings keep a salted key of
+your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.
 
 ## Documentation
 
@@ -230,18 +282,19 @@ and your Steam account ID is never stored or sent; see [SECURITY.md](SECURITY.md
 - [Shelf templates](docs/shelf-templates.md): presets and setup packs
 - [Smart shelves](docs/smart-shelves.md): every smart shelf and when it
   appears
-- [Plugin API](docs/plugin-api.md): runtime notes for plugin authors
+- [Plugin API](docs/plugin-api.md): what the plugin offers other plugins,
+  and moving to version 5
 - [Development guide](docs/development.md): setup, commands, checks
 - [Device inspection](docs/cdp.md): DevTools on a running device
 - [Performance](docs/performance.md): rules and measuring tools
-- [QA manual](docs/qa-manual.md): release checklist and QA flags
-- [Webpack class map](docs/webpack-classmap.md): Steam's hashed classes and
-  refreshing them
+- [QA manual](docs/qa-manual.md): release checklist
 
 ## Compatibility
 
 Deck Shelves runs under Decky Loader, which is Linux-first and officially
-supports SteamOS only.
+supports SteamOS only. Deck Shelves 3.5 runs on the Steam client builds that run
+the client's code as ES modules, under Decky Loader 4; 3.4.2 is the version for
+earlier client builds.
 
 | OS | Status |
 |---|---|
@@ -250,7 +303,7 @@ supports SteamOS only.
 | Windows | ⚠️ Through a community Decky installer; unstable |
 | macOS | ❌ Not supported (Decky does not run there) |
 
-The compatibility suite checks the build toolchain, Decky Loader 3.x and the
+The compatibility suite checks the build toolchain, the loader seam and the
 store rules, SteamOS 3.5–3.10 (including Gaming Mode), CSS Loader themes,
 coexisting plugins, translations and the Python backend:
 
@@ -271,8 +324,7 @@ through [SECURITY.md](SECURITY.md), not public issues.
 ## License
 
 BSD 3-Clause. See [LICENSE](LICENSE). Credits to the projects this one builds
-on are in [NOTICE.md](NOTICE.md), and how the project is made is described in
-[AI_USAGE.md](AI_USAGE.md).
+on are in [NOTICE.md](NOTICE.md).
 
 ## About
 

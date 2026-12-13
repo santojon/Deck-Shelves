@@ -6,6 +6,90 @@ release, the Decky store update and the announcements. Technical detail is in
 
 ## [Unreleased]
 
+- **Steam client**: 3.5 runs on the Steam client builds that run their interface as ES modules, under Decky Loader 4. On an earlier client build, keep 3.4.2.
+
+- **Your 3.4 settings come along**: the first time 3.5 starts, it takes from 3.4 your shelves, smart shelves, saved filters, profiles, snapshots, statistics, play history, pinned games, queue and custom tags, with each Steam account's own shelves on a shared Deck, and says "Settings imported from Deck Shelves 3.x" once. Nobody is asked again which account owns which shelves. The update changes nothing of 3.4: its files, what it kept in Steam and its synced copy stay as they were.
+
+- **Going back to 3.4**: installing 3.4 again shows your settings as they were the day you updated; what you changed in 3.5 is not there. Clearing the update, tabs, theme discovery or adaptive timeout cache in 3.5 also clears what 3.4 kept there, and 3.4 builds it again.
+
+- **Updating again after going back**: 3.5 opens with its own settings, as you left them in 3.5. What you changed in 3.4 meanwhile comes over only when you ask: "Import from Deck Shelves 3.x" in Settings → Backup shows when 3.4 last saved and what it holds, and takes a snapshot of your 3.5 settings before it brings 3.4's in.
+
+- **Settings sync between 3.4 and 3.5**: with sync on, 3.5 reads the copy 3.4 synced once, at its first sync, and keeps a copy of its own after that. A device still on 3.4 and one on 3.5 no longer sync with each other; update both to keep them in step.
+
+- **Switching between the ZIP and the store install**: your 3.5 settings come along. The loader gives each install a folder of its own, and 3.5 also keeps a copy of its settings in `~/.local/share/deck-shelves/core`, where the install you switch to finds them. 3.4 leaves that folder alone.
+
+- **What 3.4 does not understand**: 3.5 keeps pinned games, the queue and custom tags with your settings, and saves conditions on data other plugins add; 3.4 reads neither, so a backup made in 3.5 and restored in 3.4 goes without them.
+
+- **Plugins made for version 4 of the Deck Shelves API**: plugins that add shelf sources, filters or sorts through it stop working in 3.5 until they move to version 5. The shelves that use them keep their settings.
+
+- **TabMaster tabs with a preview**: "Import from TabMaster" in the shelf list now shows every shelf it would create from your TabMaster tabs, in their order, with what did not come over exactly (a filter left out, a close match, a sort), and imports the ones you keep ticked after your shelves, in one go, with a snapshot first. Hidden tabs become hidden shelves, a tab that matches no game comes in turned off, and each tab keeps the kinds of apps and the hidden games setting it had. Settings → Backup can also import a copy of the TabMaster settings file. Library tabs Deck Shelves has no shelf source for (desktop apps, soundtracks, collections) are listed as skipped.
+
+- **Update downloads**: Download fetches only a release newer than the one installed, a pre-release only with the pre-release option on, and opens only Deck Shelves' own release pages; pressing it again while a download runs does nothing, and a download that takes longer than 45 seconds stops and says it failed. The package goes to your Downloads folder, or to Desktop without one. A file already there with the package's name is kept: the new package is saved next to it as `deck-shelves-v<version>-2.zip`, and the toast says where. At start, update checks stop retrying while update notices are off.
+
+- **Your wishlist through your Steam session**: Deck Shelves reads your wishlist from the Steam store's record of your account, with the session the Steam client already has. Only when that gives no list does it ask Steam's Web API, with your account's ID and, for a private wishlist, your session's token, as before; that read gives up after 15 seconds.
+
+- **Coming from a 2.x version of the Decky Store**: a zip's install does not find 2.x's settings on its own. Export your settings in 2.x, then in 3.5 turn on Advanced mode and, on the Advanced tools page, import the file under Snapshots and restore it.
+
+- **Fewer wishlist requests when they fail**: when your wishlist cannot be read (offline, no answer in time, or an error), Deck Shelves keeps the last list it read and waits before asking again, instead of asking at every refresh.
+
+- **Safe Mode you can get out of on the spot**: leaving Safe Mode brings your shelves back to Home right away, without restarting Steam, and its notice goes only once that is saved; if Steam does not save it, Safe Mode and the notice stay. Safe Mode still turns on when Home did not finish loading on three of the last six starts, and a start where Home never opened no longer counts. Settings → Advanced tools → Diagnostics shows whether Safe Mode is on and how the last six starts went, and ends with a recovery that works even without Home: export everything first, leave Safe Mode, clear the start records (your settings, game lists, profiles, snapshots and accounts stay) and clear every cache, each saying what it clears before and what it did after. The Safe Mode notice offers the same, and "Report issue" there sends Safe Mode's state with the report. Clearing every cache now also clears what 3.4 kept in Steam and 3.5 no longer reads.
+
+- **Bug reports fill the form**: "Report a problem" fills the interface mode, the Safe Mode line from Diagnostics and the version lines of the issue form, which arrived empty before.
+
+- **Releases you can check**: each release's ZIP comes with a list of every file in it and where it comes from, a list of the libraries it includes with their licenses, and SHA-256 sums, and a release is published only after its build provenance checks out (`gh attestation verify <file> --repo santojon/Deck-Shelves`). Diagnostics also shows the core the backend runs, and says so when the plugin and its backend come from different builds.
+
+- **"Force CSS Loader themes" is gone**: your CSS Loader themes reach every shelf on their own, so the Experimental section no longer has the switch.
+
+- **Copied diagnostics in English**: the lines about Steam, the theme and other plugins in the text Diagnostics copies are in English, as in bug reports.
+
+- **Filter shelves**: a filter shelf without any condition shows your whole library, minus the games you hid from it, instead of staying empty, and one without a sort of its own uses the sort chosen in the general editor. A shelf marked as manual stays in manual order even when its filter has a sort of its own, and the first decoration card in a filter shelf puts a manual order in the filter that the Home follows.
+
+- **Composite shelves**: the filter for the children applies to every child, local and online, together with each child's own filter. In manual order without a base order, the games you did not place keep each source's order instead of going by name.
+
+- **Sorting**: "Sort: descending" with no sort chosen changes nothing; it used to sort by name, backwards. Price sorts order by price wherever a price is known, in any source, and break ties by name. On a sorted library tab, of two shortcuts with the same name the shelf keeps the one that comes first in its sort.
+
+- **Random orders hold still**: a shelf's random order stays the same for the time chosen in "Shuffle again" (24 hours by default), also after a Steam restart, past midnight and when another plugin refreshes the shelf; Refresh shuffles it right away, and a time of 0 shuffles at every start, as 3.4.2 did. The first start of 3.5 keeps the order 3.4.2 last drew while its 24 hours last. A random recipe's draw stays the same while the plugin runs.
+
+- **Search**: the Quick Access panel, the settings and the documentation each have a search field at the top. It finds rows, sections, tabs, headings and your shelves and profiles by name, in your language and in English, and takes you there: it opens the sections on the way and moves the focus to what you picked. A row the panel hides is opened in the side column, and a row that only shows with another switch on leads to that switch. On the Home, search also finds your shelves by title and moves to the shelf's first game.
+
+- **Prices and "New"**: discount and price filters leave out games without a price; with no price known they used to show the whole library. "New" looks at the purchase date, or the date the game entered your library, so a recent update no longer makes a game look new.
+
+- **Online metadata**: with it on, sorting by metacritic, review score or release date fetches the missing data on every kind of shelf (tabs, store, composite and filter shelves without conditions included), not only on filter, collection, recipe and list shelves. A store request that got no answer is asked again on the next pass instead of being kept as "no data" for 14 days, and in offline mode the screensaver no longer fetches store screenshots.
+
+- **Hand-written settings**: filters and visibility rules with values no editor writes, by hand or by another program, are read as stored. A level outside the scale or a collection id with spaces finds nothing, a limit or an hour written as text counts as a number, and a value that cannot be read leaves its condition without effect.
+
+- **Visibility rules**: the Holidays rule keeps its date ranges when saved and applies on the right days after a restart, a regular shelf's visibility rules apply on the Home too, and smart shelves that depend on the dock, charging or an external display show and hide the moment that changes.
+
+- **Surprise Me** with an automatic count shows 2, 3 or 4 recipes a day instead of 1, 2 or 3, and with smart shelves on and no regular shelf, the Home shows the smart shelves.
+
+- **"Use shelf as Recents" where there is no recent games row**: the row hides as with "Hide recent games", and a row another plugin has taken stays as that plugin left it.
+
+- **Empty shelves set to collapse** ("Collapse when the shelf is empty") show their collapsed title, "+ title", while they have no games.
+
+- **The focus after hiding**: hiding a game or a shelf from a card's menu moves the focus to the next card, or to the row below or above; before, no card kept it. A shelf's menu opened from the Quick Access panel closes the side column first and opens in front of it.
+
+- **Side navigation and search**: the side navigation shows each shelf by its saved title, without the "+ " of collapsed shelves or the id of shelves that hide their title, and the D-pad goes through the plugins' entries below the shelves and wraps around. Search finds the games of the shelf shown in the recent games row, under that shelf's title, and with "Open virtual keyboard" off it no longer asks for the keyboard.
+
+- **Screensaver**: in Safe Mode it leaves Steam's idle timers alone, so the screen dims as without the plugin, and with the plugin off it stops and Steam's idle timers come back. The button that wakes it only closes it, without launching the card's game or moving the focus; over a search or the side navigation it closes the search, keeping the text, and gives the focus back to the card. With no image to show, or where it cannot open, it tries again after your next input instead of every second.
+
+- **Side column and editor**: the column's General tab has the "Show description" switch, and the eye on a lower row of the showcase, screensaver or search hides that row in the panel. The editor's tab list shows Steam's five tabs, with collections under the Collection type (a shelf saved with a collection as its tab keeps showing it); a shelf made from the Favorites template keeps its tab when saved without opening the list; the "Library available" rule shows "Internal" instead of a key name; and a title of only spaces becomes "Shelf", like an empty one.
+
+- **Importing by category** opens with the file's categories already ticked, again for every file you read.
+
+- **Profiles that keep only some settings**, such as one imported with only "Hide recent games", change only those settings when applied.
+
+- **Switching Steam account** while the plugin runs asks the account question at once, without waiting for a restart.
+
+- **Snapshots**: restoring one first takes a snapshot of what it replaces ("Before a restore"), an exported snapshot leaves out the other accounts' settings on the device, and the list no longer shows the copies set aside as unreadable, which never restored.
+
+- **Your Steam account ID stays on the device**: recipe answers no longer keep it and no plugin receives it; a plugin that gives data per account gets a value of its own instead. Right after Steam starts, until the account is recognised (5 to 15 seconds), recipe smart shelves ask again instead of reusing their kept answer, so a random recipe can change order in that moment.
+
+- **Diagnostics** outside Linux, the copied text and the problem report no longer show the computer's name as its model.
+
+- **Traditional Chinese** (Taiwan, Hong Kong and Macau) has its own translation.
+
+- **For plugin authors**: `getIntegrations` lists the plugins registered through the API, once per name, as installed while they are mounted; plugins 3.4 found on its own no longer appear. `getEnvironment().isGamepadUi` is always true and `os` names the system Deck Shelves runs on. `getAssetUrls` answers the art Deck Shelves already has for an app: for one no card has shown yet the first read is empty and the next one has it, and the blurred hero and the store background are empty.
+
 ## [3.4.2] - 2026-12-01
 
 - **Works on the current Steam Client Beta with the newest Decky Loader prerelease**: Deck Shelves' own Quick Access tab shows again, the settings sidecar uses the whole panel width, the first focus stays on Steam's recent games row when it is shown and on the first shelf when that row is hidden, one press moves from there, a card's menu is Steam's own game menu with the Deck Shelves entries (also with the recent games row hidden), the art behind a shelf used as the recents row is that shelf's first game, closing the shelf list without a pick returns to the card you were on, and the art behind a shelf shows the first time you select a game after a restart instead of only after moving away and back.
