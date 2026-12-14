@@ -7,7 +7,7 @@ import { type HostUiPort, isShRoot } from "@shelveslabs/ui";
 import React from "react";
 import { clientOf } from "../client/client";
 import { moveTo } from "../client/focus";
-import { mainWindowOf, pageOf } from "../client/windows";
+import { mainWindowOf } from "../client/windows";
 import { GITHUB_RELEASES } from "../constants";
 import { accountPort } from "./account";
 import { appMenuPort } from "./app-menu";
@@ -21,7 +21,6 @@ import { earlierRecordsPort } from "./earlier-records";
 import { environmentPort, systemOf } from "./environment";
 import { filePickerPort } from "./file-picker";
 import { homePort } from "./home";
-import { ownRootIn } from "./home/reserve";
 import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
 import { type InstanceRecord, instanceRecord } from "./instances";
@@ -155,18 +154,9 @@ export function bindings(
     { library: lent.library, places, apps: client.apps, home: home.reach, rebuilt: home.rebuilt },
     log,
   );
-  const notifications = notificationsPort(
-    {
-      page: () => panel.page() ?? pageOf(mainWindowOf(client)),
-      rootIn: (host) => ownRootIn(scope, lent.library, host),
-      gameRunning: guard.gameRunning,
-      lent,
-    },
-    log,
-  );
+  const notifications = notificationsPort({ lent }, log);
   // An image the user changed while away from the Home shows when the Home is back.
   const stops = [
-    notifications.stop,
     ui.stop,
     library.stop,
     device.stop,
@@ -196,7 +186,7 @@ export function bindings(
     ui: ui.port,
     quickAccess: panel.port,
     pages: pagesPort(loader.routerHook, navigation, log),
-    notifications: notifications.port,
+    notifications,
     backend,
     storage: storagePort(),
     library: library.port,

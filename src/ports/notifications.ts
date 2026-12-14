@@ -1,11 +1,9 @@
-// Toasts, the plugin's own first and the loader's toaster for the rest, and the log on the
-// renderer's console under the plugin's name.
+// Toasts on the loader's toaster, and the log on the renderer's console under the plugin's name.
 import type { LogFields, Logger, NotificationsPort, Toast } from "@deck-shelves/core";
 import { createElement } from "react";
 import { DeckShelvesLogo } from "../components/icons";
 import type { Lent } from "./loader";
 import { guarded } from "./shape";
-import { ownToasts, type ToastPlaces } from "./toasts";
 
 const NAME = "Deck Shelves";
 
@@ -32,29 +30,15 @@ const shownAs = (toast: Toast) => ({
   onClick: toast.onActivate,
 });
 
-export interface ToastSources extends ToastPlaces {
-  /** Whether a game runs now: the controller window is hidden then. */
-  readonly gameRunning: () => boolean;
+export interface ToastSources {
   readonly lent: Pick<Lent, "toast">;
 }
 
-/** The port, and what takes a toast on screen away. The loader's toaster shows what the plugin's
- *  own cannot: a toast with an action, one while a game runs, one with no page to draw on. */
-export function notificationsPort(from: ToastSources, log: Logger) {
-  const own = ownToasts(from);
-  const ours = (toast: Toast) =>
-    !toast.onActivate &&
-    !from.gameRunning() &&
-    own.show(
-      { title: toast.title, body: toast.body, icon: createElement(DeckShelvesLogo) },
-      toast.durationMs,
-    );
-  const show = (toast: Toast) => {
-    if (!ours(toast)) from.lent.toast(shownAs(toast));
-  };
-  const port: NotificationsPort = {
-    toast: (toast) => void guarded(log, "the toast was not shown", () => show(toast)),
+/** The port: every toast on the loader's toaster, the one the client's own notifications use. */
+export function notificationsPort(from: ToastSources, log: Logger): NotificationsPort {
+  return {
+    toast: (toast) =>
+      void guarded(log, "the toast was not shown", () => from.lent.toast(shownAs(toast))),
     log,
   };
-  return { port, stop: own.stop };
 }
