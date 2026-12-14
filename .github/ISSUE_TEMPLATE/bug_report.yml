@@ -1,13 +1,18 @@
-name: "[BUG] Bug Report"
-description: Something is broken or behaving unexpectedly
-title: "[BUG] "
-labels: ["type::bug"]
+name: Bug report
+description: Something is broken or behaves unexpectedly
+labels: ["type::bug", "status::triage"]
 body:
+  - type: markdown
+    attributes:
+      value: |
+        The quickest way to report is the plugin's own **Report a bug** button, on its About page: it fills
+        in the versions and the diagnostics for you. Update to the latest release first if you can.
+
   - type: textarea
     id: description
     attributes:
       label: What happened?
-      description: What you saw and what you expected instead.
+      description: What you saw, and what you expected instead.
     validations:
       required: true
 
@@ -33,14 +38,17 @@ body:
     validations:
       required: true
 
-  - type: input
-    id: safe_mode
+  - type: dropdown
+    id: client_channel
     attributes:
-      label: Safe mode
-      description: The Safe Mode line in Settings → Advanced → Diagnostics.
-      placeholder: "off"
+      label: Steam client channel
+      description: Stable, unless you joined the Steam client beta.
+      options:
+        - Stable
+        - Beta
+        - Not sure
     validations:
-      required: false
+      required: true
 
   - type: textarea
     id: versions
@@ -55,10 +63,40 @@ body:
     validations:
       required: true
 
+  - type: input
+    id: safe_mode
+    attributes:
+      label: Safe mode
+      description: The Safe mode line of the plugin's diagnostics.
+      placeholder: "off"
+    validations:
+      required: false
+
   - type: textarea
     id: context
     attributes:
-      label: Other plugins, themes and logs
-      description: Other plugins and CSS Loader themes you use, logs (Settings → Advanced tools) or screenshots.
+      label: Diagnostics and logs
+      description: |
+        A report opened from the plugin puts its diagnostics here. Add the diagnostic log
+        (Copy logs, in the Developer settings) and screenshots if they help.
+    validations:
+      required: false
+
+  - type: textarea
+    id: plugins
+    attributes:
+      label: Other plugins and themes
+      description: The other plugins and themes you have on, if any.
+    validations:
+      required: false
+
+  - type: textarea
+    id: backup
+    attributes:
+      label: Settings export
+      description: |
+        When the problem depends on your shelves, attach an export from Settings → Data & Backup,
+        or a `.slvault` backup inside a `.zip` (GitHub does not take `.slvault` files).
+        Look through it first: it holds your shelves and settings.
     validations:
       required: false

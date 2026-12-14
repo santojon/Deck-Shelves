@@ -1,8 +1,7 @@
 name: "Triage · Stale issues"
 
-# Three disjoint buckets over one `stale` label: needs-info warns at 21d and closes at 35d;
-# untriaged warns at 30d and closes at 60d; labelled issues only get `stale` at 60d.
-# A manual run is a dry run by default.
+# Three buckets by status label: needs-info warns at 21d and closes 14d later; triage warns at 30d
+# and closes 30d later; confirmed only gets `status::stale` at 60d. A manual run is a dry run by default.
 
 on:
   workflow_dispatch:
@@ -29,28 +28,22 @@ jobs:
       max-parallel: 1   # serialize so the three buckets never write the same issue concurrently
       matrix:
         include:
-          - bucket: awaiting-reporter
-            only_labels: 'needs-info'
-            any_of_labels: ''
-            exempt_labels: 'keep-open,priority::critical,priority::high'
+          - bucket: needs-info
+            only_labels: 'status::needs-info'
             days_before_stale: 21
             days_before_close: 14
-            stale_message: "👋 This issue has been waiting on the requested information for a while. If it's still relevant, please reply with those details — otherwise it will be closed automatically in 14 days. Maintainers: add the `keep-open` label to exempt it."
-            close_message: "Closing because we didn't hear back — no judgment on the report. If you can still reproduce it, just comment and we'll reopen. 🙂"
-          - bucket: untriaged-idle
-            only_labels: ''
-            any_of_labels: ''
-            exempt_labels: 'keep-open,priority::critical,priority::high,needs-info,type::bug,type::feature,type::enhancement,type::duplicated,type::invalid,type::wontfix,priority::medium,priority::low'
+            stale_message: "This issue has been waiting on the requested information for a while. If it's still relevant, please reply with those details; otherwise it will be closed in 14 days."
+            close_message: "Closing because we didn't hear back. If you can still reproduce it, comment and we'll reopen."
+          - bucket: triage
+            only_labels: 'status::triage'
             days_before_stale: 30
             days_before_close: 30
-            stale_message: "👋 This issue hasn't had any activity for a while and isn't triaged yet. If it's still relevant, a quick comment keeps it open — otherwise it will be closed automatically in 30 days. Maintainers: add a `type::*` / `priority::*` label or `keep-open` to exempt it."
-            close_message: "Closing due to inactivity. If this still happens on a current version, please comment with details and we'll take another look. 🙂"
-          - bucket: confirmed-accepted
-            only_labels: ''
-            any_of_labels: 'type::bug,type::feature,type::enhancement,priority::medium,priority::low'
-            exempt_labels: 'keep-open,priority::critical,priority::high,needs-info'
+            stale_message: "This issue hasn't had any activity for a while. If it's still relevant, a comment keeps it open; otherwise it will be closed in 30 days."
+            close_message: "Closing for inactivity. If this still happens on a current version, comment with details and we'll take another look."
+          - bucket: confirmed
+            only_labels: 'status::confirmed'
             days_before_stale: 60
-            days_before_close: -1   # label only — never auto-closed
+            days_before_close: -1   # label only, never closed
             stale_message: ''
             close_message: ''
     steps:
@@ -61,10 +54,9 @@ jobs:
           debug-only: ${{ github.event_name == 'workflow_dispatch' && inputs.debug_only }}
           ascending: true
           operations-per-run: 60
-          stale-issue-label: stale
+          stale-issue-label: 'status::stale'
           only-labels: ${{ matrix.only_labels }}
-          any-of-labels: ${{ matrix.any_of_labels }}
-          exempt-issue-labels: ${{ matrix.exempt_labels }}
+          exempt-issue-labels: 'status::keep-open,priority::critical,priority::high'
           days-before-issue-stale: ${{ matrix.days_before_stale }}
           days-before-issue-close: ${{ matrix.days_before_close }}
           stale-issue-message: ${{ matrix.stale_message }}

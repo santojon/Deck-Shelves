@@ -1,7 +1,6 @@
-name: "[FEATURE] Feature Request"
-description: Propose a new feature for Deck Shelves
-title: "[FEATURE] "
-labels: ["type::feature"]
+name: Feature request
+description: Propose something new for Deck Shelves
+labels: ["type::feature", "status::triage"]
 body:
   - type: textarea
     id: problem
@@ -16,5 +15,13 @@ body:
     attributes:
       label: How should it work?
       description: From a user's point of view. Screenshots or mockups help.
+    validations:
+      required: false
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Diagnostics
+      description: A request opened from the plugin puts its diagnostics here.
     validations:
       required: false

@@ -1,0 +1,127 @@
+[
+  {
+    "name": "type::bug",
+    "color": "d73a4a",
+    "description": "Something does not work as it should; fix in a title"
+  },
+  {
+    "name": "type::feature",
+    "color": "0e8a16",
+    "description": "New feature or improvement; feat in a title"
+  },
+  { "name": "type::perf", "color": "1d76db", "description": "Faster or lighter; perf in a title" },
+  {
+    "name": "type::refactor",
+    "color": "c5def5",
+    "description": "Code change with the same behaviour; refactor in a title"
+  },
+  { "name": "type::docs", "color": "0075ca", "description": "Documentation; docs in a title" },
+  { "name": "type::test", "color": "bfd4f2", "description": "Tests only; test in a title" },
+  {
+    "name": "type::build",
+    "color": "5319e7",
+    "description": "Build, packaging and tooling; build in a title"
+  },
+  { "name": "type::ci", "color": "000000", "description": "Workflows; ci in a title" },
+  { "name": "type::chore", "color": "cfd3d7", "description": "Maintenance; chore in a title" },
+  {
+    "name": "type::revert",
+    "color": "e99695",
+    "description": "Reverts an earlier change; revert in a title"
+  },
+  {
+    "name": "type::dependencies",
+    "color": "0366d6",
+    "description": "Dependency update; the deps scope in a title"
+  },
+  { "name": "breaking", "color": "b60205", "description": "Breaking change; ! in a title" },
+  {
+    "name": "release",
+    "color": "006b75",
+    "description": "Release pull request; chore(release) in a title"
+  },
+  { "name": "status::triage", "color": "ededed", "description": "New, not looked at yet" },
+  { "name": "status::needs-info", "color": "fbca04", "description": "Waiting on the reporter" },
+  { "name": "status::confirmed", "color": "0e8a16", "description": "Reproduced or accepted" },
+  {
+    "name": "status::needs-decision",
+    "color": "5319e7",
+    "description": "Waiting on a maintainer decision"
+  },
+  {
+    "name": "status::duplicate",
+    "color": "cfd3d7",
+    "description": "Already reported; closed for the earlier issue"
+  },
+  { "name": "status::invalid", "color": "e4e669", "description": "Not a problem in this project" },
+  { "name": "status::wontfix", "color": "ffffff", "description": "Will not be worked on" },
+  { "name": "status::stale", "color": "795548", "description": "No activity for a while" },
+  { "name": "status::keep-open", "color": "c2e0c6", "description": "Never closed for inactivity" },
+  {
+    "name": "priority::critical",
+    "color": "b60205",
+    "description": "Crash, data loss, regression or security; fixed first"
+  },
+  { "name": "priority::high", "color": "d93f0b", "description": "For the next patch release" },
+  { "name": "priority::medium", "color": "fbca04", "description": "For an upcoming release" },
+  { "name": "priority::low", "color": "0e8a16", "description": "When there is time" },
+  { "name": "good first issue", "color": "7057ff", "description": "Small and well scoped" },
+  { "name": "help wanted", "color": "008672", "description": "Contributions welcome" },
+  {
+    "name": "area::home",
+    "color": "1d76db",
+    "description": "Shelves on the Home screen and the Recently Played swap"
+  },
+  {
+    "name": "area::shelves",
+    "color": "1d76db",
+    "description": "Shelf content: sources, filters, sorting, smart shelves, templates"
+  },
+  {
+    "name": "area::panel",
+    "color": "1d76db",
+    "description": "The Quick Access panel and the settings pages"
+  },
+  {
+    "name": "area::navigation",
+    "color": "1d76db",
+    "description": "Focus, gamepad and keyboard input"
+  },
+  { "name": "area::notices", "color": "1d76db", "description": "Notices and alerts" },
+  { "name": "area::rewind", "color": "1d76db", "description": "Rewind" },
+  { "name": "area::statistics", "color": "1d76db", "description": "Statistics and play history" },
+  {
+    "name": "area::backups",
+    "color": "1d76db",
+    "description": "Exports, imports, profiles, snapshots and .slvault backups"
+  },
+  {
+    "name": "area::settings",
+    "color": "1d76db",
+    "description": "Settings kept, synced and carried between versions"
+  },
+  { "name": "area::art", "color": "1d76db", "description": "Artwork and images" },
+  {
+    "name": "area::online",
+    "color": "1d76db",
+    "description": "Wishlist, Steam store lists and prices"
+  },
+  {
+    "name": "area::integrations",
+    "color": "1d76db",
+    "description": "Other plugins and themes, and the tab import"
+  },
+  { "name": "area::i18n", "color": "1d76db", "description": "Translations" },
+  {
+    "name": "area::ports",
+    "color": "bfdadc",
+    "description": "The bindings to the loader and the Steam client"
+  },
+  { "name": "area::backend", "color": "bfdadc", "description": "The Python backend" },
+  { "name": "area::updates", "color": "bfdadc", "description": "The update check and download" },
+  {
+    "name": "area::build",
+    "color": "bfdadc",
+    "description": "Build, packaging and compatibility checks"
+  }
+]
