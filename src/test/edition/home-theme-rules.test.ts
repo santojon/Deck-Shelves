@@ -287,6 +287,21 @@ describe("the plugin's rules for the themes that style the Home", () => {
     await stop();
   });
 
+  it("give the compatibility marks the colours a theme gives the client's", async () => {
+    const { stop } = await started();
+    const sheet = home.page.querySelector(SHEET)?.textContent ?? "";
+    for (const [part, theirs] of [
+      ["device", "deck"],
+      ["verified", "verified"],
+      ["playable", "playable"],
+      ["unsupported", "unsupported"],
+      ["bg", "bg"],
+    ]) {
+      expect(sheet).toContain(`--ds-compat-${part}: var(--custom-compat-icons-${theirs});`);
+    }
+    await stop();
+  });
+
   it("leave the client's focus ring alone when the loader's library has no name for it", async () => {
     const { stop } = await started();
     expect(rulesIn(home.page).filter((selector) => selector.startsWith("html"))).toEqual([]);

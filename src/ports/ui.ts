@@ -10,19 +10,20 @@ export interface ComponentSource {
   subscribe?(listener: () => void): () => void;
 }
 
-// The members the core's screens read through the UI library; the port gives no other. The
-// screens draw their rows, menus and dialogs with the library's own pieces; a dialog opens on the
-// client's modal stack, so one opened from the side panel is not held to the panel's size.
+// The members the core's screens read through the UI library; the port gives no other. Dialogs
+// open on the client's modal stack, not held to the side panel's size, and a dropdown or a row's
+// menu opens the client's own menu at its control, as the client's dropdowns do.
 const MEMBERS = {
   focus: ["FocusTarget", "moveTo", "buttonCodes"],
+  choice: ["openMenu", "ActionMenu", "ActionMenuItem"],
   dialogs: ["open"],
 } as const;
 
 type Family = keyof typeof MEMBERS;
 const FAMILIES = Object.keys(MEMBERS) as Family[];
 
-/** The loader's UI library as the last source: its focus target, its table of the pad's buttons
- *  and its modal stack's opener, under the names the library gives them. */
+/** The loader's UI library as the last source: its focus target, its table of the pad's buttons,
+ *  the client's menu and its modal stack's opener, under the names the library gives them. */
 export function libraryComponents(library: unknown): HostUiPort {
   const take = (name: string) => {
     const value = memberOf(library, name);
@@ -30,6 +31,11 @@ export function libraryComponents(library: unknown): HostUiPort {
   };
   return {
     focus: { FocusTarget: take("Focusable"), buttonCodes: take("GamepadButton") },
+    choice: {
+      openMenu: methodOf(library, "showContextMenu"),
+      ActionMenu: take("Menu"),
+      ActionMenuItem: take("MenuItem"),
+    },
     dialogs: { open: methodOf(library, "showModal") },
   };
 }

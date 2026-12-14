@@ -165,11 +165,17 @@ const RULES = [
  *  the page. Without the theme's variable it sets nothing, and each radius keeps its own. */
 export const CORNER_RULE = ":root { --sh-corner: var(--round-radius-size); }";
 
-/** The new badge in the fill and the letters a theme gives the client's own badges and toggles, on
- *  any root of the page; without them it keeps the core's. */
+/** The new badge in the fill and the letters a theme gives the client's own badges and toggles,
+ *  and the compatibility marks in the colours it gives the client's, on any root of the page;
+ *  without them each keeps the core's. */
 export const BADGE_RULE = `:root {
   --ds-new-badge-bg: var(--colored-toggles-main-color);
   --ds-new-badge-color: var(--colored-toggles-friends-text-color);
+  --ds-compat-device: var(--custom-compat-icons-deck);
+  --ds-compat-verified: var(--custom-compat-icons-verified);
+  --ds-compat-playable: var(--custom-compat-icons-playable);
+  --ds-compat-unsupported: var(--custom-compat-icons-unsupported);
+  --ds-compat-bg: var(--custom-compat-icons-bg);
 }`;
 
 // A shelf whose option hides the badges another plugin puts on cards.

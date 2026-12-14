@@ -76,8 +76,8 @@ export function bindings(
   const mounted = createClientUi({ react: React, pluginRoot: isShRoot });
   const lentComponents = libraryComponents(lent.library);
   // The first source that has a member gives it: the edition's own focus move, through the
-  // client's navigation, then what the client has mounted, then the loader's library. Menus and
-  // dialogs are the UI library's own.
+  // client's navigation, then what the client has mounted, then the loader's library, which alone
+  // holds the client's menu and a modal stack.
   const sources: ComponentSource[] = [
     { current: () => OWN },
     { current: () => mounted.map, subscribe: (listener) => mounted.subscribe(listener) },

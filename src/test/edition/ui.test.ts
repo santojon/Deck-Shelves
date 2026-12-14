@@ -21,11 +21,19 @@ const FULL_LIBRARY = {
 };
 
 describe("the loader's library as a source", () => {
-  it("lends only its focus target, its table of the pad's buttons and its modal opener", () => {
+  it("lends only its focus target, its table of the pad's buttons, its menu and its modal opener", () => {
     const port = libraryComponents(FULL_LIBRARY);
     expect(port.focus).toEqual({ FocusTarget: Row, buttonCodes: { OK: 1 } });
-    expect(Object.keys(port)).toEqual(["focus", "dialogs"]);
+    expect(Object.keys(port)).toEqual(["focus", "choice", "dialogs"]);
+    expect(port.choice).toEqual({ openMenu: expect.any(Function), ActionMenu: Row, ActionMenuItem: Row });
     expect(Object.keys(port.dialogs ?? {})).toEqual(["open"]);
+  });
+
+  it("opens the client's menu at the control it is given", () => {
+    const showContextMenu = vi.fn();
+    const openMenu = libraryComponents({ ...FULL_LIBRARY, showContextMenu }).choice?.openMenu;
+    openMenu?.("menu", "control");
+    expect(showContextMenu).toHaveBeenCalledWith("menu", "control");
   });
 
   it("opens a dialog on the library's modal stack", () => {
@@ -40,6 +48,7 @@ describe("the loader's library as a source", () => {
     expect(port.focus).toEqual({ FocusTarget: undefined, buttonCodes: undefined });
     expect(libraryComponents(null).focus?.FocusTarget).toBeUndefined();
     expect(libraryComponents({ ...FULL_LIBRARY, showModal: "modal" }).dialogs?.open).toBeUndefined();
+    expect(libraryComponents({ ...FULL_LIBRARY, Menu: undefined }).choice?.ActionMenu).toBeUndefined();
   });
 });
 
@@ -53,17 +62,18 @@ describe("the UI port", () => {
     expect(focus).toEqual({ FocusTarget: Row, moveTo, buttonCodes: { OK: 1 } });
   });
 
-  it("gives the focus family and the modal opener alone: menus, dialog frames and rows are the UI library's own", () => {
+  it("gives the focus family, the menu and the modal opener alone: dialogs and rows are the UI library's own", () => {
     const open = () => {};
+    const openMenu = () => {};
     const source = fixed({
       focus: { FocusTarget: Row },
       dialogs: { open, ConfirmPrompt: Row },
-      choice: { openMenu: () => {}, ActionMenu: Row },
+      choice: { openMenu, ActionMenu: Row, ActionMenuItem: Other, PickerRow: Row },
       controls: { ToggleRow: Row },
     });
     const components = componentsOf(uiPort({}, [source], quietLog).port);
     expect(components.dialogs).toEqual({ open });
-    expect(components.choice).toBeUndefined();
+    expect(components.choice).toEqual({ openMenu, ActionMenu: Row, ActionMenuItem: Other });
     expect(components.controls).toBeUndefined();
     expect(components.focus).toEqual({ FocusTarget: Row, moveTo: undefined, buttonCodes: undefined });
   });
