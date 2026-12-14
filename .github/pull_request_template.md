@@ -1,9 +1,6 @@
 <!--
-  Start the title with a tag; it decides the version bump:
-    patch: [FIX] [ENHANCEMENT] [PERF] [QA]
-    minor: [FEATURE] [CLEANUP]
-    major: [REFACTOR]
-  Example: [FIX] Prevent shelf from disappearing on reboot
+  Write the title as `type(optional scope): summary`, lowercase, no final period.
+  Example: fix(home): keep the shelf after a reboot
 -->
 
 ## What and why
@@ -12,6 +9,6 @@
 
 ## Checklist
 
-- [ ] Entry under `## [Unreleased]` in `RELEASE_NOTES.md` (and in `CHANGELOG.md` with `(#123)` for a fixed issue or technical detail).
+- [ ] Entry under `## [Unreleased]` in `RELEASE_NOTES.md`.
 - [ ] `pnpm run validate:ci` passes.
 - [ ] Tested on a device, or explained why it isn't needed.

@@ -1,30 +1,70 @@
 name: "Release · Publish"
 
+# A tag vX.Y.Z pushed on the merge commit of a release pull request: the package is built, checked,
+# attested and published as the GitHub release, a pre-release for a beta or a release candidate,
+# then announced.
+
 on:
   push:
-    tags:
-      - 'v*'
-  workflow_dispatch:
+    tags: ["v*"]
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 permissions:
-  contents: write
-  issues: write
-  id-token: write
-  attestations: write
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   release:
-    # Pre-release tags belong to prerelease.yml; a manual run publishes main only.
-    if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' || github.event_name == 'push' && !contains(github.ref_name, '-') }}
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      final: ${{ steps.version.outputs.final }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: ./.github/actions/setup
+      - name: Check the tag against the package version
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "$GITHUB_REF" != "refs/tags/v$version" ]; then
+            echo "::error::$GITHUB_REF does not match the package version; expected the tag v$version."
+            exit 1
+          fi
+          final=true
+          case "$version" in *-*) final=false ;; esac
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "final=$final" >> "$GITHUB_OUTPUT"
+
+      # A beta or a release candidate shows what is under [Unreleased]; a final release, its own section.
+      - name: Read the release notes
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          FINAL: ${{ steps.version.outputs.final }}
+        run: |
+          section=Unreleased
+          [ "$FINAL" = "false" ] || section=$VERSION
+          awk -v section="[$section]" '
+            /^## / { if (found) exit; found = $2 == section; next }
+            found
+          ' RELEASE_NOTES.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::RELEASE_NOTES.md has nothing under [$section]."
+            exit 1
+          fi
+
+      - uses: ./.github/actions/toolchain
 
       - name: Typecheck, lint, build, tests, package and compat
         run: pnpm run validate:ci
@@ -55,45 +95,16 @@ jobs:
           mapfile -t files <<< "$FILES"
           bash scripts/ci/verify-attestations.sh "${files[@]}"
 
-      - name: Resolve release tag
-        id: tag
-        run: |
-          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
-            TAG="${GITHUB_REF_NAME}"
-          else
-            TAG="v$(node -p "require('./package.json').version")"
-          fi
-          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
-          echo "Release tag: ${TAG}"
-
-      - name: Extract release notes for tag
-        id: notes
-        env:
-          VERSION: ${{ steps.tag.outputs.version }}
-        run: |
-          NOTES=$(awk "/^## \\[${VERSION}\\]/{found=1; next} /^## \\[/{if(found) exit} found{print}" RELEASE_NOTES.md | sed '/^$/N;/^\n$/d')
-          if [[ -z "$NOTES" ]]; then
-            echo "No release notes found for ${VERSION} — generate_release_notes will be used."
-          fi
-          {
-            echo "body<<BODY_EOF"
-            printf '%s\n' "$NOTES"
-            echo "BODY_EOF"
-          } >> "$GITHUB_OUTPUT"
-
       # A draft until the uploaded files are the attested ones: nothing is public before that.
       - name: Create GitHub Release
         id: release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
         with:
-          token: ${{ secrets.SUBMIT_TOKEN || github.token }}
-          tag_name: ${{ steps.tag.outputs.tag }}
-          # A tag the release makes points at the commit built here, not at the default branch's head.
-          target_commitish: ${{ github.sha }}
-          name: Deck Shelves ${{ steps.tag.outputs.tag }}
-          body: ${{ steps.notes.outputs.body }}
-          generate_release_notes: ${{ steps.notes.outputs.body == '' }}
+          token: ${{ github.token }}
+          tag_name: ${{ github.ref_name }}
+          name: Deck Shelves ${{ github.ref_name }}
+          body_path: ${{ runner.temp }}/notes.md
+          prerelease: ${{ steps.version.outputs.final == 'false' }}
           draft: true
           files: ${{ steps.package.outputs.files }}
 
@@ -110,7 +121,7 @@ jobs:
 
       - name: Publish the release
         env:
-          GH_TOKEN: ${{ secrets.SUBMIT_TOKEN || github.token }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ steps.release.outputs.id }}
         run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false > /dev/null
 
@@ -121,32 +132,12 @@ jobs:
           RELEASE_ID: ${{ steps.release.outputs.id }}
         run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
 
-      # Every #N in this release's section of either file gets a comment pointing at the release.
-      - name: Comment on issues named in the release notes or changelog
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ steps.tag.outputs.tag }}
-          VERSION: ${{ steps.tag.outputs.version }}
-        run: |
-          set -euo pipefail
-          REPO="${{ github.repository }}"
-          REL_URL="https://github.com/${REPO}/releases/tag/${TAG}"
-          SECTION=""
-          for f in RELEASE_NOTES.md CHANGELOG.md; do
-            PART=""
-            for NAME in "${VERSION}" "Unreleased"; do
-              if [ -z "$PART" ]; then
-                PART=$(awk "/^## \\[${NAME}\\]/{found=1; next} /^## \\[/{if(found) exit} found{print}" "$f")
-              fi
-            done
-            SECTION="${SECTION}${PART}"$'\n'
-          done
-          ISSUES=$(printf '%s\n' "$SECTION" | grep -oE '#[0-9]+' | tr -d '#' | sort -un || true)
-          if [ -z "$ISSUES" ]; then echo "No issue references in this release's sections — nothing to comment."; exit 0; fi
-          for n in $ISSUES; do
-            echo "Commenting on #$n"
-            gh issue comment "$n" --repo "$REPO" \
-              --body "🚀 Something referenced here shipped in [\`${TAG}\`](${REL_URL}). Please check whether it solves your report. 🙏" \
-              || echo "Skipped #$n (PR, locked, or not commentable)"
-          done
-
+  announce:
+    needs: release
+    permissions:
+      contents: read
+    uses: ./.github/workflows/post-release.yml
+    with:
+      tag: ${{ github.ref_name }}
+    secrets:
+      DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}

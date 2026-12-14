@@ -1,0 +1,41 @@
+# One line per commit title on the release branch, with its pull request link when it has one.
+
+[changelog]
+header = ""
+body = """
+{%- macro line(commit) -%}
+{%- set title = commit.message | split(pat="\n") | first | trim | upper_first -%}
+{%- set parts = title | split(pat=" (#") -%}
+- {% if commit.breaking %}**Breaking:** {% endif -%}
+{%- if parts | length > 1 -%}
+{%- set pr = parts | last | trim_end_matches(pat=")") -%}
+{{ parts | slice(end=-1) | join(sep=" (#") }} ([#{{ pr }}](https://github.com/santojon/Deck-Shelves/pull/{{ pr }}))
+{%- else -%}
+{{ title }}
+{%- endif %}
+{% endmacro line -%}
+## [{{ version | trim_start_matches(pat="v") }}] - {{ timestamp | date(format="%Y-%m-%d", timezone="America/Sao_Paulo") }}
+
+{% for commit in commits | filter(attribute="breaking", value=true) -%}
+{{ self::line(commit=commit) }}
+{%- endfor -%}
+{% for commit in commits | filter(attribute="breaking", value=false) -%}
+{{ self::line(commit=commit) }}
+{%- endfor %}
+"""
+footer = ""
+trim = false
+
+[git]
+conventional_commits = true
+filter_unconventional = true
+split_commits = false
+protect_breaking_commits = true
+commit_parsers = [
+  { message = "^chore\\(release\\)", skip = true },
+  { message = "^.*", group = "Changes" },
+]
+filter_commits = false
+tag_pattern = "v[0-9]+\\.[0-9]+\\.[0-9]+.*"
+topo_order = false
+sort_commits = "oldest"

@@ -1,0 +1,140 @@
+name: "Release · Prepare"
+
+# Run by hand from the branch to release. Writes the CHANGELOG.md section with git-cliff, sets the
+# version in package.json, moves the RELEASE_NOTES.md entries under the version for a final
+# release (a beta or a release candidate shows them from `[Unreleased]`), and opens the
+# `chore(release): vX.Y.Z` pull request with the repository's own token. A pull request opened
+# with that token starts no workflow, so CI is then run by hand on its branch, and its checks
+# report on the pull request. After merging, tag the merge commit vX.Y.Z: release.yml does the rest.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to release, without the leading v (for example 3.5.0, 3.5.0-beta.1 or 3.5.0-rc.1).
+        type: string
+        required: true
+      dry-run:
+        description: Only print the CHANGELOG.md section; change nothing and open no pull request.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prepare-release
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check the version
+        id: meta
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]]; then
+            echo "::error::$VERSION is not X.Y.Z, X.Y.Z-beta.N or X.Y.Z-rc.N."
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+            echo "::error::The tag v$VERSION already exists."
+            exit 1
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/release-prep/v$VERSION" > /dev/null 2>&1; then
+            echo "::error::The branch release-prep/v$VERSION already exists; close its pull request and delete it first."
+            exit 1
+          fi
+          notes=$(awk '/^## \[Unreleased\]/ { found = 1; next } /^## / { if (found) exit } found' RELEASE_NOTES.md)
+          if ! grep -q '[^[:space:]]' <<< "$notes"; then
+            echo "::error::RELEASE_NOTES.md has nothing under [Unreleased]; the release text comes from there."
+            exit 1
+          fi
+          # A final release lists everything since the previous final one, its prereleases included.
+          if [[ "$VERSION" == *-* ]]; then
+            prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' HEAD 2> /dev/null || true)
+          else
+            prev=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-*' HEAD 2> /dev/null || true)
+            echo "ignore=v.*-.*" >> "$GITHUB_OUTPUT"
+          fi
+          echo "prev=$prev" >> "$GITHUB_OUTPUT"
+
+      - name: Write the CHANGELOG.md section
+        env:
+          VERSION: ${{ inputs.version }}
+          PREV: ${{ steps.meta.outputs.prev }}
+          IGNORE: ${{ steps.meta.outputs.ignore }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          if grep -q '^## \[Unreleased\]' CHANGELOG.md; then
+            echo "::error::CHANGELOG.md has an [Unreleased] section; its sections are written at release time, remove it."
+            exit 1
+          fi
+          args=(--tag "v$VERSION" --strip all)
+          [ -z "$IGNORE" ] || args+=(--ignore-tags "$IGNORE")
+          [ -z "$PREV" ] || args+=("$PREV..HEAD")
+          npx --yes git-cliff@2.14.2 "${args[@]}" > "$RUNNER_TEMP/generated.md"
+          grep '^- ' "$RUNNER_TEMP/generated.md" > "$RUNNER_TEMP/lines.md" || true
+          if [ ! -s "$RUNNER_TEMP/lines.md" ]; then
+            echo "::error::No Conventional Commits title since ${PREV:-the first commit}."
+            exit 1
+          fi
+          { head -n 1 "$RUNNER_TEMP/generated.md"; echo; cat "$RUNNER_TEMP/lines.md"; } > "$RUNNER_TEMP/section.md"
+          if [ "$DRY_RUN" = "true" ]; then
+            cat "$RUNNER_TEMP/section.md"
+            exit 0
+          fi
+          # The new section goes before the first `## ` heading, under the text that introduces them.
+          awk -v section="$RUNNER_TEMP/section.md" '
+            function emit(   l) { while ((getline l < section) > 0) print l; print ""; done = 1 }
+            !done && /^## / { emit() }
+            { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/CHANGELOG.md"
+          mv "$RUNNER_TEMP/CHANGELOG.md" CHANGELOG.md
+
+      - name: Move the release notes under the version
+        if: ${{ !inputs.dry-run && !contains(inputs.version, '-') }}
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          today=$(TZ=America/Sao_Paulo date +%F)
+          awk -v heading="## [$VERSION] - $today" '
+            !done && /^## \[Unreleased\]/ { print; print ""; print heading; done = 1; next }
+            { print }
+          ' RELEASE_NOTES.md > "$RUNNER_TEMP/RELEASE_NOTES.md"
+          mv "$RUNNER_TEMP/RELEASE_NOTES.md" RELEASE_NOTES.md
+
+      - name: Open the release pull request
+        if: ${{ !inputs.dry-run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+          BASE: ${{ github.ref_name }}
+        run: |
+          branch="release-prep/v$VERSION"
+          npm version "$VERSION" --no-git-tag-version --allow-same-version
+          git config user.name "$GITHUB_ACTOR"
+          git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -q -m "chore(release): v$VERSION"
+          # The token goes as a header from the environment, as the checkout sends it, never in a URL.
+          auth=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
+            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git push -q origin "$branch"
+          gh pr create --base "$BASE" --head "$branch" --title "chore(release): v$VERSION" \
+            --body "Sets the version to $VERSION and adds its CHANGELOG section. Tag the merge commit v$VERSION."
+          gh workflow run ci.yml --ref "$branch"

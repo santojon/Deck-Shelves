@@ -46,25 +46,22 @@ Git Bash or WSL, and `pnpm run deploy:deck:win` is the PowerShell deploy.
 
 1. Branch from `main`.
 2. Add an entry under `## [Unreleased]` in `RELEASE_NOTES.md`, in words a user
-   understands, without issue numbers. When the change fixes an issue or has
-   technical detail worth keeping (migrations, settings or API changes, renamed
-   CSS classes), also add it to `CHANGELOG.md`, citing the issue as `(#123)`.
+   understands, without issue numbers.
 3. Run `pnpm run validate:ci`; it is the same check CI runs.
 4. Test on a device when the change touches the Home, the Quick Access panel or
    input ([docs/qa-manual.md](docs/qa-manual.md)), or say in the PR why it isn't
    needed.
-5. Start the PR title with a tag; it decides the version bump:
+5. Write the PR title as a [Conventional Commits](https://www.conventionalcommits.org/)
+   summary, `type(optional scope): summary`, in lowercase and without a final
+   period: the squash-merged title becomes the commit and its `CHANGELOG.md`
+   line. Add "Closes #123" to the description for an issue it fixes.
 
-| Tag | Bump |
-|---|---|
-| `[FIX]`, `[ENHANCEMENT]`, `[PERF]`, `[QA]` | patch |
-| `[FEATURE]`, `[CLEANUP]` | minor |
-| `[REFACTOR]` | major |
-
-After the merge, the version is bumped from the tag, the `[Unreleased]` entries
-move under it, and the release is built. Its text comes from `RELEASE_NOTES.md`,
-and issues cited in the release's entries get a comment. Don't edit the version
-in `package.json` or add version headers yourself.
+A release is prepared by the Prepare release workflow: it writes the
+`CHANGELOG.md` section from the commit titles, sets the version and, for a final
+release, moves the `[Unreleased]` entries of `RELEASE_NOTES.md` under it. Its tag
+builds the package and publishes the release, whose text comes from
+`RELEASE_NOTES.md`. Don't edit the version in `package.json`, `CHANGELOG.md` or
+the version headers yourself.
 
 ## Reporting issues
 

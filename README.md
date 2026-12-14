@@ -284,7 +284,8 @@ your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.
   appears
 - [Plugin API](docs/plugin-api.md): what the plugin offers other plugins,
   and moving to version 5
-- [Development guide](docs/development.md): setup, commands, checks
+- [Styling the Home](docs/theming.md): what a theme can select on the Home
+- [Development guide](docs/development.md): getting started, commands, checks
 - [Device inspection](docs/cdp.md): DevTools on a running device
 - [Performance](docs/performance.md): rules and measuring tools
 - [QA manual](docs/qa-manual.md): release checklist

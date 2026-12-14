@@ -10,32 +10,36 @@ permissions: {}
 jobs:
   enforce:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
     steps:
-      - name: Ensure squash merge and delete-branch-on-merge
+      # The repository's token cannot change its settings: this only says which ones drifted, and
+      # `scripts/dev/ensure-repo-settings.sh` sets them.
+      - name: Check squash merge and delete-branch-on-merge
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
           script: |
             const { owner, repo } = context.repo;
-            const repoResp = await github.rest.repos.get({ owner, repo });
-            const current = repoResp.data;
-            const updates = {};
-            // Enforce squash-only merges and enable delete-on-merge
-            if (current.allow_squash_merge !== true) updates.allow_squash_merge = true;
-            if (current.allow_merge_commit !== false) updates.allow_merge_commit = false;
-            if (current.allow_rebase_merge !== false) updates.allow_rebase_merge = false;
-            if (current.delete_branch_on_merge !== true) updates.delete_branch_on_merge = true;
-            if (Object.keys(updates).length === 0) {
+            const { data: current } = await github.rest.repos.get({ owner, repo });
+            const wanted = {
+              allow_squash_merge: true,
+              allow_merge_commit: false,
+              allow_rebase_merge: false,
+              delete_branch_on_merge: true,
+            };
+            const unread = Object.keys(wanted).filter((key) => current[key] === undefined);
+            const drifted = Object.keys(wanted).filter((key) => key in current && current[key] !== wanted[key]);
+            if (unread.length > 0) core.warning('The token cannot read: ' + unread.join(', ') + '.');
+            if (drifted.length === 0) {
               core.info('Repository merge settings already configured.');
             } else {
-              await github.rest.repos.update({ owner, repo, ...updates });
-              core.info('Updated repository settings: ' + JSON.stringify(updates));
+              core.setFailed('Merge settings differ: ' + drifted.join(', ') + '. Run scripts/dev/ensure-repo-settings.sh.');
             }
 
       - name: Sync labels (create required, delete deprecated)
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
           script: |
             const { owner, repo } = context.repo;
 
@@ -109,30 +113,4 @@ jobs:
                 await github.rest.issues.deleteLabel({ owner, repo, name });
                 core.info(`Deleted deprecated label: ${name}`);
               }
-            }
-
-      - name: Ensure branch protection defaults
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
-          script: |
-            const { owner, repo } = context.repo;
-            const branch = (context.payload.repository && context.payload.repository.default_branch) || 'main';
-            // CI's `validate` job must pass; the owner can still bypass through the ruleset.
-            try {
-              await github.rest.repos.updateBranchProtection({
-                owner,
-                repo,
-                branch,
-                required_status_checks: {
-                  strict: true,
-                  contexts: ['validate']
-                },
-                enforce_admins: false,
-                required_pull_request_reviews: null,
-                restrictions: null
-              });
-              core.info(`Branch protection for ${branch} ensured.`);
-            } catch (e) {
-              core.setFailed('Failed to update branch protection: ' + e.message);
             }

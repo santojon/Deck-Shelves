@@ -190,9 +190,9 @@ loader or other plugins, in `texts/<locale>.json`, one file per language with
   their tests (the files `biome.json` lists): a function's cognitive complexity
   stays at 5 or less, with no explicit `any` and no import cycle. Ruff holds the
   backend's own modules to the same complexity.
-- Changelog and release-notes entries go under `## [Unreleased]`; never set a
-  version by hand.
-- PR titles start with a tag that sets the version bump; the list is in
+- Release-notes entries go under `## [Unreleased]`; the `CHANGELOG.md` sections
+  and the version are written when a release is prepared, never by hand.
+- PR titles follow Conventional Commits; see
   [CONTRIBUTING.md](../CONTRIBUTING.md#pull-requests).
 
 ### Diagrams in docs

@@ -14,12 +14,10 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    # Skip the bump-only commit on main (the auto-commit from bump.yml).
-    if: "!startsWith(github.event.head_commit.message, 'chore: bump version')"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/toolchain
 
       - name: Typecheck, lint, build, tests, package and compat
         run: pnpm run validate:ci
@@ -38,11 +36,10 @@ jobs:
 
   validate-arm64:
     runs-on: ubuntu-24.04-arm
-    if: "!startsWith(github.event.head_commit.message, 'chore: bump version')"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/toolchain
 
       - name: Typecheck, lint, build, tests, package and compat
         run: pnpm run validate:ci

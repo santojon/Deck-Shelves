@@ -1,7 +1,7 @@
 # Release Notes
 
 What changed in each Deck Shelves release. This is the text used for the GitHub
-release, the Decky store update and the announcements. Technical detail is in
+release and the announcements. Technical detail is in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]

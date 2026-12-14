@@ -1,4 +1,4 @@
-name: Setup
+name: Toolchain
 description: pnpm, Node 26, the locked dependencies, the Python tools the checks use and the release tag the update tests start from.
 
 runs:
