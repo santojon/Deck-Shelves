@@ -148,8 +148,6 @@ export function quickAccess(Side?: Beside) {
     icon: <ListIcon />,
     /** Whether a body is on screen now. */
     shown: () => shown.current(),
-    /** The document a body on screen draws in, or none while the panel is away. */
-    page: (): Document | undefined => [...showing][0]?.ownerDocument,
     /** The same panel as the own tab shows it. */
     tab: {
       title: () => panel.current()?.title ?? NAME,

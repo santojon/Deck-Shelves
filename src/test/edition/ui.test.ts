@@ -53,7 +53,7 @@ describe("the UI port", () => {
     expect(focus).toEqual({ FocusTarget: Row, moveTo, buttonCodes: { OK: 1 } });
   });
 
-  it("gives the focus family and the modal opener alone: menus, dialogs and rows are the UI library's own", () => {
+  it("gives the focus family and the modal opener alone: menus, dialog frames and rows are the UI library's own", () => {
     const open = () => {};
     const source = fixed({
       focus: { FocusTarget: Row },

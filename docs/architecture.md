@@ -167,11 +167,12 @@ plugin's tests run it over its real bindings on a stand-in client.
 
 Only `src/runtime/host/decky.ts` imports from the loader, through one alias the
 build resolves to `src/shims/host-api.ts`. The plugin takes from the loader what
-a loader plugin needs: its registration, the call to the backend and the router
-hook for its pages and for the Home area. Everything else comes first from the
-plugin, the UI library and what the client itself has mounted: the focus target,
-menus, dialogs, toasts, the file picker, navigation and the table of button
-codes. The loader's library is read only for what none of those gives, so the
+a loader plugin needs: its registration, the call to the backend, the router
+hook for its pages and for the Home area, the modal stack its dialogs open on and
+the toaster for its toasts. Everything else comes first from the plugin, the UI
+library and what the client itself has mounted: the focus target, menus, the
+file picker, navigation and the table of button codes. The loader's library is
+read only for what none of those gives, so the
 plugin never goes without a piece the loader has. The seam reads what the running
 loader provides at run time; nothing of the loader is bundled. The plugin runs on
 the client builds that run the client's code as ES modules, under the loader's 4
