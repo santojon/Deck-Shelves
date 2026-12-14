@@ -44,8 +44,7 @@ export function storeOpener(client: Client, log: Logger): Pick<LibraryPort, "ope
   if (!inClient && !inBrowser) return {};
   // The client knows the address of the signed-in user's own wishlist.
   const wishlist = () =>
-    textOf(memberOf(memberOf(memberOf(client.addresses, "m_steamUrls"), "userwishlist"), "url")) ??
-    `${STORE}/wishlist/`;
+    textOf(client.addresses.address("userwishlist")) ?? `${STORE}/wishlist/`;
   const open = (address: string, link = `steam://openurl/${address}`) =>
     void guarded(log, "the store was not opened", () =>
       inClient ? inClient(link) : inBrowser?.(address),

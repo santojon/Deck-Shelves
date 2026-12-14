@@ -2,16 +2,10 @@
 // and kept there while the client builds its Home again, with the client's blocks the core hides,
 // the look of the client's own cards and the marks of the themes that style the Home.
 import type { HomePort, Logger } from "@deck-shelves/core";
+import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
 import { listeners } from "../../client/notices";
-import {
-  atHome,
-  type MainWindow,
-  mainWindowOf,
-  menuOpen,
-  pageOf,
-  routeNotices,
-} from "../../client/windows";
+import { atHome, menuOpen, pageOf } from "../../client/windows";
 import { guarded } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
@@ -44,6 +38,8 @@ export interface HomeSources {
 /** What the port keeps across the areas the core mounts, one after another. */
 interface Parts {
   readonly from: HomeSources;
+  /** The Home's window, read and heard by this port alone. */
+  readonly main: MainWindow;
   readonly log: Logger;
   readonly cards: CardLook;
   readonly blocks: HiddenBlocks;
@@ -71,8 +67,9 @@ interface Area {
   /** The client's cards are still to be read. */
   unread: boolean;
   labels: Labels | undefined;
-  /** The window and the router the listeners are on. */
-  wired: MainWindow | undefined;
+  /** The window the listeners are on, and whether its router was there to be heard. */
+  wired: Window | undefined;
+  routed: boolean;
   unwire: (() => void)[];
   frame: number | undefined;
   kept: ReturnType<typeof setTimeout> | undefined;
@@ -115,7 +112,7 @@ function names(a: Area): Labels {
 }
 
 function unwired(a: Area): void {
-  if (a.frame !== undefined) a.wired?.view.cancelAnimationFrame(a.frame);
+  if (a.frame !== undefined) a.wired?.cancelAnimationFrame(a.frame);
   a.frame = undefined;
   for (const stop of a.unwire.splice(0)) stop();
   a.wired = undefined;
@@ -123,7 +120,7 @@ function unwired(a: Area): void {
 
 // One look at the next frame of the Home's window, however many changes ask for it.
 function soon(a: Area): void {
-  const view = a.wired?.view;
+  const view = a.wired;
   if (a.frame !== undefined || !view) return;
   a.frame = view.requestAnimationFrame(() => {
     a.frame = undefined;
@@ -167,16 +164,17 @@ function resized(a: Area): void {
   soon(a);
 }
 
-// The listeners follow the window and the router the client has now.
-function follow(a: Area, main: MainWindow | undefined): void {
-  if (main?.view === a.wired?.view && main?.router === a.wired?.router) return;
+// The listeners follow the window the client has now, and its router once the window has one.
+function follow(a: Area, view: Window | undefined, routed: boolean): void {
+  if (view === a.wired && routed === a.routed) return;
   unwired(a);
-  if (!main) return;
-  a.wired = main;
+  if (!view) return;
+  a.wired = view;
+  a.routed = routed;
   a.unwire = [
-    routeNotices(main.router, () => moved(a), a.port.log),
-    listen(main.view, "pagehide", () => unloaded(a)),
-    listen(main.view, "resize", () => resized(a)),
+    a.port.main.subscribe(() => moved(a)),
+    listen(view, "pagehide", () => unloaded(a)),
+    listen(view, "resize", () => resized(a)),
   ];
 }
 
@@ -191,7 +189,7 @@ function put(a: Area, root: HTMLElement, spot: Spot): boolean {
 
 // While nothing of the area is in the document, any change of the Home's page may bring its
 // place; with the router elsewhere, only the router's next move does.
-function search(a: Area, main: MainWindow | undefined, page: Document | undefined): void {
+function search(a: Area, main: MainWindow, page: Document | undefined): void {
   a.changed.disconnect();
   if (!page) tryLater(a);
   else if (atHome(main)) a.changed.observe(page.body, { childList: true, subtree: true });
@@ -261,13 +259,13 @@ function settle(a: Area, root: HTMLElement): void {
 }
 
 // Once a mount: a start whose Home never shows the area's place says so in the plugin's log.
-function noPlace(a: Area, main: MainWindow | undefined, page: Document | undefined): void {
+function noPlace(a: Area, main: MainWindow, page: Document | undefined): void {
   if (a.toldNoPlace || !page || !atHome(main)) return;
   a.toldNoPlace = true;
   a.port.from.step?.("the Home shows no place for the area yet");
 }
 
-function seek(a: Area, main: MainWindow | undefined, page: Document | undefined): void {
+function seek(a: Area, main: MainWindow, page: Document | undefined): void {
   lost(a);
   if (a.ended) return;
   const spot = page && atHome(main) ? spotIn(page, undefined, names(a)) : undefined;
@@ -284,8 +282,8 @@ const lying = (a: Area, page: Document | undefined) =>
 
 function pass(a: Area): void {
   if (!a.shown || a.ended) return;
-  const main = mainWindowOf(a.port.from.client);
-  follow(a, main);
+  const { main } = a.port;
+  follow(a, main.view(), main.report().history);
   const page = pageOf(main);
   const root = lying(a, page);
   if (root) settle(a, root);
@@ -352,6 +350,7 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
     unread: true,
     labels: undefined,
     wired: undefined,
+    routed: false,
     unwire: [],
     frame: undefined,
     kept: undefined,
@@ -369,26 +368,23 @@ export function homePort(from: HomeSources, log: Logger) {
   const rebuilt = listeners<void>(log);
   const cards = cardAppearance(from.library, log, from.storage);
   let area: Area | undefined;
-  const main = () => mainWindowOf(from.client);
+  const main = from.client.mainWindow();
   // The area while it sits on the Home; an area that was removed keeps what it last knew.
   const placed = () => (area?.placed && !area.ended ? area : undefined);
   // In front: the controller interface on its Home, with the area there and no game running.
-  const front = () => {
-    const at = main();
-    return !!placed() && !!pageOf(at) && atHome(at) && !from.gameRunning();
-  };
+  const front = () => !!placed() && !!pageOf(main) && atHome(main) && !from.gameRunning();
   // Any page of the controller interface, while no game runs and the loader draws its component.
   const anyPage = () => {
-    const page = pageOf(main());
+    const page = pageOf(main);
     return page && !from.gameRunning() && area?.draws.drawing() ? page : undefined;
   };
 
   const reach: Reach = {
-    view: () => main()?.view,
+    view: () => main.view(),
     root: () => placed()?.root,
     recents: () => placed()?.recents,
     tile: (appId) => tileIn(cards, placed()?.recents, appId),
-    free: () => front() && !menuOpen(main()) && !overlays.holding(),
+    free: () => front() && !menuOpen(main) && !overlays.holding(),
   };
   const focus = homeFocus(reach, log);
   const stage: Stage = {
@@ -406,6 +402,7 @@ export function homePort(from: HomeSources, log: Logger) {
   const overlays = homeOverlays(stage, log);
   const kept: Parts = {
     from,
+    main,
     log,
     cards,
     blocks: hiddenBlocks(),

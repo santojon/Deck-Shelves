@@ -26,7 +26,8 @@ This repository is the plugin that runs the core under Decky Loader. It holds:
 
 - the **entry** the loader calls and the activation that starts the core;
 - the **bindings**, one per port, that answer the core from the loader and from
-  the Steam client, some of it read through `@open-gaming-tools/steam`;
+  the Steam client, whose stores and state they read only through the readers of
+  `@open-gaming-tools/steam`;
 - what the plugin adds to the core's screens (rows that name the loader or
   other plugins, the links, the problem report, the diagnostics' lines) and its
   own texts;
@@ -91,7 +92,7 @@ src/
 │   ├── input/          the controller and the keyboard
 │   ├── device/         battery, screens, controllers, performance, peripherals
 │   └── …               lifecycle, environment, UI, pages, notifications, storage, network, …
-├── client/             the Steam client as the bindings read it: stores, windows, focus, texts
+├── client/             the Steam client's readers, the window's moves, focus, texts by token
 ├── places/             the plugin's rows in the core's screens, the report, the diagnostics' lines
 ├── updates/            the update check and the verified download
 ├── tab-import/         the TabMaster import, registered through the public API

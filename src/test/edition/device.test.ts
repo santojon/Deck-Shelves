@@ -4,7 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientOf } from "../../client/client";
 import { deviceReadings } from "../../ports/device";
 import { frameRate, withPaired } from "../../ports/device/costly";
-import { batteryMoved, batteryOf } from "../../ports/device/system";
+import {
+  batteryMoved,
+  batteryOf,
+  externalController,
+  screenOf,
+} from "../../ports/device/system";
 import { fakeBackend } from "./fake-client";
 import { fakeGuard } from "./fake-guard";
 import { fakeHome } from "./fake-home";
@@ -300,12 +305,22 @@ describe("the device's readings", () => {
 
 describe("the device's readings, piece by piece", () => {
   it("count a battery change in steps of 5 %, and any change of state", () => {
-    const at = (level: number, state = 1) =>
-      batteryOf({ bHasBattery: true, eBatteryState: state, flLevel: level });
+    const at = (level: number, state = 1) => batteryOf({ hasBattery: true, state, level });
     expect(batteryMoved(at(0.8), at(0.81))).toBe(false);
     expect(batteryMoved(at(0.8), at(0.86))).toBe(true);
     expect(batteryMoved(at(0.8), at(0.8, 3))).toBe(true);
     expect(at(0.5, 3)).toEqual({ batteryLevel: 50, charging: true, discharging: false });
+  });
+
+  it("give no battery, controller or screen where the client gives none", () => {
+    const client = clientOf({});
+    expect(batteryOf(undefined)).toEqual({
+      batteryLevel: undefined,
+      charging: undefined,
+      discharging: undefined,
+    });
+    expect(externalController(client)).toEqual({});
+    expect(screenOf(client)).toEqual({});
   });
 
   it("answer the network as unknown, since nothing read here tells it", () => {

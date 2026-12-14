@@ -1,47 +1,27 @@
 // The client's collections: the ones it stores for the user and the one it keeps of the games
 // installed on this device, each with the apps it holds now.
 import type { LibraryList } from "@deck-shelves/core";
-import { itemsOf, positiveOf, textOf, tried } from "../../client/values";
-import { memberOf, methodOf } from "../shape";
-
-// The client builds its own collections a while after it starts, and reading one before that
-// throws inside its store.
-export const collectionsReady = (store: unknown): boolean =>
-  tried(() => {
-    const all = memberOf(store, "allAppsCollection") ?? memberOf(store, "allGamesCollection");
-    return memberOf(all, "apps") !== undefined;
-  }) === true;
+import type { Collection } from "@open-gaming-tools/steam";
+import type { Client } from "../../client/client";
+import { positiveOf } from "../../client/values";
 
 /** The apps a collection holds now, a dynamic one's included. */
-export function appIdsOf(collection: unknown): number[] {
-  const apps = memberOf(collection, "allApps") ?? memberOf(collection, "visibleApps");
-  const ids = itemsOf(apps).map((app) => positiveOf(memberOf(app, "appid") ?? app));
+export function appIdsOf(collection: Collection | undefined): number[] {
+  const ids = (collection?.appIds ?? collection?.visibleAppIds ?? []).map(positiveOf);
   return Array.from(new Set(ids.filter((id): id is number => id !== undefined)));
 }
 
-/** One of the client's own collections, by its id. */
-export const collectionOf = (store: unknown, id: string): unknown =>
-  tried(() => methodOf(store, "GetCollection")?.(id));
+const listOf = (collection: Collection): LibraryList => ({
+  id: collection.id,
+  name: collection.name ?? collection.id,
+  dynamic: collection.dynamic,
+  appIds: appIdsOf(collection),
+});
 
-function listOf(collection: unknown): LibraryList | undefined {
-  const id = textOf(memberOf(collection, "id"));
-  if (id === undefined) return undefined;
-  return {
-    id,
-    name: textOf(memberOf(collection, "displayName")) ?? id,
-    dynamic: memberOf(collection, "bIsDynamic") === true,
-    appIds: appIdsOf(collection),
-  };
-}
-
-/** The collections the client lists, each id once. */
-export function collectionsOf(store: unknown): LibraryList[] {
-  if (!collectionsReady(store)) return [];
-  const stored = itemsOf(memberOf(store, "m_mapCollectionsFromStorage"));
+/** The collections the client lists, each id once; none until the client has built its own. */
+export function collectionsOf(client: Pick<Client, "collections">): LibraryList[] {
   const lists = new Map<string, LibraryList>();
-  for (const collection of [...stored, memberOf(store, "localGamesCollection")]) {
-    const list = tried(() => listOf(collection));
-    if (list && !lists.has(list.id)) lists.set(list.id, list);
-  }
+  for (const collection of client.collections.collections())
+    if (!lists.has(collection.id)) lists.set(collection.id, listOf(collection));
   return Array.from(lists.values());
 }

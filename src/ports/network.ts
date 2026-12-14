@@ -12,9 +12,10 @@ import {
   type NetworkRequest,
   type NetworkResponse,
 } from "@deck-shelves/core";
+import type { Account } from "@open-gaming-tools/steam";
 import { held, numberOf, textOf, tried } from "../client/values";
 import { appIds, sessionWishlist } from "./session-wishlist";
-import { isObject, memberOf, methodOf } from "./shape";
+import { isObject, memberOf } from "./shape";
 
 const FAILURES: ReadonlySet<string> = new Set(["offline", "timed-out", "refused", "failed"]);
 const COUNTRY = /^[A-Za-z]{2}$/;
@@ -81,14 +82,12 @@ const twoLetters = (value: unknown): string | undefined => {
 };
 
 /** The store country: the session's cookie, then the signed-in user, then the client's own. */
-export function countryOf(scope: unknown, session: unknown): string | undefined {
+export function countryOf(scope: unknown, account: Account): string | undefined {
   const cookie = textOf(tried(() => memberOf(memberOf(scope, "document"), "cookie")));
-  const user = tried(() => methodOf(session, "GetCurrentUser")?.());
   return (
     twoLetters(cookie?.match(COOKIE_COUNTRY)?.[1]) ??
-    twoLetters(memberOf(user, "strCountryCode")) ??
-    twoLetters(memberOf(user, "strCountry")) ??
-    twoLetters(memberOf(scope, "g_strCountryCode"))
+    twoLetters(account.user()?.countryCode) ??
+    twoLetters(account.clientCountryCode())
   );
 }
 
@@ -98,8 +97,8 @@ export interface NetworkReach {
   readonly account: () => string | undefined;
   /** The client's global object: its fetch carries the session's cookies, its document the country's. */
   readonly scope: unknown;
-  /** The client's own state, which holds the signed-in user. */
-  readonly session: () => unknown;
+  /** The signed-in user and the client's own country. */
+  readonly session: Account;
   readonly log?: Logger;
 }
 
@@ -123,6 +122,6 @@ export function networkPort(reach: NetworkReach): NetworkPort {
       reach.log?.info("the wishlist is read by the backend", { reason: own.reason });
       return backendWishlist(reach);
     },
-    country: async () => countryOf(reach.scope, reach.session()),
+    country: async () => countryOf(reach.scope, reach.session),
   };
 }

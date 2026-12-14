@@ -1,10 +1,11 @@
 // What the Diagnostics says of the place the plugin runs in: the client's version and channel, the
 // themes, the loader's plugins, which parties run and the backend's core. Read when the section
 // opens or is refreshed, when its text is copied and when a report is made, never on a timer.
+import type { SystemInfo } from "@open-gaming-tools/steam";
 import english from "../../texts/en-US.json";
-import { itemsOf, numberOf, textOf } from "../client/values";
+import { itemsOf, textOf } from "../client/values";
 import type { BackendVersions } from "../ports/backend";
-import { memberOf, methodOf } from "../ports/shape";
+import { memberOf } from "../ports/shape";
 import {
   PARTIES,
   PARTY_TEXTS,
@@ -31,23 +32,21 @@ export interface Readings {
 
 export interface ReadingsReach {
   readonly seen: () => Seen;
-  /** The client's scripting object. */
-  readonly steam: () => unknown;
+  /** The system and the client's versions. */
+  readonly system: () => Promise<SystemInfo | undefined>;
   readonly call: (method: string) => Promise<unknown> | undefined;
   readonly versions: () => BackendVersions;
 }
 
-// A call into the client or the backend may throw, reject or answer anything.
+// A call into the backend may throw, reject or answer anything.
 const answer = (ask: (() => unknown) | undefined): Promise<unknown> =>
   Promise.resolve()
     .then(() => ask?.())
     .catch(() => undefined);
 
 // The client names its version one of these ways, by build.
-const VERSIONS = ["sSteamUIVersion", "nSteamVersion", "sClientVersion"];
-const shown = (value: unknown) => textOf(value) ?? numberOf(value)?.toString();
-const versionIn = (info: unknown) =>
-  VERSIONS.map((name) => shown(memberOf(info, name))).find((value) => value !== undefined);
+const versionIn = (info: SystemInfo | undefined) =>
+  info?.steamUiVersion ?? info?.steamVersion?.toString() ?? info?.clientVersion;
 
 // The backend reads the beta the client joined from its install; none means the stable client.
 // The system's own branch says nothing of the client's.
@@ -72,9 +71,8 @@ async function themeLine(reach: ReadingsReach, seen: Seen): Promise<string> {
 
 async function read(reach: ReadingsReach): Promise<Readings> {
   const seen = reach.seen();
-  const steam = reach.steam();
   const [info, channel, theme] = await Promise.all([
-    answer(methodOf(memberOf(steam, "System"), "GetSystemInfo")),
+    reach.system(),
     answer(() => reach.call("get_client_channel")),
     themeLine(reach, seen),
   ]);

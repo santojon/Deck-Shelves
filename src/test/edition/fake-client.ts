@@ -64,7 +64,6 @@ export function fakeClient(options: FakeClientOptions = {}) {
   const roaming = new Map<string, string>();
   const details = new Map<number, unknown>();
   const descriptions = new Map<number, unknown>();
-  const assets = new Map<number, unknown>();
   const tagNames = new Map<unknown, string>();
   const downloads: unknown[] = [];
   const shots = given.screenshots;
@@ -124,7 +123,6 @@ export function fakeClient(options: FakeClientOptions = {}) {
     },
     appDetailsStore: {
       m_mapAppData: details,
-      GetAppDetails: (id: number) => assets.get(id),
       RequestDescriptionsData: records("RequestDescriptionsData"),
       GetDescriptions: (id: number) => descriptions.get(id),
     },
@@ -174,7 +172,6 @@ export function fakeClient(options: FakeClientOptions = {}) {
     roaming,
     details,
     descriptions,
-    assets,
     tagNames,
     downloads,
     asked,

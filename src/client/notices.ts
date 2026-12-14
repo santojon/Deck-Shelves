@@ -1,22 +1,6 @@
-// Notices the client sends: a registration with one of its objects, and the listeners a binding
-// tells in turn.
+// The listeners a binding tells in turn, and a burst of notices told as one.
 import type { Logger } from "@deck-shelves/core";
-import { guarded, methodOf } from "../ports/shape";
-
-/**
- * Registers with the client through `owner[name]`; the answer takes the registration off. A
- * client without that call registers nothing.
- */
-export function registered(
-  log: Logger,
-  owner: unknown,
-  name: string,
-  ...args: unknown[]
-): () => void {
-  const handle = guarded(log, `the client refused ${name}`, () => methodOf(owner, name)?.(...args));
-  return () =>
-    void guarded(log, `${name} was not taken off`, () => methodOf(handle, "unregister")?.());
-}
+import { guarded } from "../ports/shape";
 
 /** The listeners of one notice. One that throws is logged and stops nobody else. */
 export function listeners<T>(log: Logger) {

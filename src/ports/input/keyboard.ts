@@ -4,7 +4,7 @@
 import type { Logger, OnScreenKeyboard } from "@deck-shelves/core";
 import type { Client } from "../../client/client";
 import { isField } from "../../client/focus";
-import { mainWindowOf } from "../../client/windows";
+import { controlsOf } from "../../client/windows";
 import { guarded, isObject, memberOf, methodOf } from "../shape";
 
 type Call = readonly [string, ...unknown[]];
@@ -24,7 +24,7 @@ const HIDES: readonly Call[] = [
 // window.
 function inputsOf(client: Client): object[] {
   const own = memberOf(client.steam, "Input");
-  const main = memberOf(memberOf(mainWindowOf(client)?.view, "SteamClient"), "Input");
+  const main = memberOf(memberOf(client.main.view(), "SteamClient"), "Input");
   const found = [own, main].filter(isObject);
   return found.filter((input, at) => found.indexOf(input) === at);
 }
@@ -41,7 +41,7 @@ const answers = (log: Logger) => (call: { name: string; run: () => unknown }) =>
   guarded(log, `the client refused ${call.name}`, call.run) !== undefined;
 
 // The keyboard the controller interface's window shows for its focused field, in any window.
-const managerOf = (client: Client) => mainWindowOf(client)?.keyboard;
+const managerOf = (client: Client) => controlsOf(client)?.keyboard;
 
 const isElement = (value: unknown): value is HTMLElement =>
   isObject(value) && typeof memberOf(value, "addEventListener") === "function";
@@ -59,7 +59,7 @@ function showFor(client: Client, log: Logger, field: HTMLElement): boolean {
 }
 
 function hide(client: Client, log: Logger): void {
-  const active = mainWindowOf(client)?.view.document.activeElement ?? null;
+  const active = client.main.view()?.document.activeElement ?? null;
   if (isField(active)) active.blur();
   const hidden = methodOf(managerOf(client), "SetVirtualKeyboardHidden");
   if (hidden) guarded(log, "the keyboard stayed", hidden);

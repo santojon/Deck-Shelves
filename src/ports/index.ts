@@ -7,7 +7,6 @@ import { type HostUiPort, isShRoot } from "@shelveslabs/ui";
 import React from "react";
 import { clientOf } from "../client/client";
 import { moveTo } from "../client/focus";
-import { mainWindowOf } from "../client/windows";
 import { GITHUB_RELEASES } from "../constants";
 import { accountPort } from "./account";
 import { appMenuPort } from "./app-menu";
@@ -87,7 +86,7 @@ export function bindings(
   ];
   const ui = uiPort(React, sources, log);
   const navigation = pageMovesOf(client, lent.library);
-  const account = accountPort(client, log);
+  const account = accountPort(client);
   // Every call waits until the backend's core is the bundle's.
   const checked = checkedBackend(backendPort(loader.call), CORE_VERSION, log);
   const backend = checked.port;
@@ -153,7 +152,13 @@ export function bindings(
     log,
   );
   const appMenu = appMenuPort(
-    { library: lent.library, places, apps: client.apps, home: home.reach, rebuilt: home.rebuilt },
+    {
+      library: lent.library,
+      places,
+      apps: client.appStore,
+      home: home.reach,
+      rebuilt: home.rebuilt,
+    },
     log,
   );
   const notifications = notificationsPort({ lent }, log);
@@ -205,7 +210,7 @@ export function bindings(
     recents: recents.port,
     appMenu: appMenu.port,
     navigation: navigationPort({ client, navigation, focus: home.focus }, log),
-    roamingStorage: roamingStoragePort(memberOf(client.steam, "RoamingStorage")),
+    roamingStorage: roamingStoragePort(client.roaming, memberOf(client.steam, "RoamingStorage")),
     earlierRecords: earlierRecordsPort(),
     hostPage: hostPagePort(client.steam, GITHUB_RELEASES, log),
     coexistence: coexistencePort(scope, record, log),
@@ -213,7 +218,7 @@ export function bindings(
       call: backend.call,
       account: account.current,
       scope,
-      session: () => client.session,
+      session: client.account,
       log,
     }),
     sidecar: column.port,
@@ -228,7 +233,7 @@ export function bindings(
       ...panel.tab,
       activation,
       reach: {
-        page: () => mainWindowOf(client)?.view.document,
+        page: () => client.main.view()?.document,
         library: lent.library,
         scope,
         storage: deviceStorage(),

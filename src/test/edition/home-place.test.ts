@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { createClientTexts } from "@open-gaming-tools/steam";
 import { afterEach, describe, expect, it } from "vitest";
 import { labelsOf, sitsAt, spotIn } from "../../ports/home/place";
 import { type FakeHome, fakeHome, TEXTS } from "./fake-home";
@@ -9,10 +10,14 @@ const ENGLISH: Record<string, string> = {
 };
 
 // The client's texts: the user's language, and English to fall back to.
-const texts = {
-  LocalizeString: (token: string) => (TEXTS as Record<string, string>)[token] ?? null,
-  LocalizeStringFromFallback: (token: string) => ENGLISH[token] ?? token,
-};
+const texts = createClientTexts({
+  global: {
+    LocalizationManager: {
+      LocalizeString: (token: string) => (TEXTS as Record<string, string>)[token] ?? null,
+      LocalizeStringFromFallback: (token: string) => ENGLISH[token] ?? token,
+    },
+  },
+});
 const labels = labelsOf(texts);
 
 let open: FakeHome[] = [];
@@ -101,7 +106,7 @@ describe("the area's place on the Home", () => {
 
   it("is nowhere while the client has given no name", () => {
     const h = home();
-    expect(spotIn(h.page, undefined, labelsOf({}))).toBeUndefined();
+    expect(spotIn(h.page, undefined, labelsOf(createClientTexts({ global: {} })))).toBeUndefined();
   });
 
   it("counts a root right after the row's block, or right before the tabs', as in place", () => {

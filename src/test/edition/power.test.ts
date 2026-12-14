@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import type { AppEvent, AppEventsPort } from "@deck-shelves/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientOf } from "../../client/client";
@@ -18,7 +19,10 @@ function place(running: number[] = []) {
   const windows = {
     RunningApps: running.map((appid) => ({ appid })),
     WindowStore: {
-      GamepadUIMainWindowInstance: { BrowserWindow: { document: {} }, m_history: router },
+      GamepadUIMainWindowInstance: {
+        BrowserWindow: { document: document.implementation.createHTMLDocument("main") },
+        m_history: router,
+      },
     },
   };
   const appEvents: AppEventsPort = {
@@ -147,6 +151,43 @@ describe("the edition's power guard", () => {
     expect(guard.clear()).toBe(true);
     vi.advanceTimersByTime(1_000);
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("hears the router of a window the client made anew, and no longer the old one's", () => {
+    const { at, guard } = guarded();
+    const told = vi.fn();
+    guard.subscribe(told);
+    const moves = new Set<() => void>();
+    at.windows.WindowStore.GamepadUIMainWindowInstance = {
+      BrowserWindow: { document: document.implementation.createHTMLDocument("again") },
+      m_history: {
+        location: { pathname: "/library/home" },
+        listen(listener: () => void) {
+          moves.add(listener);
+          return () => moves.delete(listener);
+        },
+      },
+    };
+    guard.check();
+    expect(moves.size).toBe(1);
+    expect(at.listening()).toBe(1);
+    at.start(10);
+    at.windows.RunningApps = [];
+    for (const move of [...moves]) move();
+    expect(guard.clear()).toBe(true);
+    expect(told).toHaveBeenCalledTimes(2);
+  });
+
+  it("hears the router the window is given after the guard began", () => {
+    const at = place();
+    const main: Record<string, unknown> = at.windows.WindowStore.GamepadUIMainWindowInstance;
+    const router = main.m_history;
+    delete main.m_history;
+    const { guard } = guarded(at);
+    expect(at.listening()).toBe(1);
+    main.m_history = router;
+    guard.check();
+    expect(at.listening()).toBe(2);
   });
 
   it("logs a poll that fails once, and once more when it works again", async () => {

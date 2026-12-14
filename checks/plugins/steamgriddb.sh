@@ -23,7 +23,7 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq "buildImageCandidates\|imageCandidates\|portrait.*hero\|library_capsule.*library_600" "$src" 2>/dev/null; then
+  if grep -rq "buildImageCandidates\|imageCandidates\|portrait.*hero\|library_capsule.*library_600\|capsuleFile.*library_600" "$src" 2>/dev/null; then
     echo "  ✅ Multiple image candidates per app (resilient to art replacements)"
     ((pass++))
   else
@@ -31,7 +31,7 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq "library_capsule\|libraryCapsule\|vertical_capsule" "$src" 2>/dev/null; then
+  if grep -rq "library_capsule\|libraryCapsule\|capsuleFile\|vertical_capsule" "$src" 2>/dev/null; then
     echo "  ✅ Reads library_capsule from AppOverview (picks up SteamGridDB changes)"
     ((pass++))
   else

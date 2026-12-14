@@ -2,10 +2,9 @@
 // page is dark. A poll held runs at once when let go if its time came meanwhile; one that fails is
 // logged once, and once more when it works again.
 import type { AppEvent, AppEventsPort, Logger } from "@deck-shelves/core";
-import type { RunningApp } from "@open-gaming-tools/steam";
+import type { MainWindow, RunningApp } from "@open-gaming-tools/steam";
 import type { Client } from "../client/client";
 import { listeners } from "../client/notices";
-import { mainWindowOf, routeNotices } from "../client/windows";
 
 export interface PowerGuard {
   /** Whether a game runs: the client lists one, and its start was heard or it ran before. */
@@ -32,7 +31,8 @@ interface Poll {
 }
 
 interface Guard {
-  readonly client: Pick<Client, "windows">;
+  /** The controller interface's window, heard by the guard alone. */
+  readonly main: MainWindow;
   readonly running: () => readonly RunningApp[];
   readonly log: Logger;
   readonly told: ReturnType<typeof listeners<void>>;
@@ -43,8 +43,8 @@ interface Guard {
   inherited: boolean;
   asleep: boolean;
   wasClear: boolean;
-  /** The router whose moves are heard, and what stops hearing it. */
-  router: unknown;
+  /** The window whose router's moves are heard, and what stops hearing it. */
+  view: Window | undefined;
   unroute: () => void;
 }
 
@@ -94,13 +94,14 @@ function tick(g: Guard, p: Poll): void {
   void runOnce(g, p);
 }
 
-// The client may move to a new window: its router is the one heard.
+// The client may move to a new window, or give the window its router later: the router the window
+// has now is the one heard.
 function follow(g: Guard): void {
-  const router = mainWindowOf(g.client)?.router;
-  if (router === g.router) return;
+  const view = g.main.report().history ? g.main.view() : undefined;
+  if (view === g.view) return;
   g.unroute();
-  g.router = router;
-  g.unroute = routeNotices(router, () => settle(g), g.log);
+  g.view = view;
+  g.unroute = view ? g.main.subscribe(() => settle(g)) : () => {};
 }
 
 function settle(g: Guard): void {
@@ -122,14 +123,14 @@ function note(g: Guard, event: AppEvent): void {
 }
 
 export function powerGuard(from: {
-  readonly client: Pick<Client, "windows">;
+  readonly client: Pick<Client, "mainWindow">;
   readonly appEvents: AppEventsPort;
   /** The apps the client lists as running, less the ones whose stop was heard. */
   readonly running: () => readonly RunningApp[];
   readonly log: Logger;
 }): PowerGuard {
   const g: Guard = {
-    client: from.client,
+    main: from.client.mainWindow(),
     running: from.running,
     log: from.log,
     told: listeners<void>(from.log),
@@ -138,7 +139,7 @@ export function powerGuard(from: {
     inherited: from.running().length > 0,
     asleep: false,
     wasClear: true,
-    router: undefined,
+    view: undefined,
     unroute: () => {},
   };
   g.wasClear = clear(g);

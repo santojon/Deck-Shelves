@@ -1,10 +1,10 @@
 // What the user's friends play, from the client's own list of them. It is read when asked and
 // kept for a while; while a shelf on show reads it, the library reads it again on a timer.
 import type { FriendInApp, FriendsActivity } from "@deck-shelves/core";
+import type { Friend } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
-import { itemsOf, positiveOf, textOf, tried } from "../../client/values";
+import { positiveOf, textOf } from "../../client/values";
 import { STEAM_AVATARS_BASE } from "../../constants";
-import { memberOf } from "../shape";
 
 const KEPT_MS = 90_000;
 const RECENT_DAYS = 14;
@@ -23,21 +23,21 @@ interface Sighting {
   readonly now: boolean;
 }
 
-function friendOf(entry: unknown): FriendInApp {
-  const hash = textOf(memberOf(memberOf(entry, "m_persona"), "m_strAvatarHash"));
+function friendOf(entry: Friend): FriendInApp {
+  const hash = textOf(entry.avatarHash);
   return hash === undefined ? {} : { avatar: `${STEAM_AVATARS_BASE}/${hash}_medium.jpg` };
 }
 
 // The app a friend was last seen in counts for two weeks; with no time kept, it still counts.
-function lastSeen(entry: unknown, cutoff: number): number | undefined {
-  const at = positiveOf(memberOf(entry, "m_dtLastSeenPlaying"));
+function lastSeen(entry: Friend, cutoff: number): number | undefined {
+  const at = positiveOf(entry.lastSeenPlaying);
   const stale = at !== undefined && at < cutoff;
-  return stale ? undefined : positiveOf(memberOf(entry, "m_nAppIDLastSeenPlaying"));
+  return stale ? undefined : positiveOf(entry.lastSeenPlayingAppId);
 }
 
-function sightings(entry: unknown, cutoff: number): Sighting[] {
+function sightings(entry: Friend, cutoff: number): Sighting[] {
   const friend = friendOf(entry);
-  const playing = positiveOf(memberOf(memberOf(entry, "m_persona"), "m_unGamePlayedAppID"));
+  const playing = positiveOf(entry.playingAppId);
   const apps = Array.from(new Set([playing, lastSeen(entry, cutoff)])).flatMap((id) => id ?? []);
   return apps.map((appId) => ({ appId, friend, now: appId === playing }));
 }
@@ -48,9 +48,9 @@ function byApp(seen: readonly Sighting[]): Map<number, FriendInApp[]> {
   return friends;
 }
 
-function read(friends: unknown, nowMs: number): Read {
+function read(friends: readonly Friend[], nowMs: number): Read {
   const cutoff = nowMs / 1000 - RECENT_DAYS * DAY_S;
-  const seen = itemsOf(friends).flatMap((entry) => sightings(entry, cutoff));
+  const seen = friends.flatMap((entry) => sightings(entry, cutoff));
   const now = byApp(seen.filter((sighting) => sighting.now));
   const recently = byApp(seen);
   const playingNow = Object.fromEntries(Array.from(now, ([appId, list]) => [appId, list.length]));
@@ -77,7 +77,7 @@ export function friendsOf(client: Pick<Client, "friends">) {
   let kept = NOBODY;
   let until = Number.NEGATIVE_INFINITY;
   const readNow = (): Read | undefined => {
-    const friends = tried(() => memberOf(client.friends, "allFriends"));
+    const friends = client.friends.friends();
     // A client that has not made its list yet is asked again on the next read.
     if (friends === undefined) return undefined;
     kept = read(friends, Date.now());

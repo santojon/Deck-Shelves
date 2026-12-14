@@ -2,10 +2,9 @@
 // a time: the details that name its developers and publishers, and the user's achievements in it;
 // and the friends' activity, read again every 90 s. All of it waits while a game runs.
 import type { LibraryApp } from "@deck-shelves/core";
+import type { AppAchievement } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
-import { itemsOf, tried } from "../../client/values";
 import type { PowerGuard } from "../power";
-import { memberOf, methodOf } from "../shape";
 
 const DETAILS = ["game.developers", "game.publishers"];
 const ACHIEVEMENTS = ["game.achievementPercent", "game.achievementsUnlocked"];
@@ -51,10 +50,9 @@ function within<T>(work: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([work, late]).finally(() => clearTimeout(timer));
 }
 
-function countsOf(result: unknown, at: number): Achieved {
-  const list = itemsOf(memberOf(memberOf(result, "data"), "rgAchievements"));
-  const unlocked = list.filter((one) => memberOf(one, "bAchieved") === true).length;
-  return { unlocked, total: list.length, at };
+function countsOf(list: readonly AppAchievement[] | undefined, at: number): Achieved {
+  const all = list ?? [];
+  return { unlocked: all.filter((one) => one.achieved).length, total: all.length, at };
 }
 
 /** The work of one kind: a step at a time while it has something left, held while a game runs. */
@@ -87,19 +85,17 @@ export function inUse(from: InUseSources) {
   let fields: ReadonlySet<string> = new Set();
   let stopFriends: (() => void) | undefined;
 
-  // The client makes its stores as it starts: each is looked up when it is used.
-  const achievementsOf = () =>
-    methodOf(memberOf(from.client.steam, "Apps"), "GetMyAchievementsForApp");
+  const { apps, appDetails } = from.client;
   const wanted = (app: LibraryApp) => steamGame(app) && !app.developers && !asked.has(app.appId);
 
   async function detailsStep(): Promise<boolean> {
-    const request = methodOf(from.client.appDetails, "RequestAppDetails");
     const missing = from.apps().filter(wanted);
     const asking = missing.slice(0, DETAILS_AT_ONCE).map((app) => app.appId);
-    if (!request || asking.length === 0) return false;
+    // The client makes its stores as it starts: whether it can be asked is looked at each step.
+    if (!appDetails.report().detailsRequest || asking.length === 0) return false;
     for (const appId of asking) asked.add(appId);
     await within(
-      Promise.all(asking.map((appId) => Promise.resolve(tried(() => request(appId))))),
+      Promise.all(asking.map((appId) => appDetails.requestDetails(appId))),
       STEP_WITHIN_MS,
     );
     from.loaded(asking);
@@ -112,20 +108,18 @@ export function inUse(from: InUseSources) {
     return !known || (app.lastPlayed ?? 0) > known.at;
   };
 
-  async function readAchievements(read: (id: string) => unknown, appId: number): Promise<void> {
-    const result = await Promise.resolve(tried(() => read(String(appId))));
-    achieved.set(appId, countsOf(result, Date.now()));
+  async function readAchievements(appId: number): Promise<void> {
+    achieved.set(appId, countsOf(await apps.achievements(appId), Date.now()));
   }
 
   async function achievementsStep(): Promise<boolean> {
-    const read = achievementsOf();
     const played = from.apps().filter((app) => steamGame(app) && (app.playtimeMinutes ?? 0) > 0);
     const todo = played
       .filter(stale)
       .slice(0, ACHIEVEMENTS_AT_ONCE)
       .map((app) => app.appId);
-    if (!read || todo.length === 0) return false;
-    const each = todo.map((appId) => readAchievements(read, appId));
+    if (!apps.report().achievements || todo.length === 0) return false;
+    const each = todo.map((appId) => readAchievements(appId));
     await within(Promise.all(each), STEP_WITHIN_MS);
     from.loaded(todo);
     return true;

@@ -2,15 +2,16 @@
 // tells of it, the collections with their apps, and what the client and the plugin's backend know
 // of an app besides. The listing is read again only after something says it changed.
 import type { AppArt, LibraryApp, LibraryList, LibraryPort, Logger } from "@deck-shelves/core";
+import type { AppOverview, ClientTexts } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
-import { listeners, registered, throttled } from "../../client/notices";
-import { itemsOf, positiveOf, textOf, tried } from "../../client/values";
+import { listeners, throttled } from "../../client/notices";
+import { itemsOf, positiveOf, textOf } from "../../client/values";
 import type { PageMoves } from "../navigation";
-import { guarded, isObject, memberOf, methodOf } from "../shape";
+import { guarded } from "../shape";
 import { appOf, type Listing } from "./app";
 import { artOf } from "./art";
 import { type Folder, kept, NOWHERE, type Placement, placement, shortcutTags } from "./backend";
-import { appIdsOf, collectionOf, collectionsOf, collectionsReady } from "./collections";
+import { appIdsOf, collectionsOf } from "./collections";
 import { descriptionsOf } from "./descriptions";
 import { friendsOf } from "./friends";
 import { inUse } from "./in-use";
@@ -54,22 +55,17 @@ const RETRIES = 7;
 const FOLDERS_KEPT_MS = 5 * 60_000;
 const TAGS_KEPT_MS = 15 * 60_000;
 
-const appsOf = (client: Client) => memberOf(client.apps, "m_mapApps");
-
 // Without the collections' store, the apps being there is all there is to wait for.
 function listedYet(client: Client): boolean {
-  const apps = appsOf(client);
-  if (!isObject(apps)) return false;
-  return client.collections === undefined
-    ? itemsOf(apps).length > 0
-    : collectionsReady(client.collections);
+  const apps = client.apps.report();
+  if (!apps.store) return false;
+  return client.collections.report().store ? client.collections.ready() : apps.listed > 0;
 }
 
 // This device's queue holds what it has downloaded too, marked as completed.
-function downloading(downloads: unknown): Set<number> {
-  const queue = tried(() => methodOf(memberOf(downloads, "m_DownloadItems"), "get")?.("0"));
-  const waiting = itemsOf(queue).filter((item) => memberOf(item, "completed") !== true);
-  return new Set(waiting.flatMap((item) => positiveOf(memberOf(item, "appid")) ?? []));
+function downloading(client: Pick<Client, "downloads">): Set<number> {
+  const waiting = client.downloads.items().filter((item) => item.completed !== true);
+  return new Set(waiting.flatMap((item) => positiveOf(item.appId) ?? []));
 }
 
 // An app's storage is its folder's kind: a memory card is an external drive like any other.
@@ -95,8 +91,6 @@ interface Beside {
 
 function listingOf(from: LibrarySources, collections: readonly LibraryList[], more: Beside): Listing {
   const { client } = from;
-  const isHidden = methodOf(client.collections, "BIsHidden");
-  const details = methodOf(memberOf(client.appDetails, "m_mapAppData"), "get");
   const launchers = launchersOf(collections);
   const [placed, tags] = [more.placed(), more.tags()];
   // Only a shortcut has a launcher and tags of its own.
@@ -107,11 +101,11 @@ function listingOf(from: LibrarySources, collections: readonly LibraryList[], mo
   });
   return {
     desktop: from.desktop,
-    favorites: new Set(appIdsOf(collectionOf(client.collections, "favorite"))),
-    downloading: downloading(client.downloads),
+    favorites: new Set(appIdsOf(client.collections.collection("favorite"))),
+    downloading: downloading(client),
     // The overview takes a while to say that a game was hidden; the collections know at once.
-    hidden: (appId) => tried(() => isHidden?.(appId)) === true,
-    details: (appId) => details?.(appId),
+    hidden: (appId) => client.collections.hidden(appId) === true,
+    details: (appId) => client.appDetails.details(appId),
     store: more.store,
     beside: (appId, shortcut) => ({
       ...placedIn(placed, appId),
@@ -122,18 +116,18 @@ function listingOf(from: LibrarySources, collections: readonly LibraryList[], mo
 }
 
 // One overview at a time, so one the client changed the shape of costs only itself.
-function appOrFailure(raw: unknown, listing: Listing): LibraryApp | "failed" | undefined {
+function appOrFailure(overview: AppOverview, listing: Listing): LibraryApp | "failed" | undefined {
   try {
-    return appOf(raw, listing);
+    return appOf(overview, listing);
   } catch {
     return "failed";
   }
 }
 
 function read(from: LibrarySources, more: Beside, log: Logger): Listed {
-  const collections = collectionsOf(from.client.collections);
+  const collections = collectionsOf(from.client);
   const listing = listingOf(from, collections, more);
-  const answers = itemsOf(appsOf(from.client)).map((raw) => appOrFailure(raw, listing));
+  const answers = from.client.apps.overviews().map((overview) => appOrFailure(overview, listing));
   const failed = answers.filter((answer) => answer === "failed").length;
   if (failed > 0) log.warn("some of the client's apps could not be read", { count: failed });
   return {
@@ -142,19 +136,8 @@ function read(from: LibrarySources, more: Beside, log: Logger): Listed {
   };
 }
 
-// The collections' store tells its own changes where it has a way to.
-function followCollections(store: unknown, changed: () => void, log: Logger): () => void {
-  const on = methodOf(store, "on");
-  if (!on) return () => {};
-  guarded(log, "the collections' changes are not heard", () => on("change", changed));
-  return () =>
-    void guarded(log, "the collections' changes are still heard", () =>
-      methodOf(store, "off")?.("change", changed),
-    );
-}
-
 // A card with no name of its own takes the client's text for one.
-const namedBy = (texts: unknown) => (folder: Folder) => ({
+const namedBy = (texts: ClientTexts) => (folder: Folder) => ({
   id: folder.id,
   name: folder.card && !folder.named ? (memoryCardName(texts) ?? folder.name) : folder.name,
   kind: folder.kind,
@@ -197,7 +180,7 @@ function asked(
     quickAction: quickActionOf(client, open.openApp),
     folders: async () => (await placement(call)).folders.map(namedBy(client.texts)),
     featureNames: () => featureNamesOf(client.texts),
-    recent: async () => recentOf(client.collections),
+    recent: async () => recentOf(client),
     ...(shots ? { screenshots: shots } : {}),
     screenshotsAllowed: screenshotsAllowedOf(client),
   };
@@ -245,7 +228,7 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     : undefined;
   const placed = kept(() => placement(from.call), FOLDERS_KEPT_MS, outdated, NOWHERE);
   const more: Beside = {
-    store: storeFieldsOf(from.client),
+    store: storeFieldsOf(from.client.apps),
     placed,
     tags: kept(() => shortcutTags(from.call, from.account()), TAGS_KEPT_MS, outdated, {}),
     loaded: (appId) => loading?.achievements(appId) ?? {},
@@ -278,8 +261,8 @@ export function libraryPort(from: LibrarySources, log: Logger) {
   };
 
   const stops = [
-    registered(log, memberOf(from.client.steam, "Apps"), "RegisterForAppOverviewChanges", noticed),
-    followCollections(from.client.collections, noticed, log),
+    from.client.apps.subscribe(noticed),
+    from.client.collections.subscribe(noticed),
     () => changed.stop(),
     () => clearTimeout(retry),
     () => loading?.stop(),

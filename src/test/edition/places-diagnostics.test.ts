@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from "node:fs";
+import { createSystemInfo } from "@open-gaming-tools/steam";
 import { act, createElement, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +46,7 @@ function readings(given: Given) {
   );
   const read = readingsOf({
     seen: () => seenIn(scope, pages),
-    steam: () => given.steam,
+    system: () => createSystemInfo({ global: { SteamClient: given.steam } }).info(),
     call,
     versions: () => given.versions ?? MATCHED,
   });

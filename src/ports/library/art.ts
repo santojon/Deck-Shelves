@@ -1,10 +1,10 @@
 // Where an app's art loads from: the user's own image first, then the client's copy, then the
 // store's. The core tries each kind's addresses in the order given.
 import type { AppArt } from "@deck-shelves/core";
+import type { AppAssets } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
-import { numberOf, textOf, tried } from "../../client/values";
+import { textOf } from "../../client/values";
 import { STEAM_CDN_AKAMAI, STEAM_CDN_CLOUDFLARE } from "../../constants";
-import { memberOf, methodOf } from "../shape";
 
 const CLIENT = "https://steamloopback.host";
 
@@ -14,23 +14,19 @@ interface Files {
   /** The client's cache version of the app's files, which changes when it downloads them again. */
   readonly version: string | undefined;
   /** The file names the client's details give, where they differ from the usual ones. */
-  readonly named: unknown;
+  readonly named: AppAssets | undefined;
   readonly portrait: string;
   readonly iconHash: string | undefined;
 }
 
-// The client keeps the version as a text or as a number.
-const versionOf = (value: unknown) => textOf(value) ?? numberOf(value)?.toString();
-
 function filesOf(client: Client, appId: number): Files {
-  const overview = tried(() => methodOf(client.apps, "GetAppOverviewByAppID")?.(appId));
-  const details = tried(() => methodOf(client.appDetails, "GetAppDetails")?.(appId));
+  const overview = client.apps.overview(appId);
   return {
     appId,
-    version: versionOf(memberOf(overview, "local_cache_version")),
-    named: memberOf(details, "libraryAssets"),
-    portrait: textOf(memberOf(overview, "library_capsule_filename")) ?? "library_600x900.jpg",
-    iconHash: textOf(memberOf(overview, "icon_hash")),
+    version: textOf(overview?.cacheVersion),
+    named: client.appDetails.details(appId)?.assets,
+    portrait: textOf(overview?.capsuleFile) ?? "library_600x900.jpg",
+    iconHash: textOf(overview?.iconHash),
   };
 }
 
@@ -51,9 +47,9 @@ const unique = (addresses: readonly string[]) => Array.from(new Set(addresses));
 
 // The client's copies of a file under the name its details give and under the usual one; none
 // without a cache version, which an app the client never downloaded art for lacks.
-function copies(files: Files, key: string, usual: string, revision: number): string[] {
+function copies(files: Files, key: keyof AppAssets, usual: string, revision: number): string[] {
   if (files.version === undefined) return [];
-  const named = textOf(memberOf(files.named, key)) ?? usual;
+  const named = textOf(files.named?.[key]) ?? usual;
   return [cached(files, named, revision), cached(files, usual, revision)];
 }
 
@@ -75,13 +71,13 @@ function portrait(files: Files, revision: number): string[] {
 
 function header(files: Files, revision: number): string[] {
   const { appId } = files;
-  const local = copies(files, "strHeaderImage", "library_header.jpg", revision);
+  const local = copies(files, "header", "library_header.jpg", revision);
   return [
     own(`${appId}.png`, revision),
     own(`${appId}.jpg`, revision),
     ...local,
     ...(local.length > 0 ? [cached(files, "header.jpg", revision)] : []),
-    ...copies(files, "strHeroImage", "library_hero.jpg", revision).slice(0, 1),
+    ...copies(files, "hero", "library_hero.jpg", revision).slice(0, 1),
     store(appId, "header.jpg"),
     store(appId, "library_header.jpg"),
     mirror(appId, "header.jpg"),
@@ -94,7 +90,7 @@ function hero(files: Files, revision: number): string[] {
   return [
     own(`${appId}_hero.png`, revision),
     own(`${appId}_hero.jpg`, revision),
-    ...copies(files, "strHeroImage", "library_hero.jpg", revision).slice(0, 1),
+    ...copies(files, "hero", "library_hero.jpg", revision).slice(0, 1),
     store(appId, "library_hero.jpg"),
     mirror(appId, "library_hero.jpg"),
   ];
@@ -104,7 +100,7 @@ function logo(files: Files, revision: number): string[] {
   const { appId } = files;
   return [
     own(`${appId}_logo.png`, revision),
-    ...copies(files, "strLogoImage", "logo.png", revision),
+    ...copies(files, "logo", "logo.png", revision),
     store(appId, "logo.png"),
   ];
 }

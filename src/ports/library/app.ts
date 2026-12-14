@@ -1,17 +1,8 @@
 // One app as the core lists it, read off the client's own overview of it. What the overview does
 // not hold is left out, never written as zero or false.
 import type { LibraryApp } from "@deck-shelves/core";
-import {
-  flagOf,
-  held,
-  itemsOf,
-  numberOf,
-  positiveOf,
-  textOf,
-  timeOf,
-  tried,
-} from "../../client/values";
-import { memberOf, methodOf } from "../shape";
+import type { AppCopy, AppDetails, AppOverview } from "@open-gaming-tools/steam";
+import { held, numberOf, positiveOf, textOf, timeOf } from "../../client/values";
 
 /** What an overview does not tell by itself, read once for a whole listing. */
 export interface Listing {
@@ -22,9 +13,9 @@ export interface Listing {
   readonly downloading: ReadonlySet<number>;
   hidden(appId: number): boolean;
   /** The app's details, when the client has loaded them. */
-  details(appId: number): unknown;
+  details(appId: number): AppDetails | undefined;
   /** What the store says of an overview. */
-  store(raw: unknown): Partial<LibraryApp>;
+  store(overview: AppOverview): Partial<LibraryApp>;
   /** What only the backend and the collections tell of an app. */
   beside(appId: number, shortcut: boolean): Partial<LibraryApp>;
 }
@@ -55,57 +46,50 @@ const CONTROLLER = ["none", "partial", "full"];
 const READY_TO_LAUNCH = 11;
 // Updating, update paused, queued, required and failed.
 const UPDATE_WAITING = new Set([6, 18, 19, 20, 39]);
-const CLOUD_FLAGS = ["bCloudAvailable", "cloud_available", "b_cloud_available"];
 
-function kindOf(type: unknown): string | undefined {
-  const known = numberOf(type);
-  return known === undefined ? undefined : (KINDS[known] ?? "tool");
+function kindOf(type: number | undefined): string | undefined {
+  return type === undefined ? undefined : (KINDS[type] ?? "tool");
 }
 
 /** The copies of an app the client knows: this device's, and the account's other devices'. */
 interface Copies {
-  readonly here: readonly unknown[];
-  readonly local: unknown;
-  readonly others: readonly unknown[];
+  readonly here: readonly AppCopy[];
+  readonly local: AppCopy | undefined;
+  readonly others: readonly AppCopy[];
 }
 
-function copiesOf(raw: unknown): Copies {
-  const here = itemsOf(memberOf(raw, "per_client_data"));
-  const local = here.find((copy) => String(memberOf(copy, "clientid")) === "0");
-  const remote = itemsOf(memberOf(raw, "remote_per_client_data"));
+function copiesOf(overview: AppOverview): Copies {
+  const here = overview.copies ?? [];
+  const local = here.find((copy) => copy.clientId === "0");
+  const remote = overview.remoteCopies ?? [];
   return { here, local, others: remote.length > 0 ? remote : here.filter((c) => c !== local) };
 }
 
-const statusOf = (copy: unknown) => numberOf(memberOf(copy, "display_status")) ?? 0;
+const statusOf = (copy: AppCopy | undefined) => copy?.displayStatus ?? 0;
 
-const copyInstalled = (copy: unknown) =>
-  flagOf(memberOf(copy, "installed")) ?? statusOf(copy) === READY_TO_LAUNCH;
+const copyInstalled = (copy: AppCopy) => copy.installed ?? statusOf(copy) === READY_TO_LAUNCH;
 
-// The client keeps the size as text.
-function sizeOf(raw: unknown): number | undefined {
-  const size = memberOf(raw, "size_on_disk");
-  return positiveOf(typeof size === "string" ? Number(size) : size);
-}
+const sizeOf = (overview: AppOverview) => positiveOf(overview.sizeOnDisk);
 
 // Another device's copy never counts: with copies listed, only this device's says.
-function storeAppInstalled(raw: unknown, copies: Copies): boolean | undefined {
+function storeAppInstalled(overview: AppOverview, copies: Copies): boolean | undefined {
   if (copies.here.length > 0) return copies.local !== undefined && copyInstalled(copies.local);
-  return flagOf(memberOf(raw, "installed")) ?? (sizeOf(raw) === undefined ? undefined : true);
+  return overview.installed ?? (sizeOf(overview) === undefined ? undefined : true);
 }
 
 // A shortcut has a copy only when a tool wrote its state there. Without one, taking space on the
 // disk or having been played on this device tells.
-function shortcutInstalled(raw: unknown, copies: Copies): boolean {
-  const said = flagOf(memberOf(copies.local, "installed"));
+function shortcutInstalled(overview: AppOverview, copies: Copies): boolean {
+  const said = copies.local?.installed;
   if (said !== undefined) return said;
-  const signs = [memberOf(raw, "size_on_disk"), memberOf(raw, "rt_last_time_locally_played")];
-  if (signs.some((sign) => sign !== undefined)) return signs.some((sign) => Number(sign) > 0);
-  return memberOf(raw, "installed") === true;
+  const signs = [overview.sizeOnDisk, overview.lastPlayedHere];
+  if (signs.some((sign) => sign !== undefined)) return signs.some((sign) => (sign ?? 0) > 0);
+  return overview.installed === true;
 }
 
-function updateWaits(copy: unknown): boolean {
-  const moving = ["bytes_to_download", "bytes_to_stage"].some(
-    (name) => positiveOf(memberOf(copy, name)) !== undefined,
+function updateWaits(copy: AppCopy): boolean {
+  const moving = [copy.bytesToDownload, copy.bytesToStage].some(
+    (bytes) => positiveOf(bytes) !== undefined,
   );
   return UPDATE_WAITING.has(statusOf(copy)) || moving;
 }
@@ -115,94 +99,95 @@ const installedElsewhere = (copies: Copies) =>
   copies.others.some((copy) => statusOf(copy) === READY_TO_LAUNCH);
 
 // An installed app can read as ready while its update still sits in this device's queue.
-function updatePending(shown: unknown, queued: boolean): boolean | undefined {
+function updatePending(shown: AppCopy | undefined, queued: boolean): boolean | undefined {
   if (shown === undefined) return queued || undefined;
   return updateWaits(shown) || queued;
 }
 
-const availableHere = (local: unknown, desktop: boolean) =>
-  flagOf(memberOf(local, "is_available_on_current_platform")) ?? (desktop ? false : undefined);
+const availableHere = (local: AppCopy | undefined, desktop: boolean) =>
+  local?.availableHere ?? (desktop ? false : undefined);
 
-function installState(raw: unknown, appId: number, shortcut: boolean, listing: Listing) {
-  const copies = copiesOf(raw);
+function installState(overview: AppOverview, shortcut: boolean, listing: Listing) {
+  const copies = copiesOf(overview);
   const shown = copies.local ?? copies.here[0];
-  const installed = shortcut ? shortcutInstalled(raw, copies) : storeAppInstalled(raw, copies);
+  const installed = shortcut
+    ? shortcutInstalled(overview, copies)
+    : storeAppInstalled(overview, copies);
+  const queued = installed === true && listing.downloading.has(overview.appId);
   return {
     installed,
     installedElsewhere: installedElsewhere(copies),
-    updatePending: updatePending(shown, installed === true && listing.downloading.has(appId)),
-    displayStatus: positiveOf(memberOf(shown, "display_status")),
+    updatePending: updatePending(shown, queued),
+    displayStatus: positiveOf(shown?.displayStatus),
     availableHere: availableHere(copies.local, listing.desktop),
   };
 }
 
 // The rating the client names for the device, else that device's two bits of the packed ratings.
-function ratingOf(raw: unknown, named: string | undefined, shift: number): string | undefined {
-  const own = named === undefined ? undefined : numberOf(memberOf(raw, named));
-  const packed = numberOf(memberOf(raw, "steam_hw_compat_category_packed"));
+function ratingOf(own: number | undefined, packed: number | undefined, shift: number) {
   const level = own ?? (packed === undefined ? undefined : (packed >> shift) & 3);
   return level === undefined ? undefined : RATINGS[level];
 }
 
-const ratings = (raw: unknown) => ({
-  deckCompatibility: ratingOf(raw, "steam_deck_compat_category", 0),
-  steamosCompatibility: ratingOf(raw, "steam_os_compat_category", 4),
-  machineCompatibility: ratingOf(raw, undefined, 6),
-  frameCompatibility: ratingOf(raw, undefined, 8),
-  controllerSupport: CONTROLLER[numberOf(memberOf(raw, "xbox_controller_support")) ?? -1],
+function ratings(overview: AppOverview) {
+  const packed = overview.compatibilityPacked;
+  return {
+    deckCompatibility: ratingOf(overview.deckCompatibility, packed, 0),
+    steamosCompatibility: ratingOf(overview.steamOsCompatibility, packed, 4),
+    machineCompatibility: ratingOf(undefined, packed, 6),
+    frameCompatibility: ratingOf(undefined, packed, 8),
+    controllerSupport: CONTROLLER[overview.controllerSupport ?? -1],
+  };
+}
+
+const times = (overview: AppOverview) => ({
+  playtimeMinutes: numberOf(overview.minutesPlayed),
+  playtimeTwoWeeksMinutes: numberOf(overview.minutesPlayedTwoWeeks),
+  lastPlayed: timeOf(overview.lastPlayed),
+  purchased: timeOf(overview.purchased),
+  recentActivity: timeOf(overview.recentActivity),
+  released: timeOf(overview.originalRelease) ?? timeOf(overview.steamRelease),
 });
 
-const times = (raw: unknown) => ({
-  playtimeMinutes: numberOf(memberOf(raw, "minutes_playtime_forever")),
-  playtimeTwoWeeksMinutes: numberOf(memberOf(raw, "minutes_playtime_last_two_weeks")),
-  lastPlayed: timeOf(memberOf(raw, "rt_last_time_played")),
-  purchased: timeOf(memberOf(raw, "rt_purchased_time")),
-  recentActivity: timeOf(memberOf(raw, "rt_recent_activity_time")),
-  released:
-    timeOf(memberOf(raw, "rt_original_release_date")) ??
-    timeOf(memberOf(raw, "rt_steam_release_date")),
-});
-
-const one = (name: unknown) => {
+const one = (name: string | undefined) => {
   const text = textOf(name);
   return text === undefined ? undefined : [text];
 };
 
-function flags(raw: unknown, appId: number, listing: Listing) {
-  const details = memberOf(listing.details(appId), "details");
+function flags(overview: AppOverview, listing: Listing) {
+  const { appId } = overview;
+  const details = listing.details(appId);
   return {
     favorite: listing.favorites.has(appId),
-    hidden: memberOf(raw, "visible_in_game_list") === false || listing.hidden(appId),
-    cloudSaves: CLOUD_FLAGS.map((name) => flagOf(memberOf(raw, name))).find(
-      (flag) => flag !== undefined,
-    ),
-    familyShared: flagOf(tried(() => methodOf(raw, "BIsBorrowed")?.())),
+    hidden: overview.visible === false || listing.hidden(appId),
+    cloudSaves: overview.cloudAvailable,
+    familyShared: overview.borrowed,
     // The client lists it, so the account has it: as a purchase, a loan or a shortcut.
     owned: true,
-    sizeOnDiskBytes: sizeOf(raw),
-    metacritic: numberOf(memberOf(raw, "metacritic_score")),
-    reviewPercent: positiveOf(memberOf(raw, "review_percentage")),
-    developers: one(memberOf(details, "strDeveloperName")),
-    publishers: one(memberOf(details, "strPublisherName")),
+    sizeOnDiskBytes: sizeOf(overview),
+    metacritic: numberOf(overview.metacriticScore),
+    reviewPercent: positiveOf(overview.reviewPercentage),
+    developers: one(details?.developer),
+    publishers: one(details?.publisher),
   };
 }
 
 /** The app an overview describes, or none for an entry without an id or a name. */
-export function appOf(raw: unknown, listing: Listing): LibraryApp | undefined {
-  const appId = positiveOf(memberOf(raw, "appid"));
-  const name = textOf(memberOf(raw, "display_name"));
+export function appOf(overview: AppOverview, listing: Listing): LibraryApp | undefined {
+  const appId = positiveOf(overview.appId);
+  const name = textOf(overview.name);
   if (appId === undefined || name === undefined) return undefined;
-  const type = memberOf(raw, "app_type");
+  const shortcut = overview.type === SHORTCUT;
   return held({
     appId,
     name,
-    sortAs: textOf(memberOf(raw, "sort_as")),
-    kind: kindOf(type),
-    ...installState(raw, appId, type === SHORTCUT, listing),
-    ...flags(raw, appId, listing),
-    ...ratings(raw),
-    ...times(raw),
-    ...listing.store(raw),
-    ...listing.beside(appId, type === SHORTCUT),
+    sortAs: textOf(overview.sortAs),
+    kind: kindOf(overview.type),
+    ...installState(overview, shortcut, listing),
+    ...flags(overview, listing),
+    ...ratings(overview),
+    ...times(overview),
+    ...listing.store(overview),
+    ...listing.beside(appId, shortcut),
   });
 }

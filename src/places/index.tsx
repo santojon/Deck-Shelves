@@ -5,7 +5,6 @@ import type { BackendPort, EnvironmentPort, Logger } from "@deck-shelves/core";
 import type { CoreStart } from "@deck-shelves/core/integrations";
 import type { PanelPlaces, ScreensOptions } from "@deck-shelves/core/presentation";
 import { clientOf } from "../client/client";
-import { mainWindowOf } from "../client/windows";
 import {
   DISCORD_INVITE,
   GITHUB_ISSUES_NEW,
@@ -55,10 +54,10 @@ export function editionScreens(reach: PlacesReach) {
   const client = clientOf(reach.scope);
   const texts = placeTexts(reach.locale);
   // The controller interface's page and the plugin's own, where the parties draw.
-  const seen = () => seenIn(reach.scope, [mainWindowOf(client)?.view.document, document]);
+  const seen = () => seenIn(reach.scope, [client.main.view()?.document, document]);
   const readings = readingsOf({
     seen,
-    steam: () => client.steam,
+    system: () => client.system.info(),
     call: (method) => reach.backend?.call(method),
     versions: reach.versions,
   });

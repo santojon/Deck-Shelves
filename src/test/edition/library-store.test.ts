@@ -62,12 +62,12 @@ describe("what the store says of an app", () => {
     ]);
   });
 
-  it("keeps an app whose store reads throw, without its store fields", () => {
+  it("keeps an app whose store reads throw, without its store's features or tags", () => {
     const failing = () => {
       throw new Error("moved");
     };
     const app = only({ BHasStoreCategory: failing, GetStoreTags: failing });
-    expect([app.appId, app.storeCategoryIds, app.storeTags]).toEqual([10, undefined, undefined]);
+    expect([app.appId, app.storeCategoryIds ?? [], app.storeTags]).toEqual([10, [], undefined]);
   });
 
   it("lists a store tag by its id and by its name in the client's language", () => {

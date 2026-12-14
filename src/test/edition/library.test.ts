@@ -109,7 +109,12 @@ describe("the library", () => {
     });
   });
 
-  it("skips an entry without an id or a name, and one the client changed the shape of", () => {
+  it("skips an entry without an id or a name", () => {
+    const { port } = library({ apps: [{ appid: 1 }, { appid: 0, display_name: "No id" }, game()] });
+    expect(port.apps().map((app) => app.appId)).toEqual([10]);
+  });
+
+  it("keeps an app whose overview throws on one field, without that field", () => {
     const broken = {
       appid: 3,
       display_name: "Broken",
@@ -117,10 +122,11 @@ describe("the library", () => {
         throw new Error("moved");
       },
     };
-    const { port } = library({
-      apps: [{ appid: 1 }, { appid: 0, display_name: "No id" }, broken, game()],
-    });
-    expect(port.apps().map((app) => app.appId)).toEqual([10]);
+    const { port } = library({ apps: [broken, game()] });
+    expect(port.apps().map((app) => [app.appId, app.kind])).toEqual([
+      [3, undefined],
+      [10, "game"],
+    ]);
   });
 
   it.each([

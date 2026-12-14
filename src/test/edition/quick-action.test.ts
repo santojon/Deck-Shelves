@@ -62,9 +62,10 @@ describe("the quick action", () => {
     expect(kindOf(here({ display_status: status, status_percentage: progress }))).toBe(kind);
   });
 
-  it("takes the status the overview itself shows before the copy's", () => {
+  it("goes by this device's copy, whatever status the overview keeps beside it", () => {
     const { action } = actionOf({ display_status: 6, per_client_data: [here()] });
-    expect(action?.kind).toBe("pause");
+    expect(action?.kind).toBe("play");
+    expect(actionOf({ per_client_data: [here({ display_status: 6 })] }).action?.kind).toBe("pause");
   });
 
   it("is install for a game that is on no device, or only waits to be installed here", () => {
@@ -105,7 +106,7 @@ describe("the quick action", () => {
 
   it("without copies listed, goes by the overview's own installed flag", () => {
     expect(actionOf({ installed: true }).action?.kind).toBe("play");
-    expect(actionOf({ installed: true, display_status: 19 }).action?.kind).toBe("update");
+    expect(actionOf({ installed: true, display_status: 19 }).action?.kind).toBe("play");
     expect(actionOf({ installed: false }).action?.kind).toBe("install");
   });
 

@@ -2,8 +2,7 @@
 // on request, so the first answers may be empty: the core asks again while it waits.
 import type { AppDescriptions } from "@deck-shelves/core";
 import type { Client } from "../../client/client";
-import { held, textOf, tried } from "../../client/values";
-import { memberOf, methodOf } from "../shape";
+import { held, textOf } from "../../client/values";
 
 // A request the client could not answer, offline for one, is made again after this long.
 const AGAIN_MS = 60_000;
@@ -15,12 +14,12 @@ export function descriptionsOf(client: Pick<Client, "appDetails">) {
     const last = requested.get(appId) ?? Number.NEGATIVE_INFINITY;
     if (Date.now() - last < AGAIN_MS) return;
     requested.set(appId, Date.now());
-    tried(() => methodOf(client.appDetails, "RequestDescriptionsData")?.(appId));
+    void client.appDetails.requestDescriptions(appId);
   };
   return async (appId: number): Promise<AppDescriptions> => {
-    const known = tried(() => methodOf(client.appDetails, "GetDescriptions")?.(appId));
-    const short = textOf(memberOf(known, "strSnippet"));
+    const known = client.appDetails.descriptions(appId);
+    const short = textOf(known?.short);
     if (short === undefined) request(appId);
-    return held({ short, full: textOf(memberOf(known, "strFullDescription")) });
+    return held({ short, full: textOf(known?.full) });
   };
 }

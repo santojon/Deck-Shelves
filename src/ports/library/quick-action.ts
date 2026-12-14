@@ -1,8 +1,9 @@
 // What one press does for an app in the state its overview shows now: the first action the client
 // itself would offer for it.
 import type { QuickAction, QuickActionKind } from "@deck-shelves/core";
+import type { AppCopy, AppOverview } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
-import { flagOf, itemsOf, numberOf, tried } from "../../client/values";
+import { tried } from "../../client/values";
 import { memberOf, methodOf } from "../shape";
 
 // The client's display statuses.
@@ -18,7 +19,7 @@ const READY_TO_LAUNCH = 11;
 // Paused, queued, required or failed, for an update or a download: all resume it.
 const RESUMES = new Set([18, 19, 20, 22, 23, 24, 38, 39]);
 
-const statusOf = (copy: unknown) => numberOf(memberOf(copy, "display_status")) ?? 0;
+const statusOf = (copy: AppCopy | undefined) => copy?.displayStatus ?? 0;
 
 // While the client works on an app: bytes are moving only once it reports progress above zero,
 // and an install that has not started is still waiting.
@@ -43,23 +44,22 @@ interface Choice {
   readonly on: unknown;
 }
 
-const progressOf = (copy: unknown) => numberOf(memberOf(copy, "status_percentage"));
-
 // A copy on another device: its update first, else it can be streamed.
-function remoteChoice(copy: unknown): Choice {
-  const kind = installedAction(statusOf(copy), progressOf(copy));
+function remoteChoice(copy: AppCopy): Choice {
+  const kind = installedAction(statusOf(copy), copy.statusPercentage);
   const waits = kind === "update" || kind === "pause";
-  return { kind: waits ? kind : "stream", on: memberOf(copy, "clientid") };
+  return { kind: waits ? kind : "stream", on: copy.clientId };
 }
 
-const ready = (copy: unknown) =>
-  memberOf(copy, "installed") === true || statusOf(copy) === READY_TO_LAUNCH;
+const ready = (copy: AppCopy) => copy.installed === true || statusOf(copy) === READY_TO_LAUNCH;
 
-const runsHere = (local: unknown) =>
-  memberOf(local, "is_invalid_os_type") !== true &&
-  memberOf(local, "is_available_on_current_platform") !== false;
+const runsHere = (local: AppCopy | undefined) =>
+  local?.invalidOsType !== true && local?.availableHere !== false;
 
-function notInstalledChoice(local: unknown, others: readonly unknown[]): Choice | undefined {
+function notInstalledChoice(
+  local: AppCopy | undefined,
+  others: readonly AppCopy[],
+): Choice | undefined {
   if (statusOf(local) === READY_TO_INSTALL && runsHere(local)) return { kind: "install", on: "0" };
   const remote = others.find(ready);
   if (remote !== undefined) return remoteChoice(remote);
@@ -67,28 +67,27 @@ function notInstalledChoice(local: unknown, others: readonly unknown[]): Choice 
 }
 
 // With copies listed, only this device's says whether the app is installed here.
-const installedHere = (overview: unknown, copies: readonly unknown[], local: unknown) =>
-  copies.length > 0
-    ? memberOf(local, "installed") === true
-    : flagOf(memberOf(overview, "installed")) === true;
+const installedHere = (
+  overview: AppOverview,
+  copies: readonly AppCopy[],
+  local: AppCopy | undefined,
+) => (copies.length > 0 ? local?.installed === true : overview.installed === true);
 
-function othersOf(overview: unknown, copies: readonly unknown[], local: unknown): unknown[] {
-  const remote = itemsOf(memberOf(overview, "remote_per_client_data"));
+function othersOf(copies: readonly AppCopy[], remote: readonly AppCopy[], local?: AppCopy) {
   return remote.length > 0 ? remote : copies.filter((copy) => copy !== local);
 }
 
-function installedChoice(overview: unknown, shown: unknown, local: unknown): Choice {
-  const status = numberOf(memberOf(overview, "display_status")) ?? statusOf(shown);
-  const progress = numberOf(memberOf(overview, "status_percentage")) ?? progressOf(shown);
-  return { kind: installedAction(status, progress), on: memberOf(local, "clientid") ?? "0" };
+function installedChoice(shown: AppCopy | undefined, local: AppCopy | undefined): Choice {
+  const kind = installedAction(statusOf(shown), shown?.statusPercentage);
+  return { kind, on: local?.clientId ?? "0" };
 }
 
-function choiceOf(overview: unknown): Choice | undefined {
-  const copies = itemsOf(memberOf(overview, "per_client_data"));
-  const local = copies.find((copy) => String(memberOf(copy, "clientid")) === "0");
+function choiceOf(overview: AppOverview): Choice | undefined {
+  const copies = overview.copies ?? [];
+  const local = copies.find((copy) => copy.clientId === "0");
   return installedHere(overview, copies, local)
-    ? installedChoice(overview, local ?? copies[0], local)
-    : notInstalledChoice(local, othersOf(overview, copies, local));
+    ? installedChoice(local ?? copies[0], local)
+    : notInstalledChoice(local, othersOf(copies, overview.remoteCopies ?? [], local));
 }
 
 /** The reader of an app's quick action; `openApp` opens the app's own page. */
@@ -102,7 +101,7 @@ export function quickActionOf(client: Client, openApp: ((appId: number) => void)
     pause: (_appId, on) => methodOf(downloads, "EnableAllDownloads")?.(false, on),
   };
   return (appId: number): QuickAction | undefined => {
-    const overview = tried(() => methodOf(client.apps, "GetAppOverviewByAppID")?.(appId));
+    const overview = client.apps.overview(appId);
     const choice = overview === undefined ? undefined : tried(() => choiceOf(overview));
     if (!choice) return undefined;
     const direct = runs[choice.kind];

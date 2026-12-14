@@ -92,6 +92,16 @@ describe("what the library loads for the shelves on show", () => {
     expect(at.requested).toEqual([]);
   });
 
+  it("asks nothing of a client that cannot load details or tell achievements, and lets go", async () => {
+    const power = fakeGuard();
+    const made = library({ apps: [game({ minutes_playtime_forever: 90 })] }, { guard: power.guard });
+    made.port.fieldsInUse?.(["game.developers", "game.achievementPercent"]);
+    await step();
+    expect(power.polls.size).toBe(0);
+    expect(made.port.apps()[0]).not.toHaveProperty("developers");
+    expect(made.port.apps()[0]).not.toHaveProperty("achievementPercent");
+  });
+
   it("reads the user's achievements in the games played, and lists them with the games", async () => {
     const at = bound([
       game({ minutes_playtime_forever: 90 }),

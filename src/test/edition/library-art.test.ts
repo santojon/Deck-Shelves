@@ -77,11 +77,13 @@ describe("an app's art", () => {
 
   it("tries a file under the name the client's details give before the usual one", async () => {
     const { fake, port } = listed();
-    fake.assets.set(10, {
-      libraryAssets: {
-        strHeaderImage: "f3/header.jpg",
-        strHeroImage: "f3/hero.png",
-        strLogoImage: "f3/logo.png",
+    fake.details.set(10, {
+      details: {
+        libraryAssets: {
+          strHeaderImage: "f3/header.jpg",
+          strHeroImage: "f3/hero.png",
+          strLogoImage: "f3/logo.png",
+        },
       },
     });
     const art = await port.art?.(10);
@@ -112,7 +114,7 @@ describe("an app's art", () => {
 
   it("repeats no address within a kind", async () => {
     const { fake, port } = library({ apps: [game({ local_cache_version: "7" })] });
-    fake.assets.set(10, { libraryAssets: { strLogoImage: "logo.png" } });
+    fake.details.set(10, { details: { libraryAssets: { strLogoImage: "logo.png" } } });
     const art = await port.art?.(10);
     expect(art?.logo).toEqual([own("10_logo.png"), cached("logo.png"), store("logo.png")]);
     expect(art?.portrait.filter((address) => address === cached("library_600x900.jpg"))).toHaveLength(

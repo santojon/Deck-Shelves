@@ -1,49 +1,99 @@
-// The Steam client's own objects, under the names its shared context gives them. None of them is
-// trusted to have a shape: each binding checks what it reads. Each is looked up when it is read,
-// since a client that is still starting has not made all of them yet.
+// The Steam client as the edition reads it, through the readers of `@open-gaming-tools/steam`, and
+// as it acts on it, through the client's own objects. Those are looked up at each use: a client
+// that is still starting has not made all of them yet.
+import {
+  type Account,
+  type AppDetailsStore,
+  type AppStore,
+  type Battery,
+  type ClientAddresses,
+  type ClientSettings,
+  type ClientTexts,
+  type CollectionStore,
+  type Controllers,
+  createAccount,
+  createAppDetailsStore,
+  createAppStore,
+  createBattery,
+  createClientAddresses,
+  createClientSettings,
+  createClientTexts,
+  createCollectionStore,
+  createControllers,
+  createDownloadQueue,
+  createFriendStore,
+  createMainWindow,
+  createRoamingStorage,
+  createScreenshots,
+  createSystemInfo,
+  type DownloadQueue,
+  type FriendStore,
+  type MainWindow,
+  type RoamingStorage,
+  type Screenshots,
+  type SystemInfoReader,
+} from "@open-gaming-tools/steam";
+import { ASKED } from "../ports/library/store";
 import { memberOf } from "../ports/shape";
 
 export interface Client {
-  /** The scripting object the client gives its own pages. */
-  readonly steam: unknown;
-  readonly apps: unknown;
-  readonly collections: unknown;
-  readonly appDetails: unknown;
-  readonly downloads: unknown;
-  readonly friends: unknown;
-  /** The client's own settings, as it stores them. */
-  readonly settings: unknown;
+  readonly apps: AppStore;
+  readonly collections: CollectionStore;
+  readonly appDetails: AppDetailsStore;
+  readonly downloads: DownloadQueue;
+  readonly friends: FriendStore;
+  readonly screenshots: Screenshots;
+  readonly settings: ClientSettings;
   /** The client's texts, by token, in the user's language. */
-  readonly texts: unknown;
+  readonly texts: ClientTexts;
   /** The addresses the client opens for its own pages. */
-  readonly addresses: unknown;
-  /** The client's own state, which holds the signed-in user. */
-  readonly session: unknown;
-  /** The client's windows, the one it draws its controller interface in among them. */
+  readonly addresses: ClientAddresses;
+  readonly account: Account;
+  readonly battery: Battery;
+  readonly system: SystemInfoReader;
+  readonly controllers: Controllers;
+  readonly roaming: RoamingStorage;
+  /** The window the client draws its controller interface in. */
+  readonly main: MainWindow;
+  /** A reader of that window of its own, for a listener that has to follow the window the
+   *  client has now: the client's notice stays with the window it was taken on. */
+  mainWindow(): MainWindow;
+  /** The scripting object the client gives its own pages, for the calls that act. */
+  readonly steam: unknown;
+  /** The client's windows, for the moves that act on the controller interface's one. */
   readonly windows: unknown;
-  /** The controllers the client knows. */
-  readonly controllers: unknown;
+  /** The client's own store of apps, whose overview its own game menu takes. */
+  readonly appStore: unknown;
 }
 
-const NAMES: Readonly<Record<keyof Client, string>> = {
-  steam: "SteamClient",
-  apps: "appStore",
-  collections: "collectionStore",
-  appDetails: "appDetailsStore",
-  downloads: "downloadsStore",
-  friends: "friendStore",
-  settings: "settingsStore",
-  texts: "LocalizationManager",
-  addresses: "urlStore",
-  session: "App",
-  windows: "SteamUIStore",
-  controllers: "ControllerStore",
-};
-
 /** The client as `scope`, its global object, holds it. */
-export function clientOf(scope: unknown): Client {
-  const read = Object.entries(NAMES).map(
-    ([member, name]) => [member, { get: () => memberOf(scope, name), enumerable: true }] as const,
-  );
-  return Object.defineProperties({}, Object.fromEntries(read)) as Client;
+export function clientOf(scope: object): Client {
+  const global = { global: scope };
+  return {
+    apps: createAppStore({ ...global, storeCategories: ASKED }),
+    collections: createCollectionStore(global),
+    appDetails: createAppDetailsStore(global),
+    downloads: createDownloadQueue(global),
+    friends: createFriendStore(global),
+    screenshots: createScreenshots(global),
+    settings: createClientSettings(global),
+    texts: createClientTexts(global),
+    addresses: createClientAddresses(global),
+    account: createAccount(global),
+    battery: createBattery(global),
+    system: createSystemInfo(global),
+    controllers: createControllers(global),
+    roaming: createRoamingStorage(global),
+    main: createMainWindow(global),
+    mainWindow: () => createMainWindow(global),
+    get steam() {
+      return memberOf(scope, "SteamClient");
+    },
+    get windows() {
+      return memberOf(scope, "SteamUIStore");
+    },
+    get appStore() {
+      return memberOf(scope, "appStore");
+    },
+  };
 }

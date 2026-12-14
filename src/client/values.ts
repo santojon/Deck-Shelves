@@ -7,9 +7,6 @@ export const textOf = (value: unknown): string | undefined =>
 export const numberOf = (value: unknown): number | undefined =>
   typeof value === "number" && Number.isFinite(value) ? value : undefined;
 
-export const flagOf = (value: unknown): boolean | undefined =>
-  typeof value === "boolean" ? value : undefined;
-
 /** A number above zero: the client writes 0 where it has none. */
 export function positiveOf(value: unknown): number | undefined {
   const number = numberOf(value);

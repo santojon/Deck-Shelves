@@ -1,4 +1,5 @@
 import { BackendError, NetworkError } from "@deck-shelves/core";
+import { createAccount } from "@open-gaming-tools/steam";
 import { describe, expect, it, vi } from "vitest";
 import { backendPort } from "../../ports/backend";
 import { allowed, countryOf, networkPort } from "../../ports/network";
@@ -11,6 +12,10 @@ const LONGEST_MS = 10_000;
 
 type Answer = (method: string, args?: Readonly<Record<string, unknown>>) => unknown;
 
+// The account as the client's global object `scope` holds it, with `session` its own state.
+const accountIn = (scope: unknown, session?: unknown) =>
+  createAccount({ global: { ...(scope as object), App: session } });
+
 function bound(answer: Answer, given: { account?: string; scope?: unknown; session?: unknown } = {}) {
   const call = vi.fn(async (method: string, args?: Readonly<Record<string, unknown>>) =>
     answer(method, args),
@@ -19,7 +24,7 @@ function bound(answer: Answer, given: { account?: string; scope?: unknown; sessi
     call,
     account: () => given.account,
     scope: given.scope ?? {},
-    session: () => given.session,
+    session: accountIn(given.scope, given.session),
   });
   return { port, call };
 }
@@ -51,7 +56,7 @@ describe("the network's requests", () => {
         call: backendPort(slow).call,
         account: () => undefined,
         scope: {},
-        session: () => undefined,
+        session: accountIn({}),
       });
       const asked = reasonOf(port.request({ address: STORE, timeoutMs: LONGEST_MS }));
       await vi.advanceTimersByTimeAsync(LONGEST_MS);
@@ -158,7 +163,7 @@ function throughSession(fetch: unknown, backendIds: unknown[] = [7]) {
     call,
     account: () => ACCOUNT,
     scope: { fetch },
-    session: () => undefined,
+    session: accountIn({ fetch }),
     log: { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() },
   });
   return { port, call, info };
@@ -235,16 +240,19 @@ describe("the store country", () => {
     const scope = { document: { cookie: "a=1; steamCountry=BR%7Cabc; b=2" } };
     const { port } = bound(() => undefined, {
       scope,
-      session: { GetCurrentUser: () => ({ strCountryCode: "US" }) },
+      session: { GetCurrentUser: () => ({ strSteamID: ACCOUNT, strCountryCode: "US" }) },
     });
     expect(await port.country?.()).toBe("br");
   });
 
   it("then from the signed-in user, then from the client's own", () => {
-    const user = (fields: object) => ({ GetCurrentUser: () => fields });
-    expect(countryOf({}, user({ strCountryCode: "DE" }))).toBe("de");
-    expect(countryOf({}, user({ strCountry: "fr" }))).toBe("fr");
-    expect(countryOf({ g_strCountryCode: "JP" }, user({}))).toBe("jp");
+    const user = (fields: object) => ({
+      GetCurrentUser: () => ({ strSteamID: ACCOUNT, ...fields }),
+    });
+    expect(countryOf({}, accountIn({}, user({ strCountryCode: "DE" })))).toBe("de");
+    expect(countryOf({}, accountIn({}, user({ strCountry: "fr" })))).toBe("fr");
+    const own = { g_strCountryCode: "JP" };
+    expect(countryOf(own, accountIn(own, user({})))).toBe("jp");
   });
 
   it("is none for a value that is not two letters, or a read the client refuses", () => {
@@ -258,8 +266,10 @@ describe("the store country", () => {
         throw new Error("not signed in");
       },
     };
-    expect(countryOf(refusing, throwing)).toBeUndefined();
-    expect(countryOf({ document: { cookie: "steamCountry=BRA" } }, undefined)).toBeUndefined();
-    expect(countryOf({ g_strCountryCode: "12" }, undefined)).toBeUndefined();
+    expect(countryOf(refusing, accountIn({}, throwing))).toBeUndefined();
+    const long = { document: { cookie: "steamCountry=BRA" } };
+    expect(countryOf(long, accountIn(long))).toBeUndefined();
+    const digits = { g_strCountryCode: "12" };
+    expect(countryOf(digits, accountIn(digits))).toBeUndefined();
   });
 });

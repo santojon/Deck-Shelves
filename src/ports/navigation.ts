@@ -3,7 +3,7 @@
 // window.
 import type { Logger, NavigationPort } from "@deck-shelves/core";
 import type { Client } from "../client/client";
-import { mainWindowOf, menuOpen } from "../client/windows";
+import { controlsOf, menuOpen } from "../client/windows";
 import type { HomeFocus } from "./home/focus";
 import { guarded, memberOf, methodOf } from "./shape";
 
@@ -18,7 +18,7 @@ export interface PageMoves {
  *  loader's navigation, from its library, serves only where the window gives none. */
 export function pageMovesOf(client: Pick<Client, "windows">, library: unknown): PageMoves {
   const lent = memberOf(library, "Navigation");
-  const main = () => mainWindowOf(client);
+  const main = () => controlsOf(client);
   return {
     open(path) {
       (methodOf(main()?.router, "push") ?? methodOf(lent, "Navigate"))?.(path);
@@ -33,7 +33,7 @@ export function pageMovesOf(client: Pick<Client, "windows">, library: unknown): 
 }
 
 export interface NavigationSources {
-  readonly client: Pick<Client, "windows">;
+  readonly client: Pick<Client, "main">;
   readonly navigation: Pick<PageMoves, "closeMenus">;
   /** The focus on the Home's area and on the client's recents row. */
   readonly focus: Pick<HomeFocus, "ask" | "restore">;
@@ -48,6 +48,6 @@ export function navigationPort(from: NavigationSources, log: Logger): Navigation
     closeMenus: () =>
       void guarded(log, "the side menus were not closed", () => from.navigation.closeMenus()),
     focusRecents: (appId) => focus.ask({ recents: true, appId }),
-    menusOpen: () => menuOpen(mainWindowOf(from.client)),
+    menusOpen: () => menuOpen(from.client.main),
   };
 }

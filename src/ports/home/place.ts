@@ -1,6 +1,7 @@
 // Where the plugin's area goes on the client's Home: in the Home's scrolling box, right after the
 // block that holds the recents row. The row is known by the client's own text for it; a Home that
 // shows none takes the area before the block of its tabs.
+import type { ClientTexts } from "@open-gaming-tools/steam";
 import { textsFor } from "../../client/texts";
 
 /** The Home's box, the node the area goes before, and the recents row's block when known. */
@@ -22,13 +23,13 @@ const TABS = ["#HomeTab_WhatsNew", "#HomeTab_Friends", "#HomeTab_Recommended"];
 const HOPS = 12;
 const SCROLLING = new Set(["auto", "scroll"]);
 
-const lowered = (texts: unknown, tokens: readonly string[]) =>
+const lowered = (texts: ClientTexts, tokens: readonly string[]) =>
   Array.from(new Set(tokens.flatMap((token) => textsFor(texts, token)))).map((text) =>
     text.toLowerCase(),
   );
 
 /** The client's names for the recents row and for the Home's tabs, in lower case. */
-export const labelsOf = (texts: unknown): Labels => ({
+export const labelsOf = (texts: ClientTexts): Labels => ({
   recents: lowered(texts, RECENTS),
   tabs: lowered(texts, TABS),
 });

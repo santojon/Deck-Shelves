@@ -1,12 +1,12 @@
 // The device's readings for the core: what the client tells by itself, read again when it says
 // something changed or the system wakes, and what costs a probe only while the core reads it.
 import type { AppEventsPort, DeviceReadings, EnvironmentPort, Logger } from "@deck-shelves/core";
+import type { BatteryReport } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
-import { listeners, registered } from "../../client/notices";
+import { listeners } from "../../client/notices";
 import { held } from "../../client/values";
-import { mainWindowOf, onMainWindow } from "../../client/windows";
+import { onMainWindow } from "../../client/windows";
 import type { PowerGuard } from "../power";
-import { memberOf } from "../shape";
 import { costlyReadings, frameRate, withPaired } from "./costly";
 import {
   batteryMoved,
@@ -93,7 +93,7 @@ export function deviceReadings(from: DeviceSources, log: Logger) {
   const merge = (part: Part) => store.merge(part);
   const costly = costlyReadings({
     call,
-    frames: () => frameRate(mainWindowOf(client)?.view),
+    frames: () => frameRate(client.main.view()),
     guard,
     merge,
     log,
@@ -115,7 +115,7 @@ export function deviceReadings(from: DeviceSources, log: Logger) {
     clearTimeout(settle);
     settle = setTimeout(changed, SETTLE_MS);
   };
-  const battery = (notice: unknown) => {
+  const battery = (notice: BatteryReport) => {
     const part = batteryOf(notice);
     store.merge(part, !batteryMoved(store.current(), part));
   };
@@ -125,13 +125,10 @@ export function deviceReadings(from: DeviceSources, log: Logger) {
     const mode = type === PAD ? "gamepad" : "pointer";
     if (store.current().inputMode !== mode) merge({ inputMode: mode });
   };
-  const system = memberOf(client.steam, "System");
-  const input = memberOf(client.steam, "Input");
   const stops = [
-    registered(log, system, "RegisterForBatteryStateChanges", battery),
-    registered(log, memberOf(system, "DisplayManager"), "RegisterForStateChanges", docked),
-    registered(log, input, "RegisterForUnboundControllerListChanges", controllers),
-    registered(log, input, "RegisterForActiveControllerChanges", controllers),
+    client.battery.subscribe(battery),
+    client.system.subscribeDisplay(docked),
+    client.controllers.subscribe(controllers),
     guard.subscribe(() => merge({ gameRunning: guard.gameRunning() })),
     from.appEvents.subscribe((event) => {
       if (event.kind === "resume") changed();

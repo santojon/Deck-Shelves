@@ -1,3 +1,4 @@
+import type { ClientSettings } from "@open-gaming-tools/steam";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientOf } from "../../client/client";
 import { clientSettingsPort } from "../../ports/client-settings";
@@ -107,19 +108,26 @@ describe("the Client settings binding", () => {
 
   it("says whether the client's own screensaver shows, where the navigation tells", () => {
     const at = place();
-    let active = false;
-    at.scope.FocusNavController = {
-      m_ActiveContext: {
-        m_rgGamepadNavigationTrees: [
-          { m_ID: "QuickAccess", BIsActive: () => true },
-          { m_ID: "ScreensaverPopup", BIsActive: () => active },
-        ],
-      },
+    const client = clientOf(at.scope);
+    let shown: boolean | undefined = false;
+    const settings: ClientSettings = {
+      ...client.settings,
+      screensaverShown: () => shown,
+      report: () => ({ ...client.settings.report(), navigation: true }),
     };
-    const port = at.port();
+    const port = clientSettingsPort(
+      { client: { ...client, settings }, library: at.library, scope: at.scope },
+      quietLog,
+    );
     expect(port?.screensaverShown?.()).toBe(false);
-    active = true;
+    shown = true;
     expect(port?.screensaverShown?.()).toBe(true);
+    // A navigation that stops telling reads as no screensaver.
+    shown = undefined;
+    expect(port?.screensaverShown?.()).toBe(false);
+  });
+
+  it("leaves the screensaver's state out where no navigation tells it", () => {
     expect(place().port()?.screensaverShown).toBeUndefined();
   });
 });
