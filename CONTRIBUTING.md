@@ -64,9 +64,9 @@ the version headers yourself.
 
 ## Reporting issues
 
-Use the issue templates. For a bug, include the plugin version, the SteamOS (or
-OS), Steam client and Decky Loader versions, the other plugins and CSS Loader
-themes you use, and logs if you can (Settings → Advanced tools).
+Use the issue forms. The plugin's **Report a bug** button, on its About page,
+opens the bug form with the versions and the diagnostics filled in; add the
+other plugins and CSS Loader themes you use, and the log if you can.
 
 Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 

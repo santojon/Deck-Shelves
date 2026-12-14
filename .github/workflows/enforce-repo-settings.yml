@@ -2,6 +2,9 @@ name: "Ops · Enforce repo settings"
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [.github/labels.json]
   schedule:
     - cron: '0 8 * * 1'  # Every Monday at 08:00 UTC
 
@@ -14,6 +17,36 @@ jobs:
       contents: read
       issues: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/labels.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+
+      - name: Sync labels with .github/labels.json
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs');
+            const { owner, repo } = context.repo;
+            const wanted = JSON.parse(fs.readFileSync('.github/labels.json', 'utf8'));
+            const existing = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
+            const byName = new Map(existing.map((label) => [label.name, label]));
+            for (const label of wanted) {
+              const current = byName.get(label.name);
+              if (!current) {
+                await github.rest.issues.createLabel({ owner, repo, ...label });
+                core.info(`Created label: ${label.name}`);
+              } else if (current.color.toLowerCase() !== label.color || (current.description ?? '') !== label.description) {
+                await github.rest.issues.updateLabel({ owner, repo, ...label });
+                core.info(`Updated label: ${label.name}`);
+              }
+            }
+            // Removing a label takes it off every issue, so a label outside the set is only reported.
+            const names = new Set(wanted.map((label) => label.name));
+            const extra = existing.map((label) => label.name).filter((name) => !names.has(name));
+            if (extra.length > 0) core.warning('Labels outside .github/labels.json: ' + extra.join(', '));
+
       # The repository's token cannot change its settings: this only says which ones drifted, and
       # `scripts/dev/ensure-repo-settings.sh` sets them.
       - name: Check squash merge and delete-branch-on-merge
@@ -35,82 +68,4 @@ jobs:
               core.info('Repository merge settings already configured.');
             } else {
               core.setFailed('Merge settings differ: ' + drifted.join(', ') + '. Run scripts/dev/ensure-repo-settings.sh.');
-            }
-
-      - name: Sync labels (create required, delete deprecated)
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const { owner, repo } = context.repo;
-
-            const required = [
-              // OS labels (SteamOS beta is expressed as OS::SteamOS + release::beta)
-              { name: "OS::SteamOS",      color: "1F8FFF", description: "Reported on SteamOS (official)" },
-              { name: "OS::Bazzite",      color: "9333EA", description: "Reported on Bazzite" },
-              { name: "OS::Chimera",      color: "F97316", description: "Reported on ChimeraOS" },
-              { name: "OS::MacOS",        color: "A1A1AA", description: "Reported on macOS" },
-              { name: "OS::Windows",      color: "0078D6", description: "Reported on Windows" },
-              { name: "OS::OtherHoloISO", color: "10B981", description: "Reported on a HoloISO-derived distro other than the listed ones" },
-              // Mode labels (Deck Shelves supports Game Mode and Big Picture only)
-              { name: "mode::GameMode",    color: "0e8a16", description: "Affects Game Mode / GamepadUI" },
-              { name: "mode::BigPicture",  color: "006b75", description: "Affects Big Picture mode" },
-              // Release labels
-              { name: "release::stable",  color: "0e8a16", description: "Present in a stable release" },
-              { name: "release::beta",    color: "e4e669", description: "Present in a beta/pre-release" },
-              // Type labels
-              { name: "type::bug",         color: "d73a4a", description: "Something isn't working" },
-              { name: "type::feature",     color: "0E8A16", description: "New feature or request" },
-              { name: "type::enhancement", color: "a2eeef", description: "Improvement to an existing feature" },
-              { name: "type::duplicated",  color: "cfd3d7", description: "Issue or pull request already exists" },
-              { name: "type::invalid",     color: "e4e669", description: "Not a real issue or doesn't seem right" },
-              { name: "type::wontfix",     color: "ffffff", description: "This will not be worked on" },
-              // Priority labels
-              { name: "priority::critical", color: "B60205", description: "Critical — immediate fix (crash, regression, security)" },
-              { name: "priority::high",     color: "D93F0B", description: "High — prioritized fix in the next PATCH release" },
-              { name: "priority::medium",   color: "FBCA04", description: "Medium — fix planned for an upcoming release" },
-              { name: "priority::low",      color: "0E8A16", description: "Low — backlog, addressed when capacity allows" },
-              // Area labels
-              { name: "area::core",         color: "5319E7", description: "The core package — shelves, filters, screens" },
-              { name: "area::runtime",      color: "5319E7", description: "src/ports/, src/client/ — the client and the loader" },
-              { name: "area::ui",           color: "1D76DB", description: "src/places/ — the plugin's rows on the screens" },
-              { name: "area::integrations", color: "5319E7", description: "src/tab-import/ — other plugins' data" },
-              { name: "area::store",        color: "1D76DB", description: "Settings store and sync (core package)" },
-              { name: "area::domain",       color: "0E8A16", description: "Shelf, filter and sort rules (core package)" },
-              { name: "area::steam",        color: "5319E7", description: "Reads of the Steam client's stores" },
-              { name: "area::i18n",         color: "FFD700", description: "texts/ — the plugin's catalogs" },
-              { name: "area::tests",        color: "C5DEF5", description: "src/test/ — test suite" },
-              { name: "area::ci",           color: "000000", description: ".github/ — workflows / CI" },
-              { name: "area::docs",         color: "0075CA", description: "docs/ — documentation" },
-              { name: "area::backend",      color: "FFA500", description: "main.py, src/backend/ — Python backend" },
-              // Lifecycle / triage labels (used by the stale workflow and by hand)
-              { name: "stale",          color: "795548", description: "No recent activity — pending triage or auto-close" },
-              { name: "needs-info",     color: "FBCA04", description: "Waiting on the reporter for more information" },
-              { name: "needs-decision", color: "5319E7", description: "Open question — needs a maintainer decision" },
-              { name: "keep-open",      color: "0E8A16", description: "Exempt from stale automation — never auto-close" },
-            ];
-
-            // The `documentation` default GitHub label is replaced by area::docs.
-            const deprecated = ["mode desktop", "documentation"];
-
-            const existing = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
-            const existingMap = new Map(existing.map(l => [l.name, l]));
-
-            for (const label of required) {
-              if (existingMap.has(label.name)) {
-                const cur = existingMap.get(label.name);
-                if (cur.color !== label.color || cur.description !== label.description) {
-                  await github.rest.issues.updateLabel({ owner, repo, name: label.name, color: label.color, description: label.description });
-                  core.info(`Updated label: ${label.name}`);
-                }
-              } else {
-                await github.rest.issues.createLabel({ owner, repo, ...label });
-                core.info(`Created label: ${label.name}`);
-              }
-            }
-
-            for (const name of deprecated) {
-              if (existingMap.has(name)) {
-                await github.rest.issues.deleteLabel({ owner, repo, name });
-                core.info(`Deleted deprecated label: ${name}`);
-              }
             }
