@@ -1,12 +1,19 @@
 // How the client draws its own Home cards, for the plugin's to match: their measures and corner,
-// read off the cards of the recents row (in the client's large-art layout, as last read in the usual
-// one for the window's size), and the class name the loader's library has for a card.
+// read off the recents row (in the large-art layout, as last read in the usual one for the
+// window's size), the loader's card class name, and the client's own compatibility mark.
 import type { CardAppearance, CardMeasures, Logger } from "@deck-shelves/core";
+import { type CompatibilityMark, createCompatibilityMark } from "@open-gaming-tools/steam";
+import { isShRoot } from "@shelveslabs/ui";
 import { listeners } from "../../client/notices";
 import { held, textOf } from "../../client/values";
 import { largeArt } from "./blocks";
 import { keepMeasures, keptMeasures, sizeOf } from "./card-measures";
 import { classTable, named } from "./classes";
+
+// The client draws its mark with the page it moved to, a moment after the move.
+const MARK_AFTER_MOVE_MS = 1500;
+
+type Marks = Pick<CompatibilityMark, "component" | "read" | "subscribe">;
 
 // One of the client's cards: a link by its role, or by the class the library names.
 const CARD = '[role="link"]';
@@ -98,18 +105,34 @@ function cornerOf(card: HTMLElement | undefined): string | undefined {
   return corner && Number.parseFloat(corner) > 0 ? corner : undefined;
 }
 
+const same = (a: CardAppearance | undefined, b: CardAppearance | undefined) =>
+  JSON.stringify(a) === JSON.stringify(b) && a?.compatibilityMark === b?.compatibilityMark;
+
 /** The appearance as the core reads it, and the read of the client's cards that feeds it. */
-export function cardAppearance(library: unknown, log: Logger, storage?: Storage) {
+export function cardAppearance(
+  library: unknown,
+  log: Logger,
+  storage?: Storage,
+  marks: Marks = createCompatibilityMark({ pluginRoot: isShRoot }),
+) {
   const heard = listeners<void>(log);
   let current: CardAppearance | undefined;
   let card: string | undefined;
+  let mark: unknown;
+  let looking: ReturnType<typeof setTimeout> | undefined;
 
   function set(next: CardAppearance): void {
-    const given = Object.keys(next).length > 0 ? next : undefined;
-    if (JSON.stringify(given) === JSON.stringify(current)) return;
+    const full = held({ ...next, compatibilityMark: mark });
+    const given = Object.keys(full).length > 0 ? full : undefined;
+    if (same(given, current)) return;
     current = given;
     heard.tell();
   }
+
+  const unheard = marks.subscribe(() => {
+    mark = marks.component;
+    set({ ...current });
+  });
 
   // Measures a read did not find stay as the read before left them; the corner is a card's on
   // view, and with none the core takes the theme's.
@@ -135,6 +158,23 @@ export function cardAppearance(library: unknown, log: Logger, storage?: Storage)
       const known = current?.measures ? undefined : keptMeasures(storage, size);
       set(kept(measures ?? known, first));
       return measures !== undefined;
+    },
+
+    /** Looks for the client's compatibility mark on the page it shows next, until one is found. */
+    lookForMark(after = MARK_AFTER_MOVE_MS): void {
+      if (mark !== undefined) return;
+      clearTimeout(looking);
+      if (after === 0) void marks.read();
+      else looking = setTimeout(() => void marks.read(), after);
+    },
+
+    rest(): void {
+      clearTimeout(looking);
+    },
+
+    stop(): void {
+      clearTimeout(looking);
+      unheard();
     },
 
     /** The client's cards in a block, in the page's order. */

@@ -152,6 +152,16 @@ function unloaded(a: Area): void {
   tryLater(a);
 }
 
+// A move may bring a page whose game art carries the client's compatibility mark.
+function lookForMark(a: Area, after?: number): void {
+  if (!a.port.from.gameRunning()) a.port.cards.lookForMark(after);
+}
+
+function moved(a: Area): void {
+  soon(a);
+  lookForMark(a);
+}
+
 function resized(a: Area): void {
   a.unread = true;
   soon(a);
@@ -164,7 +174,7 @@ function follow(a: Area, main: MainWindow | undefined): void {
   if (!main) return;
   a.wired = main;
   a.unwire = [
-    routeNotices(main.router, () => soon(a), a.port.log),
+    routeNotices(main.router, () => moved(a), a.port.log),
     listen(main.view, "pagehide", () => unloaded(a)),
     listen(main.view, "resize", () => resized(a)),
   ];
@@ -225,6 +235,7 @@ function taken(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   hold(a, root, spot);
   a.port.marks.on(root);
   a.draws.into(root);
+  lookForMark(a, 0);
   if (a.placedBefore) a.port.rebuilt();
   else a.port.from.step?.("the Home's area was placed");
   a.placedBefore = true;
@@ -303,6 +314,7 @@ function remove(a: Area): void {
   a.changed.disconnect();
   a.port.overlays.gone();
   a.port.focus.stop();
+  a.port.cards.rest();
   a.port.marks.off();
   a.port.blocks.release(a.root);
   a.draws.stop();
@@ -437,6 +449,7 @@ export function homePort(from: HomeSources, log: Logger) {
     stop() {
       overlays.stop();
       focus.stop();
+      cards.stop();
       if (area) remove(area);
       kept.marks.stop();
     },

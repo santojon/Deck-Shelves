@@ -276,4 +276,62 @@ describe("the look of the client's own cards", () => {
       expect(setItem).not.toHaveBeenCalled();
     });
   });
+
+  it("gives the client's compatibility mark once the page it moved to shows one, and none before", async () => {
+    vi.useFakeTimers();
+    const told: (() => void)[] = [];
+    const ClientMark = () => null;
+    const marks = {
+      component: undefined as typeof ClientMark | undefined,
+      read: vi.fn(async () => {
+        marks.component = ClientMark;
+        for (const listener of told) listener();
+        return { found: true, reads: 1, records: 1, durationMs: 0 };
+      }),
+      subscribe: (listener: () => void) => {
+        told.push(listener);
+        return () => told.splice(told.indexOf(listener), 1);
+      },
+    };
+    const look = cardAppearance({}, quietLog, undefined, marks);
+    const heard = vi.fn();
+    look.member.subscribe(heard);
+    look.read(pair().block);
+    look.lookForMark();
+    look.lookForMark();
+    await vi.advanceTimersByTimeAsync(1499);
+    expect(marks.read).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(marks.read).toHaveBeenCalledTimes(1);
+    expect(look.member.current()?.compatibilityMark).toBe(ClientMark);
+    expect(look.member.current()?.measures?.width).toBe(134);
+    expect(heard).toHaveBeenCalledTimes(2);
+
+    look.lookForMark();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(marks.read).toHaveBeenCalledTimes(1);
+    look.read(pair().block);
+    expect(heard).toHaveBeenCalledTimes(2);
+    look.stop();
+    expect(told).toHaveLength(0);
+    vi.useRealTimers();
+  });
+
+  it("reads for the mark at once when asked to, and drops a pending read on rest", async () => {
+    vi.useFakeTimers();
+    const marks = {
+      component: undefined,
+      read: vi.fn(async () => ({ found: false, reads: 1, records: 0, durationMs: 0 })),
+      subscribe: () => () => {},
+    };
+    const look = cardAppearance({}, quietLog, undefined, marks);
+    look.lookForMark(0);
+    expect(marks.read).toHaveBeenCalledTimes(1);
+    look.lookForMark();
+    look.rest();
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(marks.read).toHaveBeenCalledTimes(1);
+    expect(look.member.current()?.compatibilityMark).toBeUndefined();
+    vi.useRealTimers();
+  });
 });
