@@ -58,6 +58,7 @@ Steam's live UI and has to be checked by hand.
 | 3.4 | `hideHomeTabs=true` + D-pad DOWN from last shelf → focus stops; no wrap to first shelf | No wrap-around |
 | 3.5 | `hideHomeTabs=false` + at last item of native tab content + D-pad DOWN → focus stops | No wrap-around |
 | 3.6 | `hideHomeTabs=false` + navigate DOWN from recents into shelves → correct | Bridge still works for top siblings |
+| 3.7 | Full-page shelf, hero and background off, D-pad LEFT/RIGHT across a shelf (`DS_QA_FULL_PAGE`) | The row keeps its vertical place |
 
 ---
 
@@ -187,6 +188,7 @@ otherwise the fixture stays on screen and looks like lost shelves.
 | `DS_QA_FORCE_ALL_SHELVES_SHOW_RECENTS` | The same shelves with `hideRecents=false` |
 | `DS_QA_FORCE_ALL_SHELVES_HIDE_HOME_TABS` | The same shelves with `hideHomeTabs=true` |
 | `DS_QA_FORCE_ALL_SHELVES_SHOW_HOME_TABS` | The same shelves with `hideHomeTabs=false` |
+| `DS_QA_FULL_PAGE` | The test shelves at full page, with the hero and the art behind the first shelf off; the light level keeps the first shelf's art, so leave `DS_QA_LEVEL=light` out |
 | `DS_QA_FORCE_HIDDEN_SHELF` | Adds a hidden shelf to the test shelves |
 | `DS_QA_SMART_SHELVES_FIXTURE` | Four smart shelves (Quick play, Roulette, Recently played, Spare time) |
 | `DS_QA_SMART_SURPRISE_ME` | Turns on Surprise Me so the daily pick runs |

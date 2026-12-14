@@ -405,7 +405,7 @@ export function homePort(from: HomeSources, log: Logger) {
     main,
     log,
     cards,
-    blocks: hiddenBlocks(),
+    blocks: hiddenBlocks(() => focus.onward()),
     marks: themeMarks(from.library, log),
     focus,
     overlays,

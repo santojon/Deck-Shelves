@@ -101,6 +101,13 @@ export function leaveField(element: Element): void {
   if (isField(active) && !element.contains(active)) active.blur();
 }
 
+/** Whether the navigation marked the element as the one it has the focus on. */
+export const marked = (element: Element) => element.classList.contains(FOCUS_CLASS);
+
+/** Whether a class attribute's text holds the navigation's mark. */
+export const markedText = (classes: string | null) =>
+  (classes ?? "").split(/\s+/).includes(FOCUS_CLASS);
+
 /**
  * The element that has the focus in a page: the one with the document's focus, which the
  * client's own cards hold without the class; else the one the navigation marked.

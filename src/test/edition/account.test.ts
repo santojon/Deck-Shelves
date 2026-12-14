@@ -1,11 +1,11 @@
-import { createAccount } from "@open-gaming-tools/steam";
+import { createAccountStore } from "@open-gaming-tools/steam";
 import { describe, expect, it } from "vitest";
 import { accountPort } from "../../ports/account";
 
 const ID = "76561198000000042";
 const signedIn = (strSteamID: unknown) => ({ GetCurrentUser: () => ({ strSteamID }) });
 const account = (session: unknown) =>
-  accountPort({ account: createAccount({ global: { App: session } }) });
+  accountPort({ account: createAccountStore({ global: { App: session } }) });
 
 describe("the account", () => {
   it("gives the id the client holds for the signed-in user", () => {
@@ -32,7 +32,7 @@ describe("the account", () => {
 
   it("finds the user of a client that made its session after the plugin started", () => {
     const scope: { App?: unknown } = {};
-    const port = accountPort({ account: createAccount({ global: scope }) });
+    const port = accountPort({ account: createAccountStore({ global: scope }) });
     expect(port.current()).toBeUndefined();
     scope.App = signedIn(ID);
     expect(port.current()).toBe(ID);

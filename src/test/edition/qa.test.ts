@@ -56,6 +56,12 @@ describe("the settings a QA build shows", () => {
     expect(shelves.filter((shelf) => shelf.hidden).map((shelf) => shelf.id)).toEqual(["qa-hidden"]);
   });
 
+  it("draw the test shelves at full page without the hero or the art behind them", () => {
+    const doc = qaDocument({ ...USER, globalHeroEnabled: true, shelfHeroBackground: true }, { FULL_PAGE: "1" });
+    expect(doc).toMatchObject({ globalFullPageShelf: true, globalHeroEnabled: false, shelfHeroBackground: false });
+    expect((doc.shelves as { id: string }[]).map((shelf) => shelf.id)).toContain("qa-installed");
+  });
+
   it("carry 30 shelves and 17 smart ones at 50 games on the stress fixture", () => {
     const doc = qaDocument(USER, { STRESS_FIXTURE: "1" });
     const stress = (doc.shelves as { id: string; limit: number }[]).filter((shelf) => shelf.id !== "mine");

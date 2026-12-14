@@ -12,6 +12,7 @@ import {
   coreOver,
   fixture,
   referenceLibrary,
+  SEEN_AGO_MS,
   STREAMED,
   steppedEnvironment,
   studios,
@@ -42,9 +43,17 @@ const known = (value: unknown): Said => ["known", value];
 // A shortcut the format flags as played from the cloud.
 const streamed = (app: WorldApp, from: World) => from.streamed.includes(app.appId);
 
+/** When the binding read the friends, and when the stand-in client says one stopped a game. */
+interface Times {
+  readonly read: number;
+  readonly seen: number;
+}
+
 // Where the binding says otherwise than the reference format: what it says, and why. An app the
 // difference does not reach gets no answer here.
-const OURS: Readonly<Record<string, (app: WorldApp, from: World) => Said | undefined>> = {
+const OURS: Readonly<
+  Record<string, (app: WorldApp, from: World, at: Times) => Said | undefined>
+> = {
   // The client keeps no time an app was added, only its purchase, which the field takes first:
   // an app with a time added and no purchase is the one that differs.
   "game.added": (app) => (app.purchasedAt ? known(Date.parse(app.purchasedAt)) : UNKNOWN),
@@ -60,6 +69,12 @@ const OURS: Readonly<Record<string, (app: WorldApp, from: World) => Said | undef
       from.friends.playedRecently.includes(app.appId) ||
         String(app.appId) in from.friends.playingNow,
     ),
+  // The format keeps no times. The binding gives a game played now the time it read the friends,
+  // and a game played lately the time the client keeps of the stop.
+  "game.friendsLastPlayed": (app, from, at) => {
+    if (String(app.appId) in from.friends.playingNow) return known(at.read);
+    return from.friends.playedRecently.includes(app.appId) ? known(at.seen) : undefined;
+  },
 };
 
 // The cases that read one of those, or the reference world's tab store, which this client has no
@@ -186,13 +201,16 @@ describe("the library over the reference world", () => {
 
   it("says of every app what the reference format says, official field by official field", async () => {
     const from = world();
-    const ours = await officialFields(await bound(from), from);
+    const seen = Date.now() - SEEN_AGO_MS;
+    const library = await bound(from);
+    const at = { read: Date.now(), seen };
+    const ours = await officialFields(library, from);
     const theirs = await officialFields(referenceLibrary(from), from);
     const apps = new Map(from.apps.map((app) => [String(app.appId), app]));
     // What the binding is to say in a cell: its own answer where one is set down above.
     const due = (cell: string) => {
       const [field, , app] = cell.split(" ") as [string, string, string];
-      const own = OURS[field]?.(apps.get(app) as WorldApp, from);
+      const own = OURS[field]?.(apps.get(app) as WorldApp, from, at);
       return own ? JSON.stringify(own) : theirs[cell];
     };
     const differing = Object.keys(theirs).filter((cell) => ours[cell] !== due(cell));

@@ -1,5 +1,5 @@
 import { BackendError, NetworkError } from "@deck-shelves/core";
-import { createAccount } from "@open-gaming-tools/steam";
+import { createAccountStore } from "@open-gaming-tools/steam";
 import { describe, expect, it, vi } from "vitest";
 import { backendPort } from "../../ports/backend";
 import { allowed, countryOf, networkPort } from "../../ports/network";
@@ -12,11 +12,11 @@ const LONGEST_MS = 10_000;
 
 type Answer = (method: string, args?: Readonly<Record<string, unknown>>) => unknown;
 
-// The account as the client's global object `scope` holds it, with `session` its own state.
-const accountIn = (scope: unknown, session?: unknown) =>
-  createAccount({ global: { ...(scope as object), App: session } });
+// The account as the client's global object `scope` holds it, with `state` the client's own.
+const accountIn = (scope: unknown, state?: unknown) =>
+  createAccountStore({ global: { ...(scope as object), App: state } });
 
-function bound(answer: Answer, given: { account?: string; scope?: unknown; session?: unknown } = {}) {
+function bound(answer: Answer, given: { account?: string; scope?: unknown; state?: unknown } = {}) {
   const call = vi.fn(async (method: string, args?: Readonly<Record<string, unknown>>) =>
     answer(method, args),
   );
@@ -24,7 +24,7 @@ function bound(answer: Answer, given: { account?: string; scope?: unknown; sessi
     call,
     account: () => given.account,
     scope: given.scope ?? {},
-    session: accountIn(given.scope, given.session),
+    clientAccount: accountIn(given.scope, given.state),
   });
   return { port, call };
 }
@@ -56,7 +56,7 @@ describe("the network's requests", () => {
         call: backendPort(slow).call,
         account: () => undefined,
         scope: {},
-        session: accountIn({}),
+        clientAccount: accountIn({}),
       });
       const asked = reasonOf(port.request({ address: STORE, timeoutMs: LONGEST_MS }));
       await vi.advanceTimersByTimeAsync(LONGEST_MS);
@@ -163,7 +163,7 @@ function throughSession(fetch: unknown, backendIds: unknown[] = [7]) {
     call,
     account: () => ACCOUNT,
     scope: { fetch },
-    session: accountIn({ fetch }),
+    clientAccount: accountIn({ fetch }),
     log: { debug: vi.fn(), info, warn: vi.fn(), error: vi.fn() },
   });
   return { port, call, info };
@@ -240,7 +240,7 @@ describe("the store country", () => {
     const scope = { document: { cookie: "a=1; steamCountry=BR%7Cabc; b=2" } };
     const { port } = bound(() => undefined, {
       scope,
-      session: { GetCurrentUser: () => ({ strSteamID: ACCOUNT, strCountryCode: "US" }) },
+      state: { GetCurrentUser: () => ({ strSteamID: ACCOUNT, strCountryCode: "US" }) },
     });
     expect(await port.country?.()).toBe("br");
   });

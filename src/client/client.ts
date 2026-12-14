@@ -2,7 +2,7 @@
 // as it acts on it, through the client's own objects. Those are looked up at each use: a client
 // that is still starting has not made all of them yet.
 import {
-  type Account,
+  type AccountStore,
   type AppDetailsStore,
   type AppStore,
   type Battery,
@@ -11,7 +11,7 @@ import {
   type ClientTexts,
   type CollectionStore,
   type Controllers,
-  createAccount,
+  createAccountStore,
   createAppDetailsStore,
   createAppStore,
   createBattery,
@@ -48,7 +48,7 @@ export interface Client {
   readonly texts: ClientTexts;
   /** The addresses the client opens for its own pages. */
   readonly addresses: ClientAddresses;
-  readonly account: Account;
+  readonly account: AccountStore;
   readonly battery: Battery;
   readonly system: SystemInfoReader;
   readonly controllers: Controllers;
@@ -79,7 +79,7 @@ export function clientOf(scope: object): Client {
     settings: createClientSettings(global),
     texts: createClientTexts(global),
     addresses: createClientAddresses(global),
-    account: createAccount(global),
+    account: createAccountStore(global),
     battery: createBattery(global),
     system: createSystemInfo(global),
     controllers: createControllers(global),

@@ -68,7 +68,7 @@ describe("an app's art", () => {
     expect(art?.icon).toEqual([
       own("10_icon.png"),
       own("10_icon.jpg"),
-      cached("icon.jpg"),
+      cached("ab12.jpg"),
       "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/10/ab12.jpg",
       "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/10/ab12.png",
       store("icon.jpg"),
@@ -95,6 +95,47 @@ describe("an app's art", () => {
     ]);
     expect(art?.hero[2]).toBe(cached("f3/hero.png"));
     expect(art?.logo.slice(1, 3)).toEqual([cached("f3/logo.png"), cached("logo.png")]);
+  });
+
+  it("takes the whole address of the art behind the page as the client gives it", async () => {
+    const { fake, port } = listed();
+    const behind = "https://steamloopback.host/clientassets/libraryhero/10/e9/library_hero.jpg";
+    fake.details.set(10, {
+      details: {
+        libraryAssets: {
+          strHeaderImage: "e9/library_header.jpg",
+          strLogoImage: "e9/logo.png",
+          strHeroURL: behind,
+          strHeroBlurURL: "https://steamloopback.host/clientassets/libraryhero/10/e9/blur.jpg",
+        },
+      },
+    });
+    const art = await port.art?.(10);
+    expect(art?.hero).toEqual([
+      own("10_hero.png"),
+      own("10_hero.jpg"),
+      behind,
+      cached("library_hero.jpg"),
+      store("library_hero.jpg"),
+      mirror("library_hero.jpg"),
+    ]);
+    expect(art?.header.slice(2, 6)).toEqual([
+      cached("e9/library_header.jpg"),
+      cached("library_header.jpg"),
+      cached("header.jpg"),
+      behind,
+    ]);
+    expect(art?.logo.slice(1, 3)).toEqual([cached("e9/logo.png"), cached("logo.png")]);
+  });
+
+  it("keeps the user's own image ahead of the client's address and of the icon by its hash", async () => {
+    const { fake, port } = listed();
+    const behind = "https://steamloopback.host/clientassets/libraryhero/10/e9/library_hero.jpg";
+    fake.details.set(10, { details: { libraryAssets: { strHeroURL: behind } } });
+    const art = await port.art?.(10);
+    expect(art?.hero.indexOf(own("10_hero.jpg"))).toBeLessThan(art?.hero.indexOf(behind) ?? -1);
+    expect(art?.header.slice(0, 2)).toEqual([own("10.png"), own("10.jpg")]);
+    expect(art?.icon.slice(0, 3)).toEqual([own("10_icon.png"), own("10_icon.jpg"), cached("ab12.jpg")]);
   });
 
   it("gives the user's own and the store's addresses for an app the client keeps no art of", async () => {

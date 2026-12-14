@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cardAppearance } from "../../ports/home/appearance";
+import { hiddenBlocks } from "../../ports/home/blocks";
 import { homeFocus, type Reach } from "../../ports/home/focus";
 import { tileIn } from "../../ports/home/tiles";
 import { clientCard, type FakeHome, fakeHome } from "./fake-home";
@@ -620,5 +621,74 @@ describe("what a request leaves behind", () => {
     await wait(5_000);
     expect(removed).toHaveBeenCalledTimes(added.mock.calls.length);
     expect(vi.getTimerCount()).toBe(0);
+  });
+});
+
+describe("the navigation's mark on a stop the plugin hides", () => {
+  // The Home's tabs hidden, with a stop of theirs the navigation can still mark.
+  function hiding(w: ReturnType<typeof world>) {
+    const blocks = hiddenBlocks(() => w.focus.onward());
+    stops.push(() => blocks.release(w.root));
+    blocks.want("tabs");
+    blocks.apply(w.root, w.home.recents);
+    const stop = w.home.tabs.appendChild(w.home.page.createElement("div"));
+    return { blocks, stop, mark: () => stop.classList.add("gpfocus") };
+  }
+
+  it("sends the focus from the recents row on to the area's first row", async () => {
+    const w = world();
+    const { cards } = w.row("first", [10, 20]);
+    w.tile(1).focus();
+    hiding(w).mark();
+    await told();
+    expect(w.navigation.taken).toEqual([cards[0]]);
+    expect(w.active()).toBe(cards[0]);
+  });
+
+  it("gives it back to the area's card that still has the document's focus", async () => {
+    const w = world();
+    w.row("first", [10]);
+    const { cards } = w.row("second", [20, 30]);
+    cards[1]?.focus();
+    hiding(w).mark();
+    await told();
+    expect(w.navigation.taken).toEqual([cards[1]]);
+    expect(w.active()).toBe(cards[1]);
+  });
+
+  it("moves nothing when a marked stop only changes another class", async () => {
+    const w = world();
+    w.row("first", [10]);
+    const { stop, mark } = hiding(w);
+    mark();
+    await told();
+    // The user moves up to the recents row, which ends the request the mark made.
+    w.home.view.dispatchEvent(new Event("keydown"));
+    w.tile(1).focus();
+    w.navigation.taken.length = 0;
+    stop.classList.add("other");
+    await told();
+    expect(w.navigation.taken).toEqual([]);
+  });
+
+  it("moves nothing once the blocks are released", async () => {
+    const w = world();
+    w.row("first", [10]);
+    const { blocks, mark } = hiding(w);
+    blocks.release(w.root);
+    mark();
+    await told();
+    expect(w.navigation.taken).toEqual([]);
+  });
+
+  it("moves nothing for a stop of a block that is shown again", async () => {
+    const w = world();
+    w.row("first", [10]);
+    const { blocks, mark } = hiding(w);
+    blocks.unwant("tabs");
+    blocks.apply(w.root, w.home.recents);
+    mark();
+    await told();
+    expect(w.navigation.taken).toEqual([]);
   });
 });

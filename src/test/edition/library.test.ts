@@ -240,6 +240,54 @@ describe("the library", () => {
     expect(told).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the collections the client fills after the first listing, though it tells nothing", () => {
+    const { port, fake } = library({ apps: [game()] });
+    const told = vi.fn();
+    port.subscribe(told);
+    expect(port.collections().map((list) => list.id)).not.toContain("uc-couch");
+
+    fake.collections.set("uc-couch", { id: "uc-couch", displayName: "Couch Co-op", apps: [10] });
+    vi.advanceTimersByTime(5000);
+    expect(told).toHaveBeenCalledWith({});
+    expect(port.collections()).toContainEqual({
+      id: "uc-couch",
+      name: "Couch Co-op",
+      dynamic: false,
+      appIds: [10],
+    });
+  });
+
+  it("tells nothing while the collections stay as listed, and lets go after some minutes", () => {
+    const { port } = library({ apps: [game()] });
+    const told = vi.fn();
+    port.subscribe(told);
+    port.collections();
+    vi.advanceTimersByTime(10 * 60_000);
+    expect(told).not.toHaveBeenCalled();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("leaves the collections to the client's notice where its store gives one", () => {
+    const fake = fakeClient({ apps: [game()] });
+    const changed = new Set<() => void>();
+    Object.assign(fake.scope.collectionStore, {
+      on: (_: string, listener: () => void) => void changed.add(listener),
+      off: (_: string, listener: () => void) => void changed.delete(listener),
+    });
+    const { port, stop } = libraryPort(sources(fake).from, quietLog);
+    const told = vi.fn();
+    port.subscribe(told);
+    port.collections();
+    expect(vi.getTimerCount()).toBe(0);
+
+    fake.collections.set("uc-couch", { id: "uc-couch", displayName: "Couch Co-op", apps: [10] });
+    for (const listener of changed) listener();
+    vi.advanceTimersByTime(5000);
+    expect(port.collections().map((list) => list.id)).toContain("uc-couch");
+    expect(told).toHaveBeenCalled();
+    stop();
+  });
+
   it("stops asking a client that never lists its library", () => {
     library({ ready: false });
     vi.advanceTimersByTime(120_000);

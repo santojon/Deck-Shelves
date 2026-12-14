@@ -144,6 +144,8 @@ describe("where an app sits", () => {
     await answered();
     expect(told).toHaveBeenCalledTimes(1);
     expect(port.apps()[0]?.libraryFolder).toBe("2002");
+    // Once the collections are no longer compared, no timer is left.
+    vi.advanceTimersByTime(10 * MINUTE);
     expect(vi.getTimerCount()).toBe(0);
   });
 });

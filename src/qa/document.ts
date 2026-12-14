@@ -106,6 +106,7 @@ const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   FORCE_ALL_SHELVES_SHOW_RECENTS: shelvesWith({ hideRecents: false }),
   FORCE_ALL_SHELVES_HIDE_HOME_TABS: shelvesWith({ hideHomeTabs: true }),
   FORCE_ALL_SHELVES_SHOW_HOME_TABS: shelvesWith({ hideHomeTabs: false }),
+  FULL_PAGE: shelvesWith({ globalFullPageShelf: true, globalHeroEnabled: false, shelfHeroBackground: false }),
   FORCE_HIDDEN_SHELF: (doc) => added("shelves", [HIDDEN])(withTestShelves(doc)),
   FORCE_REPLACE_FAILED: (doc) => ({ ...withTestShelves(doc), recentsReplaceSource: true }),
   SMART_SHELVES_FIXTURE: (doc) => ({ ...added("smartShelves", SMART_SHELVES)(doc), smartShelvesEnabled: true }),

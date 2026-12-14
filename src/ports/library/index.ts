@@ -51,6 +51,11 @@ const CHANGE_GAP_MS = 5_000;
 // a minute, each wait twice the one before.
 const FIRST_RETRY_MS = 500;
 const RETRIES = 7;
+// The client fills the user's collections from its cloud copy after it has listed the apps. Where
+// its store tells no change, collections that moved since the listing make it read again, for
+// about eight minutes after the library is listed.
+const FIRST_LISTS_CHECK_MS = 1000;
+const LISTS_CHECKS = 9;
 // The backend reads the disk for these, so its answers are kept for a while.
 const FOLDERS_KEPT_MS = 5 * 60_000;
 const TAGS_KEPT_MS = 15 * 60_000;
@@ -61,6 +66,9 @@ function listedYet(client: Client): boolean {
   if (!apps.store) return false;
   return client.collections.report().store ? client.collections.ready() : apps.listed > 0;
 }
+
+const sameLists = (one: readonly LibraryList[], other: readonly LibraryList[]) =>
+  JSON.stringify(one) === JSON.stringify(other);
 
 // This device's queue holds what it has downloaded too, marked as completed.
 function downloading(client: Pick<Client, "downloads">): Set<number> {
@@ -250,9 +258,20 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     if (loaded) outdate();
     return loaded;
   };
+  const listsMoved = () => {
+    if (listed && !sameLists(listed.collections, collectionsOf(from.client))) outdate();
+  };
+  const checkLists = (ms: number, left: number) => {
+    listsMoved();
+    if (left > 0) retry = setTimeout(() => checkLists(ms * 2, left - 1), ms);
+  };
+  const followLists = () => {
+    if (!from.client.collections.report().registered) checkLists(FIRST_LISTS_CHECK_MS, LISTS_CHECKS);
+  };
   const wait = (ms: number, left: number) => {
-    if (left === 0 || load()) return;
-    retry = setTimeout(() => wait(ms * 2, left - 1), ms);
+    if (left === 0) return;
+    if (load()) followLists();
+    else retry = setTimeout(() => wait(ms * 2, left - 1), ms);
   };
   const noticed = () => {
     arts.forget();

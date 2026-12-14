@@ -264,6 +264,16 @@ function restore(k: Keeper): void {
   if (k.last) ask(k, k.last);
 }
 
+// The element that had the focus keeps the document's focus while the navigation marks a stop
+// the user cannot see: one of the area's goes back to it, one from above goes on to the first row.
+function onward(k: Keeper): void {
+  const root = k.reach.root();
+  const active = root?.ownerDocument.activeElement;
+  const row = root?.querySelector(ROW)?.getAttribute("data-shelfid");
+  if (active && root?.contains(active)) ask(k, { element: active });
+  else if (row) ask(k, { row });
+}
+
 // The card the focus moved to, for a later return to it.
 function seen(k: Keeper, event: Event): void {
   const card = isElement(event.target) ? event.target.closest(CARD) : null;
@@ -305,6 +315,8 @@ export function homeFocus(reach: Reach, log: Logger) {
     },
     /** Asks the focus for the place that last had it. */
     restore: () => restore(k),
+    /** Takes the focus out of a block the plugin hides, into the area. */
+    onward: () => onward(k),
     /** Follows the cards of the area's root; undefined follows none. */
     follow(root: HTMLElement | undefined): void {
       if (root === k.followed) return;

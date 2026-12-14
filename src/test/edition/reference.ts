@@ -113,19 +113,20 @@ function overviewOf(app: WorldApp, from: World): FakeOverview {
   });
 }
 
-const DAY_S = 86_400;
+/** How long before the stand-in client is made a friend was seen stopping a game played lately. */
+export const SEEN_AGO_MS = 5 * 60_000;
 
-// As many friends in each app now as the world counts, and one seen yesterday in each app it
-// lists as played recently.
+// As many friends in each app now as the world counts, and one seen stopping a few minutes ago in
+// each app it lists as played recently.
 function friendsOf(activity: FriendsActivity): unknown[] {
   const now = Object.entries(activity.playingNow).flatMap(([appId, count]) =>
     Array.from({ length: count }, () => ({ m_persona: { m_unGamePlayedAppID: Number(appId) } })),
   );
-  const yesterday = Date.now() / 1000 - DAY_S;
+  const lately = new Date(Date.now() - SEEN_AGO_MS);
   const before = activity.playedRecently.map((appId) => ({
     m_persona: {},
     m_nAppIDLastSeenPlaying: appId,
-    m_dtLastSeenPlaying: yesterday,
+    m_dtLastSeenPlaying: lately,
   }));
   return [...now, ...before];
 }

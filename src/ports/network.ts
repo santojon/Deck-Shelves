@@ -12,7 +12,7 @@ import {
   type NetworkRequest,
   type NetworkResponse,
 } from "@deck-shelves/core";
-import type { Account } from "@open-gaming-tools/steam";
+import type { AccountStore } from "@open-gaming-tools/steam";
 import { held, numberOf, textOf, tried } from "../client/values";
 import { appIds, sessionWishlist } from "./session-wishlist";
 import { isObject, memberOf } from "./shape";
@@ -82,7 +82,7 @@ const twoLetters = (value: unknown): string | undefined => {
 };
 
 /** The store country: the session's cookie, then the signed-in user, then the client's own. */
-export function countryOf(scope: unknown, account: Account): string | undefined {
+export function countryOf(scope: unknown, account: AccountStore): string | undefined {
   const cookie = textOf(tried(() => memberOf(memberOf(scope, "document"), "cookie")));
   return (
     twoLetters(cookie?.match(COOKIE_COUNTRY)?.[1]) ??
@@ -98,7 +98,7 @@ export interface NetworkReach {
   /** The client's global object: its fetch carries the session's cookies, its document the country's. */
   readonly scope: unknown;
   /** The signed-in user and the client's own country. */
-  readonly session: Account;
+  readonly clientAccount: AccountStore;
   readonly log?: Logger;
 }
 
@@ -122,6 +122,6 @@ export function networkPort(reach: NetworkReach): NetworkPort {
       reach.log?.info("the wishlist is read by the backend", { reason: own.reason });
       return backendWishlist(reach);
     },
-    country: async () => countryOf(reach.scope, reach.session),
+    country: async () => countryOf(reach.scope, reach.clientAccount),
   };
 }

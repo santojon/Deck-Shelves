@@ -218,7 +218,7 @@ export function bindings(
       call: backend.call,
       account: account.current,
       scope,
-      session: client.account,
+      clientAccount: client.account,
       log,
     }),
     sidecar: column.port,

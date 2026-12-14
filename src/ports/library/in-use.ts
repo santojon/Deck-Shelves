@@ -91,7 +91,7 @@ export function inUse(from: InUseSources) {
   async function detailsStep(): Promise<boolean> {
     const missing = from.apps().filter(wanted);
     const asking = missing.slice(0, DETAILS_AT_ONCE).map((app) => app.appId);
-    // The client makes its stores as it starts: whether it can be asked is looked at each step.
+    // A client still starting may not offer the request yet.
     if (!appDetails.report().detailsRequest || asking.length === 0) return false;
     for (const appId of asking) asked.add(appId);
     await within(

@@ -4,8 +4,8 @@ import type { RoamingStorage } from "@open-gaming-tools/steam";
 import { textOf } from "../client/values";
 import { methodOf } from "./shape";
 
-// The reader answers nothing when the client refused or answered something that is not text: a
-// failed read is never taken for an empty one. A key the client holds nothing under is empty text.
+// The reader answers nothing for a key the client holds nothing under, as for a refused read or
+// an answer that is not text, so the port rejects: the core reads that as no copy for the pass.
 async function readOf(reader: RoamingStorage, key: string): Promise<string | undefined> {
   const text = await reader.read(key);
   if (text === undefined) throw new Error("the account's storage was not read");

@@ -1,13 +1,20 @@
 // The blocks of the client's own Home the plugin hides while its area is there: the one with the
-// recents row and the ones with the Home's tabs. A block goes with `display: none`, the one way
-// out of the layout that the client's controller navigation follows too.
+// recents row and the ones with the Home's tabs. A block goes with `display: none`; the client's
+// controller navigation still keeps the stops inside it, so the port hears when one is marked.
 import type { HomeBlock } from "@deck-shelves/core";
+import { marked, markedText } from "../../client/focus";
 import type { Spot } from "./place";
 
 const MARK = "data-ds-hidden";
 // The recents block clears the client's header; with it gone the area leaves that room itself.
 const HEADER_ROOM = "56px";
 const STYLE = { attributes: true, attributeFilter: ["style"] };
+const MARKS = {
+  attributes: true,
+  attributeFilter: ["class"],
+  attributeOldValue: true,
+  subtree: true,
+};
 
 /** The inline `display` a block had before it was hidden. */
 interface Kept {
@@ -96,17 +103,32 @@ function hide(hidden: Map<HTMLElement, Kept>, block: HTMLElement, name: HomeBloc
   block.setAttribute(MARK, name);
 }
 
-/** The hides the core asked for, held on whatever the Home shows now. */
-export function hiddenBlocks() {
+const isElement = (node: Node): node is Element => node.nodeType === node.ELEMENT_NODE;
+// Only a stop that takes the mark, not one that keeps it while its other classes change.
+const markedIn = (records: MutationRecord[]) =>
+  records.some(
+    ({ target, oldValue }) => isElement(target) && marked(target) && !markedText(oldValue),
+  );
+
+/** The hides the core asked for, held on whatever the Home shows now; `entered` hears the
+ *  navigation put its focus on a stop inside a hidden block. */
+export function hiddenBlocks(entered: () => void = () => {}) {
   const wanted = new Set<HomeBlock>();
   const hidden = new Map<HTMLElement, Kept>();
   // The client can write a block's style again without making the block anew.
   const rewritten = new MutationObserver(() => Array.from(hidden.keys()).forEach(cover));
+  const stops = new MutationObserver((records) => {
+    if (markedIn(records)) entered();
+  });
 
   // The records of the plugin's own writes go with the disconnect.
   function follow(): void {
     rewritten.disconnect();
-    for (const block of hidden.keys()) rewritten.observe(block, STYLE);
+    stops.disconnect();
+    for (const block of hidden.keys()) {
+      rewritten.observe(block, STYLE);
+      stops.observe(block, MARKS);
+    }
   }
 
   return {
@@ -147,8 +169,8 @@ export function hiddenBlocks() {
 
     /** Shows the blocks a copy that ended without showing them left hidden. */
     sweep(page: Document): void {
-      const marked = Array.from(page.querySelectorAll<HTMLElement>(`[${MARK}]`));
-      for (const block of marked.filter((left) => !hidden.has(left))) restore(block, undefined);
+      const tagged = Array.from(page.querySelectorAll<HTMLElement>(`[${MARK}]`));
+      for (const block of tagged.filter((left) => !hidden.has(left))) restore(block, undefined);
     },
   };
 }
