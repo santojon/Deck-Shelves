@@ -21,16 +21,25 @@ const FULL_LIBRARY = {
 };
 
 describe("the loader's library as a source", () => {
-  it("lends only its focus target and its table of the pad's buttons", () => {
-    expect(libraryComponents(FULL_LIBRARY)).toEqual({
-      focus: { FocusTarget: Row, buttonCodes: { OK: 1 } },
-    });
+  it("lends only its focus target, its table of the pad's buttons and its modal opener", () => {
+    const port = libraryComponents(FULL_LIBRARY);
+    expect(port.focus).toEqual({ FocusTarget: Row, buttonCodes: { OK: 1 } });
+    expect(Object.keys(port)).toEqual(["focus", "dialogs"]);
+    expect(Object.keys(port.dialogs ?? {})).toEqual(["open"]);
+  });
+
+  it("opens a dialog on the library's modal stack", () => {
+    const showModal = vi.fn(() => ({ Close() {} }));
+    const open = libraryComponents({ ...FULL_LIBRARY, showModal }).dialogs?.open;
+    open?.("dialog");
+    expect(showModal).toHaveBeenCalledWith("dialog");
   });
 
   it("leaves out a member the library lacks or holds as something else", () => {
     const port = libraryComponents({ ...FULL_LIBRARY, GamepadButton: undefined, Focusable: "row" });
     expect(port.focus).toEqual({ FocusTarget: undefined, buttonCodes: undefined });
     expect(libraryComponents(null).focus?.FocusTarget).toBeUndefined();
+    expect(libraryComponents({ ...FULL_LIBRARY, showModal: "modal" }).dialogs?.open).toBeUndefined();
   });
 });
 
@@ -44,15 +53,16 @@ describe("the UI port", () => {
     expect(focus).toEqual({ FocusTarget: Row, moveTo, buttonCodes: { OK: 1 } });
   });
 
-  it("gives the focus family alone: menus, dialogs and rows are the UI library's own", () => {
+  it("gives the focus family and the modal opener alone: menus, dialogs and rows are the UI library's own", () => {
+    const open = () => {};
     const source = fixed({
       focus: { FocusTarget: Row },
-      dialogs: { open: () => {}, ConfirmPrompt: Row },
+      dialogs: { open, ConfirmPrompt: Row },
       choice: { openMenu: () => {}, ActionMenu: Row },
       controls: { ToggleRow: Row },
     });
     const components = componentsOf(uiPort({}, [source], quietLog).port);
-    expect(components.dialogs).toBeUndefined();
+    expect(components.dialogs).toEqual({ open });
     expect(components.choice).toBeUndefined();
     expect(components.controls).toBeUndefined();
     expect(components.focus).toEqual({ FocusTarget: Row, moveTo: undefined, buttonCodes: undefined });

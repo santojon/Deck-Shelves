@@ -2,7 +2,7 @@
 // comes from the first source that has it.
 import type { Logger, UiPort } from "@deck-shelves/core";
 import type { HostUiPort } from "@shelveslabs/ui";
-import { isObject, memberOf } from "./shape";
+import { isObject, memberOf, methodOf } from "./shape";
 
 /** Where client components come from: its members now, and a notice when they change. */
 export interface ComponentSource {
@@ -11,22 +11,27 @@ export interface ComponentSource {
 }
 
 // The members the core's screens read through the UI library; the port gives no other. The
-// screens draw their rows, menus and dialogs with the library's own pieces.
+// screens draw their rows, menus and dialogs with the library's own pieces; a dialog opens on the
+// client's modal stack, so one opened from the side panel is not held to the panel's size.
 const MEMBERS = {
   focus: ["FocusTarget", "moveTo", "buttonCodes"],
+  dialogs: ["open"],
 } as const;
 
 type Family = keyof typeof MEMBERS;
 const FAMILIES = Object.keys(MEMBERS) as Family[];
 
-/** The loader's UI library as the last source: its focus target and its table of the pad's
- *  buttons, under the names the library gives them. */
+/** The loader's UI library as the last source: its focus target, its table of the pad's buttons
+ *  and its modal stack's opener, under the names the library gives them. */
 export function libraryComponents(library: unknown): HostUiPort {
   const take = (name: string) => {
     const value = memberOf(library, name);
     return isObject(value) ? value : undefined;
   };
-  return { focus: { FocusTarget: take("Focusable"), buttonCodes: take("GamepadButton") } };
+  return {
+    focus: { FocusTarget: take("Focusable"), buttonCodes: take("GamepadButton") },
+    dialogs: { open: methodOf(library, "showModal") },
+  };
 }
 
 const firstWith = (family: Family, name: string, sources: readonly ComponentSource[]) =>
