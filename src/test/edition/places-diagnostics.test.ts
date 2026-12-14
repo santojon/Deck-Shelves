@@ -209,6 +209,23 @@ describe("the Diagnostics' blocks", () => {
     );
     await act(async () => root.unmount());
   });
+
+  it("lay the parties on one line of six slots, the last one empty", async () => {
+    const { read } = readings({});
+    const container = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(container);
+    await act(async () =>
+      root.render(
+        createElement(Parties, { readings: read, texts: placeTexts(undefined), refreshes: 0 }),
+      ),
+    );
+    const grid = container.querySelector(".sh-tile-grid.ds-diag-parties");
+    expect(grid?.querySelectorAll(".sh-tile")).toHaveLength(5);
+    expect(container.querySelector("style")?.textContent).toContain(
+      ".sh-tile-grid.ds-diag-parties { grid-template-columns: repeat(6, minmax(0, 1fr)); }",
+    );
+    await act(async () => root.unmount());
+  });
 });
 
 describe("the problem report's fields", () => {

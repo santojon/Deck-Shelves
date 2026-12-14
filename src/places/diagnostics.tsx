@@ -26,6 +26,11 @@ const ICONS: Readonly<Record<PartyId, typeof PuzzleIcon>> = {
 // The section's own card, so the parties read as part of it.
 const CARD = "ds-diag-card";
 
+// One line of six slots for the five parties: each tile keeps one width on any screen, and the
+// slot left over stays empty instead of a tile stretching across the row.
+const GRID = "ds-diag-parties";
+const GRID_RULE = `.sh-tile-grid.${GRID} { grid-template-columns: repeat(6, minmax(0, 1fr)); }`;
+
 interface DiagnosticsProps {
   readonly readings: DiagnosticReadings;
   readonly texts: PlaceTexts;
@@ -78,7 +83,8 @@ export function Parties(p: DiagnosticsProps) {
         <PuzzleIcon size={13} />
         {t("diag_integrations")}
       </div>
-      <ShTileGrid minWidth={140} label={t("diag_integrations")}>
+      <style>{GRID_RULE}</style>
+      <ShTileGrid className={GRID} label={t("diag_integrations")}>
         {PARTIES.map((id) => {
           const Icon = ICONS[id];
           return (
