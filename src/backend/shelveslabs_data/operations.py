@@ -22,6 +22,10 @@ from .startup import recover_at_start
 from .transfer import import_capture, preview_capture, reset_data, restore_snapshot
 
 
+def _account(value: Any) -> str:
+    return "unassigned" if value is None else str(value)
+
+
 def _now(context: dict[str, Any]) -> int:
     now = context.get("now")
     return int(now) if isinstance(now, (int, float)) else int(time.time() * 1000)
@@ -57,7 +61,7 @@ class Operations:
             records=records,
             datasets=[self._declared(entry) for entry in context.get("datasets") or []],
             product=str(context.get("product", "")),
-            active=str(context.get("active", "unassigned")),
+            active=_account(context.get("active")),
             now=_now(context),
             watermark=int(context.get("watermark") or 0),
             random=self._random,
@@ -131,7 +135,7 @@ class Operations:
         **context: Any,
     ) -> Answer:
         known = self._dataset(dataset)
-        write_parts(self._session(folder, context), known, str(account), parts or [])
+        write_parts(self._session(folder, context), known, _account(account), parts or [])
         return answer()
 
     @answering
