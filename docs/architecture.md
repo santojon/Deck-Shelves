@@ -153,6 +153,7 @@ diagnostics.
 | Recents | a patch on the Home's route that draws the first shelf in the client's recents row |
 | App menu | the core's entries in the client's own game menu, and that menu opened at a card; where it cannot be drawn, the core opens its own |
 | Sidecar | the column beside the Quick Access panel |
+| Tab sections | the core's sections in the client's own Quick Access tabs, placed by `@open-gaming-tools/steam` |
 | Input | the controller's presses and the keys on the controller interface, and the on-screen keyboard |
 | Client settings | the client's idle timeouts, for the screensaver |
 | File picker | the loader's file and folder picker |

@@ -90,6 +90,8 @@ const isTestShelf = (value: unknown) =>
 
 const shelvesWith = (fields: Doc) => (doc: Doc) => ({ ...withTestShelves(doc), ...fields });
 
+const NATIVE_AREAS = ["quick-settings", "notifications"];
+
 const LEVELS: Readonly<Record<string, Doc>> = {
   light: { lightModeEnabled: true, advancedModeEnabled: false },
   normal: { lightModeEnabled: false, advancedModeEnabled: false },
@@ -119,6 +121,12 @@ const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   REWIND_DAY: (doc) => ({ ...doc, historyEnabled: true }),
   LEVEL: (doc, level) => ({ ...doc, ...(LEVELS[level] ?? {}) }),
   DEVELOPER: (doc) => ({ ...doc, advancedModeEnabled: true, devModeEnabled: true }),
+  NATIVE_SECTIONS: (doc) => ({
+    ...doc,
+    nativeIntegrationsEnabled: true,
+    nativeIntegrationAreas: NATIVE_AREAS,
+    nativeIntegrationsConsented: NATIVE_AREAS,
+  }),
 };
 
 // The flags apply in this order: a fresh install or a first run starts the list, and the sample

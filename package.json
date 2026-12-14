@@ -78,7 +78,7 @@
   },
   "dependencies": {
     "@deck-shelves/core": "link:../../ShelvesLabs/deck-shelves-core",
-    "@open-gaming-tools/steam": "0.2.0",
+    "@open-gaming-tools/steam": "0.4.0",
     "@shelveslabs/ui": "link:../../ShelvesLabs/ui"
   },
   "packageManager": "pnpm@12.18.0",

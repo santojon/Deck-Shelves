@@ -21,6 +21,7 @@ import { earlierRecordsPort } from "./earlier-records";
 import { environmentPort, systemOf } from "./environment";
 import { filePickerPort } from "./file-picker";
 import { homePort } from "./home";
+import { ownRootIn } from "./home/reserve";
 import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
 import { type InstanceRecord, instanceRecord } from "./instances";
@@ -39,6 +40,7 @@ import { roamingStoragePort } from "./roaming-storage";
 import { memberOf } from "./shape";
 import { sidecar } from "./sidecar";
 import { deviceStorage, storagePort } from "./storage";
+import { tabSectionsPort } from "./tab-sections";
 import { type ComponentSource, libraryComponents, uiPort } from "./ui";
 
 /** The ports version these bindings are written for. */
@@ -155,6 +157,12 @@ export function bindings(
     log,
   );
   const notifications = notificationsPort({ lent }, log);
+  // The plugin's sections in the client's own tabs.
+  const sections = tabSectionsPort({
+    places,
+    root: (host) => ownRootIn(scope, lent.library, host),
+    log,
+  });
   // An image the user changed while away from the Home shows when the Home is back.
   const stops = [
     ui.stop,
@@ -167,6 +175,7 @@ export function bindings(
     recents.stop,
     appMenu.stop,
     column.stop,
+    sections.stop,
     home.rebuilt(library.renewArt),
     // A Home built again can be in a window the client made anew.
     home.rebuilt(() => {
@@ -208,6 +217,7 @@ export function bindings(
       log,
     }),
     sidecar: column.port,
+    tabSections: sections.port,
     filePicker: filePickerPort(lent.pick),
     input: input.port,
     clientSettings: clientSettingsPort({ client, library: lent.library, scope }, log),

@@ -199,6 +199,7 @@ otherwise the fixture stays on screen and looks like lost shelves.
 | `DS_QA_DEVELOPER` | Advanced and developer modes on |
 | `DS_QA_LOG_LINES` | Sample lines in the log at every level: at least 40, or the number given |
 | `DS_QA_UPDATE_AVAILABLE` | A fake `99.0.0` release, so the update notice and the mark on the plugin's icon show without a network call |
+| `DS_QA_NATIVE_SECTIONS` | Native integrations on with both areas accepted, so the sections show in the client's Quick Settings and Notifications tabs |
 | `DS_QA_FORCE_TABMASTER` | `present` / `absent` overrides TabMaster detection |
 | `DS_QA_FORCE_UNIFIDECK` | `present` / `absent` overrides UnifiDeck detection |
 | `DS_QA_FORCE_NONSTEAMBADGES` | `present` / `absent` overrides Non-Steam Badges detection |
