@@ -7,8 +7,8 @@ import { call, lentLibrary, lentPick, lentToast, routerHookOf } from "../runtime
 export interface Lent {
   /** The loader's UI library, as its global holds it. */
   readonly library: unknown;
-  /** Shows a toast through the loader's toaster; false where it has none. */
-  readonly toast: (toast: unknown) => boolean;
+  /** Shows a toast through the loader's toaster: what the toaster answers. Throws where it has none. */
+  readonly toast: (toast: unknown) => unknown;
   /** The loader's file picker, with the arguments it takes. */
   readonly pick?: (...args: unknown[]) => Promise<unknown>;
 }

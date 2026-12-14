@@ -217,6 +217,7 @@ function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
 function lost(a: Area): void {
   if (!a.placed) return;
   a.placed = false;
+  a.port.log.debug("the Home's area left the Home");
   a.recents = undefined;
   a.port.marks.off();
   a.port.blocks.release(a.root);
@@ -234,8 +235,10 @@ function taken(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   a.port.marks.on(root);
   a.draws.into(root);
   lookForMark(a, 0);
-  if (a.placedBefore) a.port.rebuilt();
-  else a.port.from.step?.("the Home's area was placed");
+  if (a.placedBefore) {
+    a.port.log.debug("the Home's area was placed again");
+    a.port.rebuilt();
+  } else a.port.from.step?.("the Home's area was placed");
   a.placedBefore = true;
 }
 
@@ -332,8 +335,8 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
     draws: drawer(
       {
         routerHook: from.routerHook,
-        portal: portalIn(from.scope),
-        rootIn: (host) => ownRootIn(from.scope, from.library, host),
+        portal: portalIn(),
+        rootIn: ownRootIn,
         content,
         failed: broken,
         arrived: () => check(a),

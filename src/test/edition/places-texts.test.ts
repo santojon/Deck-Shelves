@@ -46,7 +46,7 @@ describe("the places' texts", () => {
   it("start in English, the edition's over the core's", () => {
     const t = placeTexts(undefined).current();
     expect(t("hide_non_steam_badge")).toBe("Hide Non-SteamBadges badges");
-    expect(t("own_qam_tab_restart_title")).toBe("Restart Steam now?");
+    expect(t("own_qam_tab_enabled")).toBe("Own Quick Access tab");
   });
 
   it("follow the client's language, with the core's texts of that language too", async () => {
@@ -58,7 +58,7 @@ describe("the places' texts", () => {
     const own = await editionCatalogOf("pt-BR");
     const core = await catalogOf("pt-BR");
     expect(texts.current()("hide_non_steam_badge")).toBe(own?.hide_non_steam_badge);
-    expect(texts.current()("own_qam_tab_restart_title")).toBe(core?.own_qam_tab_restart_title);
+    expect(texts.current()("own_qam_tab_enabled")).toBe(core?.own_qam_tab_enabled);
 
     change("de-DE");
     await vi.waitFor(() => expect(told).toHaveBeenCalledTimes(2));

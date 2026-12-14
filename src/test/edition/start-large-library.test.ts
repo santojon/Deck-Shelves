@@ -4,6 +4,7 @@ import { act } from "react";
 import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startEdition } from "../../edition";
+import { bindDom } from "./client-dom";
 import { fakeClient, type FakeOverview } from "./fake-client";
 import { fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
@@ -83,8 +84,8 @@ async function started() {
   const scope: Host & Record<string, unknown> = {
     ...client.scope,
     SteamUIStore: home.store,
-    ReactDOM: { createPortal },
   };
+  bindDom({ createPortal });
   const plugin = startEdition(fake.loader, scope);
   await settle();
   const tree = await loaderTree(fake.components);

@@ -38,8 +38,8 @@ backend/out/
 # Build files
 build/*
 
-# Deploy staging
-.deploy/
+# What the send to the Deck stages
+.send/
 *.zip
 # The package's manifest, bill of materials and sums, written beside it
 /deck-shelves-v*

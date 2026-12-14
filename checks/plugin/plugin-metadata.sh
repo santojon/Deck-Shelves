@@ -1,5 +1,5 @@
-check_name="Decky Store"
-check_version="Publishing"
+check_name="Plugin metadata"
+check_version="plugin.json"
 
 run_checks() {
   local root="$1"

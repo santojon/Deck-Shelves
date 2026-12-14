@@ -21,13 +21,18 @@ export function pagesPort(
         return () => {};
       }
       guarded(log, "the page was not registered", () => add(path, page));
+      log.debug("a page was registered", { path });
       return () => void guarded(log, "the page was not removed", () => remove(path));
     },
     open(path) {
       // A side menu left open would cover the page.
       guarded(log, "the side menus were not closed", () => navigation.closeMenus());
       guarded(log, "the page was not opened", () => navigation.open(path));
+      log.debug("a page was opened", { path });
     },
-    back: () => void guarded(log, "the page was not left", () => navigation.back()),
+    back() {
+      guarded(log, "the page was not left", () => navigation.back());
+      log.debug("the page was left");
+    },
   };
 }

@@ -1,50 +1,13 @@
-const ReactGlobal =
-  (globalThis as any).SP_REACT ||
-  (globalThis as any).React ||
-  (globalThis as any).window?.SP_REACT ||
-  (globalThis as any).window?.React;
+// The client's React and React DOM, which the plugin draws with: `react` and `react/jsx-runtime`
+// resolve to the UI library's stand-ins, bound here before anything draws. Without the client's
+// React DOM the panels still draw with its React, and the Home's area finds no way to draw.
+import { createClientReact } from "@open-gaming-tools/steam";
+import { bindClientReact, bindHostReact } from "@shelveslabs/ui/host-react";
 
-if (!ReactGlobal) {
-  throw new Error("Deck Shelves: React global is not available in the Deck runtime.");
+const client = createClientReact();
+
+if (!bindClientReact(client)) {
+  const react = client.react();
+  if (!react) throw new Error("Deck Shelves: React global is not available in the Deck runtime.");
+  bindHostReact(react);
 }
-
-try {
-  (globalThis as any).React = ReactGlobal;
-  if ((globalThis as any).window) (globalThis as any).window.React = ReactGlobal;
-} catch {}
-
-export default ReactGlobal;
-export const {
-  Children,
-  Component,
-  Fragment,
-  PureComponent,
-  StrictMode,
-  Suspense,
-  cloneElement,
-  createContext,
-  createElement,
-  createRef,
-  forwardRef,
-  isValidElement,
-  lazy,
-  memo,
-  startTransition,
-  use,
-  useCallback,
-  useContext,
-  useDebugValue,
-  useDeferredValue,
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useInsertionEffect,
-  useLayoutEffect,
-  useMemo,
-  useOptimistic,
-  useReducer,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  useTransition,
-} = ReactGlobal;

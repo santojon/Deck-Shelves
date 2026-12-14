@@ -55,8 +55,12 @@ Usually out of scope, unless they lead to a practical exploit:
   store shelves, prices) are off by default; with them on, the plugin asks
   Steam's store (`store.steampowered.com`) and Steam's Web API
   (`api.steampowered.com`, for the wishlist). Artwork the Steam client has not
-  cached loads from Steam's image servers. The update check, on by default,
-  asks GitHub's releases API (`api.github.com`); a download started from the
+  cached loads from Steam's image servers.
+- **The update check is on by default.** It only reads this repository's
+  public list of releases from GitHub's releases API (`api.github.com`), and
+  sends nothing of yours: no account, no settings, no identifier. Turn off
+  **Check for updates** in the panel's Additional features to stop it, or turn
+  on **Offline mode** there to stop every request. A download started from the
   updates page fetches only this repository's release assets, from
   `github.com` and GitHub's asset hosts, and only a version newer than the one
   installed (a pre-release only with the pre-release option on), kept only

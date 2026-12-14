@@ -15,7 +15,6 @@ const steps = [
   ["tests", ...pnpm("test")],
   ["pytest", ...py("-m", "pytest", "src/test", "-q")],
   ["package", ...py("scripts/build/package.py")],
-  ["store layout", ...py("scripts/build/package.py", "--store")],
   ["compat", ...pnpm("validate:compat")],
   ["static", "node", ["scripts/build/validate.mjs"]],
   ["docs", ...pnpm("docs:check")],

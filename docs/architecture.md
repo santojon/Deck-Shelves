@@ -88,7 +88,7 @@ src/
 │   ├── recents/        the first shelf in the client's recents row
 │   ├── app-menu/       the core's entries in the client's game menu
 │   ├── sidecar/        the column beside the Quick Access panel
-│   ├── own-tab/        the plugin's own Quick Access tab
+│   ├── own-tab.ts      the plugin's own Quick Access tab, placed by `@open-gaming-tools/steam`
 │   ├── input/          the controller and the keyboard
 │   ├── device/         battery, screens, controllers, performance, peripherals
 │   └── …               lifecycle, environment, UI, pages, notifications, storage, network, …
@@ -179,9 +179,10 @@ gives, so the
 plugin never goes without a piece the loader has. The seam reads what the running
 loader provides at run time; nothing of the loader is bundled. The plugin runs on
 the client builds that run the client's code as ES modules, under the loader's 4
-line. React is the client's own, read through `src/shims/react.ts` and
-`src/shims/react-jsx-runtime.ts`: the bundle carries no copy of React, and a
-check fails the build if one ever gets in.
+line. React is the client's own: `react` and its JSX runtime resolve to the UI
+library's stand-ins, which `src/shims/react.ts` binds to the client's React
+before anything draws. The bundle carries no copy of React, and a check fails
+the build if one ever gets in.
 
 ## The Home
 
@@ -229,10 +230,10 @@ loader gives the plugin, where the core keeps its files in a `core/` folder;
 the folders the 3.4 line used, which the core reads once, by copy, on the
 first start and never writes; and the shared folder, where the core keeps a
 copy of its record in a `core/` folder of its own (`~/.local/share/deck-shelves`
-on SteamOS). The loader names the store's install and the zip's folders apart,
-and that copy is how either finds the settings the other left. The bundle asks the backend which core it runs
-(the core's own `core_version`) before its first call; until the two match,
-every call answers "not ready".
+on SteamOS). Two installs of the plugin can sit in separate folders of the
+loader; this copy is how each one finds the settings the other left. The bundle
+asks the backend which core it runs (the core's own `core_version`) before its
+first call; until the two match, every call answers "not ready".
 
 ## Texts
 
@@ -245,8 +246,8 @@ plugin's own texts, those that name the loader or other plugins, are in
 
 Vite builds `src/index.tsx` as an ES module library: `dist/index.js` and one
 chunk per language of the core's catalogs, minified in production. The build
-then lays out the package the way the loader's store does: the backend modules
-`main.py` reaches go into `py_modules/` with the core's backend package, and the
+then lays out the package: the backend modules `main.py` reaches go into
+`py_modules/` with the core's backend package, and the
 icon, `NOTICE.md` and `THIRD_PARTY_NOTICES` (the licenses of the packages the
 bundle carries, written by the build from what it bundled) go into `defaults/`.
 
@@ -255,6 +256,5 @@ repository, `src/backend/`, so every Python file of the zip is a file of the
 tagged tree, and writes beside it a manifest of every file's origin and
 SHA-256 (for the core's backend also the core's package, version and file it is
 a copy of), a CycloneDX bill of materials and their sums; `--verify` checks the
-zip against them, and `--store` checks that the store's layout carries the same
-files. The release workflows attest all four
+zip against them. The release workflows attest all four
 files and publish only once the uploaded digests match.

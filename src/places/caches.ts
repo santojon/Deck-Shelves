@@ -1,9 +1,10 @@
-// The cache groups of the Advanced tab whose records are the edition's: the last update check's,
-// and what the earlier release kept in the renderer under these keys, which stays after an update,
-// unread here, until the user clears it. The earlier release's other records come last.
+// The Advanced tab's cache groups whose records are the edition's: the last update check's, and
+// what the earlier release kept in the renderer under these keys and in its box of art, unread here
+// until the user clears it. The earlier release's other records come last.
 import type { ScreensOptions } from "@deck-shelves/core/presentation";
 import { tried } from "../client/values";
 import { PREFIX } from "../ports/storage";
+import { earlierImages } from "./earlier-images";
 import { earlierKeys } from "./earlier-keys";
 import { KEPT_KEYS } from "../updates/check";
 
@@ -14,6 +15,8 @@ interface Earlier {
   /** The ids of the shelves the settings list now. */
   readonly shelves?: () => readonly string[];
   readonly language?: string;
+  /** What holds the renderer's cache storage. */
+  readonly scope?: object;
 }
 
 function groupOf(storage: Storage | undefined, names: () => readonly string[]): Group {
@@ -30,7 +33,15 @@ const fixed = (storage: Storage | undefined, keys: readonly string[]) => groupOf
 
 function earlierGroup(storage: Storage | undefined, earlier: Earlier): Group {
   const language = earlier.language ?? globalThis.navigator?.language;
-  return groupOf(storage, () => tried(() => earlierKeys(storage, earlier.shelves?.() ?? [], language)) ?? []);
+  const records = groupOf(storage, () => tried(() => earlierKeys(storage, earlier.shelves?.() ?? [], language)) ?? []);
+  const images = earlierImages(earlier.scope);
+  return {
+    size: async () => (await records.size()) + (await images.size()),
+    async clear() {
+      await records.clear();
+      await images.clear();
+    },
+  };
 }
 
 /** The ids the settings document gives its shelves. */

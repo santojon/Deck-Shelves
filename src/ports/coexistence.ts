@@ -22,6 +22,7 @@ export function coexistencePort(scope: object, record: InstanceRecord, log: Logg
     const now = signature(found);
     if (now !== known) {
       known = now;
+      log.info("a copy of the plugin's earlier line came or left", { copies: found.length });
       queueMicrotask(() => heard.tell());
     }
     return found;

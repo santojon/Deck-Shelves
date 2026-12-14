@@ -7,15 +7,40 @@ import type { ScreensOptions } from "@deck-shelves/core/presentation";
 import { sampleYear } from "@deck-shelves/core/reference";
 import { deviceStorage, storagePort } from "../ports/storage";
 import { QA_FLAGS, type QaFlags } from "./flags";
-import { failingRecents, movedClock, qaBackend, releasedScope } from "./ports";
+import {
+  failingRecents,
+  heldLocale,
+  movedClock,
+  pressedUntilShown,
+  qaBackend,
+  quickShowcase,
+  releasedScope,
+} from "./ports";
 
 type Ports = CoreBindings;
 
 const recentsOf = (ports: Ports, flags: QaFlags) =>
   flags.FORCE_REPLACE_FAILED && ports.recents ? failingRecents(ports.recents) : ports.recents;
 
-const environmentOf = (ports: Ports, flags: QaFlags) =>
+const clockOf = (ports: Ports, flags: QaFlags) =>
   flags.REWIND_DAY && ports.environment ? movedClock(ports.environment, flags.REWIND_DAY) : ports.environment;
+
+const localeOf = (ports: Ports, flags: QaFlags) => {
+  const environment = clockOf(ports, flags);
+  return flags.LOCALE && environment ? heldLocale(environment, flags.LOCALE) : environment;
+};
+
+const environmentOf = (ports: Ports, flags: QaFlags) => {
+  const environment = localeOf(ports, flags);
+  return flags.OVERLAY === "showcase" && environment ? quickShowcase(environment) : environment;
+};
+
+// Search and the side nav open by their combination, which the Home hears on the input.
+function openingOf(ports: Ports, flags: QaFlags): Partial<Ports> {
+  const { input, home, environment } = ports;
+  if (!flags.OVERLAY || !input || !home || !environment) return {};
+  return pressedUntilShown({ input, home }, flags.OVERLAY, environment.timers);
+}
 
 // The client's idle times and its cloud storage are the user's too: neither is written.
 const clientSettingsOf = (ports: Ports): Ports["clientSettings"] =>
@@ -29,6 +54,7 @@ export function qaPorts(ports: Ports, flags: QaFlags = QA_FLAGS): Ports {
     storage: storagePort(deviceStorage()),
     recents: recentsOf(ports, flags),
     environment: environmentOf(ports, flags),
+    ...openingOf(ports, flags),
     clientSettings: clientSettingsOf(ports),
     roamingStorage: undefined,
   };

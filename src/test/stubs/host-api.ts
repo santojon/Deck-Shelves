@@ -5,7 +5,7 @@ export async function call(_method: string, ..._args: unknown[]): Promise<unknow
 export const definePlugin = (factory: (api: unknown) => unknown) => factory;
 export const routerHookOf = (_api: unknown): unknown => undefined;
 export const lentLibrary = (): unknown => undefined;
-export const lentToast = (_toast: unknown): boolean => false;
+export const lentToast = (_toast: unknown): unknown => undefined;
 export async function lentPick(): Promise<unknown> {
   return undefined;
 }

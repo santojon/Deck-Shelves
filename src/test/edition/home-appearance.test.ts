@@ -150,6 +150,22 @@ describe("the look of the client's own cards", () => {
     expect(look.member.current()?.classes).toEqual({ card: "x1a" });
   });
 
+  it("has the classes of an image the client has drawn on its card, and keeps them", () => {
+    const { block, cards } = pair();
+    const image = cards[0]?.querySelector("img") as HTMLImageElement;
+    image.className = "i1 i2";
+    const look = cardAppearance({}, quietLog);
+    look.read(block);
+    expect(look.member.current()?.classes).toBeUndefined();
+
+    Object.defineProperty(image, "complete", { value: true });
+    Object.defineProperty(image, "naturalWidth", { value: 600 });
+    look.read(block);
+    expect(look.member.current()?.classes).toEqual({ image: "i1 i2" });
+    look.read(undefined);
+    expect(look.member.current()?.classes).toEqual({ image: "i1 i2" });
+  });
+
   it("has only the class where the Home shows no card, and nothing without either", () => {
     const library = { findClassModule: () => ({ LibraryItemBox: "x1a", Draggable: "x2b" }) };
     const named = cardAppearance(library, quietLog);

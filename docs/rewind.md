@@ -1,0 +1,38 @@
+# Deck Shelves Rewind
+
+Once a year Deck Shelves tells the story of your year: what you played, how
+your shelves changed, what you found and what kind of player the year made
+you. It is built on this device from your play history, and nothing leaves it.
+
+<p align="center">
+  <img src="../assets/screenshots/rewind-story.png" alt="A card of the Rewind story" width="768">
+</p>
+
+## When it comes out
+
+Each year's Rewind comes out on one day between 22 and 24 December, the same
+day everywhere. The first start on or after that day builds it, and a
+notification says it is ready. In December and January the panel has a row to
+open it, and a card on the Home leads to it until you put it away.
+
+It needs the play history, which you turn on in Settings → Data & Backup →
+Privacy and history. A year with only part of the history says which days it
+covers.
+
+## The story
+
+The Rewind is a set of chapters: your gaming universe, your year, your shelf
+journey, your discoveries, your Home and your gaming DNA, with your
+personality at the end. A figure the history does not have is left out rather
+than guessed. Other plugins that keep summaries in your history can add their
+own cards.
+
+From any card you can save a picture of it, or of the whole summary, with game
+and shelf names hidden if you like, or copy it to paste in a chat. **Create a
+shelf** turns the year's games into a shelf.
+
+## The archive
+
+Every edition is kept in the archive, in Settings → Statistics, so past years
+open the same way with no network. From there an edition can be built again
+from the history now, or removed for good.

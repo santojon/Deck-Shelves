@@ -3,6 +3,7 @@
 // that is still starting has not made all of them yet.
 import {
   type AccountStore,
+  type AppArtReader,
   type AppDetailsStore,
   type AppStore,
   type Battery,
@@ -12,6 +13,7 @@ import {
   type CollectionStore,
   type Controllers,
   createAccountStore,
+  createAppArt,
   createAppDetailsStore,
   createAppStore,
   createBattery,
@@ -40,6 +42,8 @@ export interface Client {
   readonly apps: AppStore;
   readonly collections: CollectionStore;
   readonly appDetails: AppDetailsStore;
+  /** Where each app's art loads from, and the notice that one app's art changed. */
+  readonly art: AppArtReader;
   readonly downloads: DownloadQueue;
   readonly friends: FriendStore;
   readonly screenshots: Screenshots;
@@ -73,6 +77,7 @@ export function clientOf(scope: object): Client {
     apps: createAppStore({ ...global, storeCategories: ASKED }),
     collections: createCollectionStore(global),
     appDetails: createAppDetailsStore(global),
+    art: createAppArt(global),
     downloads: createDownloadQueue(global),
     friends: createFriendStore(global),
     screenshots: createScreenshots(global),

@@ -1,4 +1,4 @@
-import type { ClientSettings } from "@open-gaming-tools/steam";
+import type { ClientSettings, IdleTimeouts } from "@open-gaming-tools/steam";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientOf } from "../../client/client";
 import { clientSettingsPort } from "../../ports/client-settings";
@@ -7,44 +7,28 @@ import { quietLog } from "./fake-loader";
 const ON_POWER = "system_idle_screensaver_ac_sec";
 const ON_BATTERY = "system_idle_screensaver_battery_sec";
 
-/** A client whose modules export, with its settings and the function that writes them. */
-function place(
-  given: { exported?: boolean; settings?: Record<string, unknown>; writes?: boolean } = {},
-) {
-  const settings: Record<string, unknown> = given.settings ?? {
-    [ON_POWER]: 300,
-    [ON_BATTERY]: 120,
+/** A client with its idle timeouts, whose writes the stand-in applies unless told not to. */
+function place(given: { settings?: Record<string, unknown>; applies?: boolean; refuses?: boolean } = {}) {
+  const store: Record<string, unknown> = given.settings ?? { [ON_POWER]: 300, [ON_BATTERY]: 120 };
+  const scope = { settingsStore: { clientSettings: store }, SteamClient: { Settings: { SetSetting() {} } } };
+  const read = clientOf(scope).settings;
+  const sent: IdleTimeouts[] = [];
+  const keys = { onPower: ON_POWER, onBattery: ON_BATTERY } as const;
+  const apply = (timeouts: IdleTimeouts) => {
+    for (const [side, value] of Object.entries(timeouts)) store[keys[side as keyof IdleTimeouts]] = value;
   };
-  const written: [string, unknown][] = [];
-  const steam = {
-    Settings: {
-      SetSetting(key: string, value: unknown) {
-        written.push([key, value]);
-        if (given.writes !== false) settings[key] = value;
-      },
+  const settings: ClientSettings = {
+    ...read,
+    setScreensaverTimeouts(timeouts) {
+      if (given.refuses) return { ok: false, reason: "refused" };
+      sent.push(timeouts);
+      if (given.applies !== false) apply(timeouts);
+      return { ok: true };
     },
   };
-  // The client's own writer: two parameters, and its call of the settings' setter.
-  const setter = (key: string, value: unknown) => steam.Settings.SetSetting(key, value);
-  // Another function of theirs calls the setter too, but takes three parameters and writes
-  // nothing without the third.
-  const three = (key: string, value: unknown, now?: boolean) =>
-    now && steam.Settings.SetSetting(key, value);
-  const modules = [
-    { other: (a: unknown) => a, pair: (a: unknown, b: unknown) => [a, b], three },
-    { setter },
-  ];
-  const library = {
-    findModule(take: (module: unknown) => boolean) {
-      return modules.find((module) => take(module));
-    },
-  };
-  const scope: Record<string, unknown> = {
-    settingsStore: { clientSettings: settings },
-    ...(given.exported === false ? {} : { webpackChunksteamui: [] }),
-  };
-  const port = () => clientSettingsPort({ client: clientOf(scope), library, scope }, quietLog);
-  return { scope, settings, written, port, library };
+  const port = (over: Partial<ClientSettings> = {}) =>
+    clientSettingsPort({ client: { settings: { ...settings, ...over } } }, quietLog);
+  return { store, sent, port, settings };
 }
 
 describe("the Client settings binding", () => {
@@ -52,73 +36,59 @@ describe("the Client settings binding", () => {
   afterEach(() => vi.useRealTimers());
 
   it("reads the client's idle timeouts on power and on battery", async () => {
-    const port = place().port();
-    expect(await port?.readIdle()).toEqual({ onPower: 300, onBattery: 120 });
+    expect(await place().port()?.readIdle()).toEqual({ onPower: 300, onBattery: 120 });
   });
 
-  it("is left out on a client whose modules do not export", () => {
-    expect(place({ exported: false }).port()).toBeUndefined();
-  });
-
-  it("is left out where the client keeps no idle timeouts", () => {
+  it("is left out where the client keeps no idle timeouts or offers no writer", () => {
     expect(place({ settings: {} }).port()).toBeUndefined();
     expect(place({ settings: { [ON_POWER]: 300 } }).port()).toBeUndefined();
+    const at = place();
+    expect(at.port({ report: () => ({ ...at.settings.report(), writer: false }) })).toBeUndefined();
   });
 
-  it("writes through the client's own setter, proven by writing back the value it had first", async () => {
+  it("writes through the client's settings, proven by sending back the value it had first", async () => {
     const at = place();
     await at.port()?.writeIdle({ onPower: 0, onBattery: 0 });
-    expect(at.written).toEqual([
-      [ON_POWER, 300],
-      [ON_POWER, 0],
-      [ON_BATTERY, 0],
-    ]);
-    expect(at.settings[ON_POWER]).toBe(0);
+    expect(at.sent).toEqual([{ onPower: 300 }, { onPower: 0, onBattery: 0 }]);
+    expect(at.store[ON_POWER]).toBe(0);
   });
 
-  it("writes only the timeouts given", async () => {
+  it("writes only the timeouts given, and nothing for none", async () => {
     const at = place();
-    await at.port()?.writeIdle({ onBattery: 60 });
-    expect(at.written.at(-1)).toEqual([ON_BATTERY, 60]);
-    expect(at.settings[ON_POWER]).toBe(300);
+    const port = at.port();
+    await port?.writeIdle({ onBattery: 60 });
+    expect(at.sent.at(-1)).toEqual({ onBattery: 60 });
+    expect(at.store[ON_POWER]).toBe(300);
+    await port?.writeIdle({});
+    expect(at.sent).toHaveLength(2);
   });
 
-  it("proves the setter once", async () => {
+  it("proves the write once", async () => {
     const at = place();
     const port = at.port();
     await port?.writeIdle({ onPower: 0 });
     await port?.writeIdle({ onPower: 300 });
-    expect(at.written.filter(([, value]) => value === 300)).toHaveLength(2);
-    expect(at.written).toHaveLength(3);
+    expect(at.sent).toEqual([{ onPower: 300 }, { onPower: 0 }, { onPower: 300 }]);
   });
 
   it("fails a write the settings never show, after a short wait", async () => {
-    const at = place({ writes: false });
-    const writing = at.port()?.writeIdle({ onPower: 0 });
+    const writing = place({ applies: false }).port()?.writeIdle({ onPower: 0 });
     const failed = expect(writing).rejects.toThrow("did not change");
     await vi.advanceTimersByTimeAsync(2_000);
     await failed;
   });
 
-  it("fails a write where no setter of the client's is found", async () => {
-    const at = place();
-    at.library.findModule = () => undefined;
-    await expect(at.port()?.writeIdle({ onPower: 0 })).rejects.toThrow("cannot be written");
+  it("fails a write the client does not take", async () => {
+    await expect(place({ refuses: true }).port()?.writeIdle({ onPower: 0 })).rejects.toThrow("refused");
   });
 
   it("says whether the client's own screensaver shows, where the navigation tells", () => {
     const at = place();
-    const client = clientOf(at.scope);
     let shown: boolean | undefined = false;
-    const settings: ClientSettings = {
-      ...client.settings,
+    const port = at.port({
       screensaverShown: () => shown,
-      report: () => ({ ...client.settings.report(), navigation: true }),
-    };
-    const port = clientSettingsPort(
-      { client: { ...client, settings }, library: at.library, scope: at.scope },
-      quietLog,
-    );
+      report: () => ({ ...at.settings.report(), navigation: true }),
+    });
     expect(port?.screensaverShown?.()).toBe(false);
     shown = true;
     expect(port?.screensaverShown?.()).toBe(true);

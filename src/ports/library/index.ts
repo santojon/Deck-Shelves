@@ -8,7 +8,7 @@ import { listeners, throttled } from "../../client/notices";
 import { itemsOf, positiveOf, textOf } from "../../client/values";
 import type { PageMoves } from "../navigation";
 import { guarded } from "../shape";
-import { appOf, type Listing } from "./app";
+import { appOf, type Listing, SHORTCUT } from "./app";
 import { artOf } from "./art";
 import { type Folder, kept, NOWHERE, type Placement, placement, shortcutTags } from "./backend";
 import { appIdsOf, collectionsOf } from "./collections";
@@ -19,6 +19,7 @@ import { launchersOf } from "./launchers";
 import { openers, storeOpener } from "./open";
 import { quickActionOf } from "./quick-action";
 import { recentOf, screenshotsAllowedOf, screenshotsOf } from "./recent";
+import { appPagesLeft } from "./pages-left";
 import { featureNamesOf, memoryCardName, storeFieldsOf } from "./store";
 import type { PowerGuard } from "../power";
 
@@ -47,8 +48,8 @@ const NO_TABS: readonly LibraryList[] = [];
 
 // The client tells of an app's overview on every tick of a download.
 const CHANGE_GAP_MS = 5_000;
-// A client that has just started may not have listed the library yet: it is asked again for about
-// a minute, each wait twice the one before.
+// A client that has just started may not have listed the library yet: the port lists it as soon as
+// the client has, within about a minute.
 const FIRST_RETRY_MS = 500;
 const RETRIES = 7;
 // The client fills the user's collections from its cloud copy after it has listed the apps. Where
@@ -59,12 +60,20 @@ const LISTS_CHECKS = 9;
 // The backend reads the disk for these, so its answers are kept for a while.
 const FOLDERS_KEPT_MS = 5 * 60_000;
 const TAGS_KEPT_MS = 15 * 60_000;
+// The art of apps whose details or page come in a burst is told as one change.
+const ART_GAP_MS = 1_000;
+// The client is asked for at most this many apps' details at a time for their art; an ask that
+// brings no answer in this long gives its place to the next.
+const DETAILS_AT_ONCE = 30;
+const DETAILS_ANSWER_MS = 30_000;
 
-// Without the collections' store, the apps being there is all there is to wait for.
-function listedYet(client: Client): boolean {
+// The client can fill its collections before it lists the apps: the library is listed once the
+// apps are there, and the collections too where the client holds them. A library still empty at
+// the last ask is taken as it is.
+function listedYet(client: Client, last: boolean): boolean {
   const apps = client.apps.report();
-  if (!apps.store) return false;
-  return client.collections.report().store ? client.collections.ready() : apps.listed > 0;
+  if (!apps.store || (apps.listed === 0 && !last)) return false;
+  return client.collections.report().store ? client.collections.ready() : true;
 }
 
 const sameLists = (one: readonly LibraryList[], other: readonly LibraryList[]) =>
@@ -133,15 +142,19 @@ function appOrFailure(overview: AppOverview, listing: Listing): LibraryApp | "fa
 }
 
 function read(from: LibrarySources, more: Beside, log: Logger): Listed {
+  const began = Date.now();
   const collections = collectionsOf(from.client);
   const listing = listingOf(from, collections, more);
   const answers = from.client.apps.overviews().map((overview) => appOrFailure(overview, listing));
   const failed = answers.filter((answer) => answer === "failed").length;
   if (failed > 0) log.warn("some of the client's apps could not be read", { count: failed });
-  return {
-    apps: answers.filter((answer) => answer !== undefined && answer !== "failed"),
-    collections,
-  };
+  const apps = answers.filter((answer) => answer !== undefined && answer !== "failed");
+  log.debug("the library was read", {
+    apps: apps.length,
+    collections: collections.length,
+    ms: Date.now() - began,
+  });
+  return { apps, collections };
 }
 
 // A card with no name of its own takes the client's text for one.
@@ -153,18 +166,66 @@ const namedBy = (texts: ClientTexts) => (folder: Folder) => ({
 });
 
 // Each card asks for its app's art after every notice of the library; an app's art is read once
-// until the client tells a change or the art's revision is renewed.
-function artKept(client: Client, revision: () => number) {
-  let known = new Map<number, AppArt>();
-  let at = revision();
+// until the client tells that it changed, and `changed` hears the app then.
+function artKept(client: Client, changed: (appId: number) => void) {
+  const known = new Map<number, { readonly art: AppArt; readonly stop: () => void }>();
+  const forget = (appId: number) => {
+    known.get(appId)?.stop();
+    known.delete(appId);
+  };
+  const read = (appId: number) => {
+    const stop = client.art.subscribe(appId, () => {
+      forget(appId);
+      changed(appId);
+    });
+    const kept = { art: artOf(client, appId), stop };
+    known.set(appId, kept);
+    return kept;
+  };
   return {
-    art(appId: number): AppArt {
-      if (at !== revision()) [known, at] = [new Map(), revision()];
-      const art = known.get(appId) ?? artOf(client, appId, at);
-      known.set(appId, art);
-      return art;
+    art: (appId: number): AppArt => (known.get(appId) ?? read(appId)).art,
+    forget,
+    stop: () => {
+      for (const appId of [...known.keys()]) forget(appId);
     },
-    forget: () => void known.clear(),
+  };
+}
+
+/** `free`, run the first time the returned call runs. */
+function once(free: () => void): () => void {
+  let held = true;
+  return () => {
+    if (held) free();
+    held = false;
+  };
+}
+
+// The details name the art behind an app's page and its logo, and the client loads them only once
+// asked: they are asked once per app, and `arrived` hears the apps whose details came.
+function detailsOnce(client: Client, arrived: (appId: number) => void) {
+  const asked = new Set<number>();
+  let asking = 0;
+  const wanted = (appId: number) =>
+    !asked.has(appId) &&
+    asking < DETAILS_AT_ONCE &&
+    client.appDetails.details(appId) === undefined &&
+    client.apps.overview(appId)?.type !== SHORTCUT;
+  return (appId: number) => {
+    if (!wanted(appId) || !client.appDetails.report().detailsRequest) return;
+    asked.add(appId);
+    asking += 1;
+    const free = once(() => {
+      asking -= 1;
+    });
+    const late = setTimeout(free, DETAILS_ANSWER_MS);
+    const answered = () => {
+      clearTimeout(late);
+      free();
+    };
+    void client.appDetails.requestDetails(appId).then(() => {
+      answered();
+      if (client.appDetails.details(appId) !== undefined) arrived(appId);
+    }, answered);
   };
 }
 
@@ -201,10 +262,32 @@ export function libraryPort(from: LibrarySources, log: Logger) {
   let loaded = false;
   let stopped = false;
   let retry: ReturnType<typeof setTimeout> | undefined;
-  // The client writes an image the user changes over the old one, at the same address: a new
-  // revision is what makes it load again.
-  let artRevision = Date.now();
-  const arts = artKept(from.client, () => artRevision);
+  // The apps whose art changed in a burst, told as one change of theirs.
+  let artMoved = new Set<number>();
+  const artTold = throttled(ART_GAP_MS, () => {
+    const apps = [...artMoved];
+    artMoved = new Set();
+    if (!stopped && apps.length > 0) heard.tell({ apps });
+  });
+  const artChanged = (appId: number) => {
+    artMoved.add(appId);
+    artTold.call();
+  };
+  const arts = artKept(from.client, artChanged);
+  const askDetails = detailsOnce(from.client, (appId) => {
+    arts.forget(appId);
+    artChanged(appId);
+  });
+  const art = (appId: number) => {
+    askDetails(appId);
+    return arts.art(appId);
+  };
+  // The user sets an app's art on its page.
+  const pages = appPagesLeft(from.client.mainWindow(), (appId) => {
+    arts.forget(appId);
+    log.debug("an app's page was left");
+    artChanged(appId);
+  });
 
   // The apps a burst of notices named; all of them once one named none.
   let named: Set<number> | undefined = new Set();
@@ -212,6 +295,7 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     listed = undefined;
     const apps = named ? [...named] : undefined;
     named = new Set();
+    log.debug("the library changed", { apps: apps?.length ?? "all" });
     heard.tell(apps ? { apps } : {});
   });
   const outdate = (apps?: readonly number[]) => {
@@ -253,8 +337,8 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     listed ??= guarded(log, "the library was not read", () => read(from, more, log));
     return listed ?? NOTHING;
   };
-  const load = (): boolean => {
-    loaded ||= listedYet(from.client);
+  const load = (last = false): boolean => {
+    loaded ||= listedYet(from.client, last);
     if (loaded) outdate();
     return loaded;
   };
@@ -268,13 +352,12 @@ export function libraryPort(from: LibrarySources, log: Logger) {
   const followLists = () => {
     if (!from.client.collections.report().registered) checkLists(FIRST_LISTS_CHECK_MS, LISTS_CHECKS);
   };
-  const wait = (ms: number, left: number) => {
+  const untilListed = (ms: number, left: number) => {
     if (left === 0) return;
-    if (load()) followLists();
-    else retry = setTimeout(() => wait(ms * 2, left - 1), ms);
+    if (load(left === 1)) followLists();
+    else retry = setTimeout(() => untilListed(ms * 2, left - 1), ms);
   };
   const noticed = () => {
-    arts.forget();
     if (loaded) outdate();
     else load();
   };
@@ -285,8 +368,11 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     () => changed.stop(),
     () => clearTimeout(retry),
     () => loading?.stop(),
+    () => artTold.stop(),
+    pages.stop,
+    arts.stop,
   ];
-  wait(FIRST_RETRY_MS, RETRIES);
+  untilListed(FIRST_RETRY_MS, RETRIES);
   askBackend();
 
   const port: LibraryPort = {
@@ -298,7 +384,7 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     // The client's own tabs are the ones the core already knows; it keeps no other list of them.
     tabs: () => NO_TABS,
     subscribe: (listener) => heard.add(listener),
-    ...asked(from, arts.art, friends, log),
+    ...asked(from, art, friends, log),
     ...(loading ? { fieldsInUse: loading.fieldsInUse } : {}),
   };
   return {
@@ -307,11 +393,10 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     renewFolders(): void {
       placed.renew();
     },
-    /** Makes every app's art load again, and says so; no app's own fields changed. */
+    /** The Home built again can be in a window the client made anew: the apps' pages are
+     *  followed there. */
     renewArt() {
-      if (stopped) return;
-      artRevision = Date.now();
-      heard.tell({ apps: [] });
+      if (!stopped) pages.follow();
     },
     stop() {
       stopped = true;

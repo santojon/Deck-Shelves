@@ -1,6 +1,6 @@
-// How the client draws its own Home cards, for the plugin's to match: their measures and corner,
-// read off the recents row (in the large-art layout, as last read in the usual one for the
-// window's size), the loader's card class name, and the client's own compatibility mark.
+// How the client draws its own Home cards, for the plugin's to match: their measures and corner
+// off the recents row (in the large-art layout, as last read in the usual one for the window's
+// size), the card's and its image's classes, and the client's own compatibility mark.
 import type { CardAppearance, CardMeasures, Logger } from "@deck-shelves/core";
 import { type CompatibilityMark, createCompatibilityMark } from "@open-gaming-tools/steam";
 import { isShRoot } from "@shelveslabs/ui";
@@ -8,7 +8,7 @@ import { listeners } from "../../client/notices";
 import { held, textOf } from "../../client/values";
 import { largeArt } from "./blocks";
 import { keepMeasures, keptMeasures, sizeOf } from "./card-measures";
-import { classTable, named } from "./classes";
+import { clientClass } from "./classes";
 
 // The client draws its mark with the page it moved to, a moment after the move.
 const MARK_AFTER_MOVE_MS = 1500;
@@ -30,9 +30,9 @@ const AREA = "#deck-shelves-home-root";
 // The plugin's own cards carry the client's card class too, wherever they are drawn.
 const OWN = `${AREA}, [data-sh-plugin], .ds-card`;
 
-// The card's own name, in the library's table of the names of a library item.
-const cardClass = (library: unknown) =>
-  named(classTable(library, "LibraryItemBox", "Draggable"), "LibraryItemBox");
+// The card's own name, among the names of a library item.
+const cardClass = (page: Document | undefined, library: unknown) =>
+  clientClass(page, library, ["libraryItem", "LibraryItemBox"], ["LibraryItemBox", "Draggable"]);
 
 const sized = (card: HTMLElement) =>
   card.offsetWidth >= MIN_WIDTH && card.offsetHeight >= MIN_HEIGHT;
@@ -105,6 +105,16 @@ function cornerOf(card: HTMLElement | undefined): string | undefined {
   return corner && Number.parseFloat(corner) > 0 ? corner : undefined;
 }
 
+// The classes of an image the client has drawn on its card, which fade the image in as the
+// client's and the theme's do; an image still loading may carry only part of them.
+const imageClassOf = (card: HTMLElement | undefined) => {
+  const image = card?.querySelector("img");
+  return image?.complete && image.naturalWidth > 0 ? textOf(image.className) : undefined;
+};
+
+const classesOf = (card: string | undefined, image: string | undefined) =>
+  card === undefined && image === undefined ? undefined : held({ card, image });
+
 const same = (a: CardAppearance | undefined, b: CardAppearance | undefined) =>
   JSON.stringify(a) === JSON.stringify(b) && a?.compatibilityMark === b?.compatibilityMark;
 
@@ -118,6 +128,7 @@ export function cardAppearance(
   const heard = listeners<void>(log);
   let current: CardAppearance | undefined;
   let card: string | undefined;
+  let image: string | undefined;
   let mark: unknown;
   let looking: ReturnType<typeof setTimeout> | undefined;
 
@@ -134,14 +145,16 @@ export function cardAppearance(
     set({ ...current });
   });
 
-  // Measures a read did not find stay as the read before left them; the corner is a card's on
-  // view, and with none the core takes the theme's.
-  const kept = (measures: CardMeasures | undefined, first: HTMLElement | undefined) =>
-    held({
+  // Measures and image classes a read did not find stay as the read before left them; the corner
+  // is a card's on view, and with none the core takes the theme's.
+  const kept = (measures: CardMeasures | undefined, first: HTMLElement | undefined) => {
+    image = imageClassOf(first) ?? image;
+    return held({
       measures: measures ?? current?.measures,
       radius: cornerOf(first),
-      classes: card === undefined ? undefined : { card },
+      classes: classesOf(card, image),
     });
+  };
 
   return {
     member: {
@@ -151,7 +164,7 @@ export function cardAppearance(
 
     /** Reads the client's cards in the block of its recents row; false when it shows none. */
     read(block: HTMLElement | undefined): boolean {
-      card ??= cardClass(library);
+      card ??= cardClass(block?.ownerDocument, library);
       const { measures, first } = readCards(block, card);
       const size = sizeOf(block?.ownerDocument.defaultView);
       if (measures) keepMeasures(storage, size, measures);
@@ -179,7 +192,7 @@ export function cardAppearance(
 
     /** The client's cards in a block, in the page's order. */
     within(block: HTMLElement): HTMLElement[] {
-      card ??= cardClass(library);
+      card ??= cardClass(block.ownerDocument, library);
       return cardsIn(block, card);
     },
   };

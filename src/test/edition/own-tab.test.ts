@@ -1,31 +1,27 @@
-// @vitest-environment jsdom
 import type { CoreStart } from "@deck-shelves/core/integrations";
-import { createElement, memo } from "react";
+import type {
+  ClientPlaces,
+  QuickAccessTab,
+  QuickAccessTabContent,
+  QuickAccessTabState,
+} from "@open-gaming-tools/steam";
+import { createElement } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type Activation,
   installOwnTab,
+  OWN_KEY,
   ownTabWhileHeld,
   settingActivation,
 } from "../../ports/own-tab";
-import { fakeMenu, type FakeMenu, type Item, PERF } from "./fake-menu";
-
-const OWN_KEY = 4127;
-const ROLE = Symbol.for("deck-shelves/own-tab");
-
-interface Lines {
-  info: string[];
-  warn: string[];
-  error: string[];
-}
 
 function logOf() {
-  const lines: Lines = { info: [], warn: [], error: [] };
+  const lines: string[] = [];
   const log = {
     debug() {},
-    info: (message: string) => void lines.info.push(message),
-    warn: (message: string) => void lines.warn.push(message),
-    error: (message: string) => void lines.error.push(message),
+    info: (message: string) => void lines.push(`info ${message}`),
+    warn: (message: string) => void lines.push(`warn ${message}`),
+    error: (message: string) => void lines.push(`error ${message}`),
   };
   return { lines, log };
 }
@@ -49,268 +45,132 @@ function optionOf(initial?: boolean) {
   return { activation, set, listeners };
 }
 
-function memoryStorage() {
-  const map = new Map<string, string>();
-  return {
-    map,
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => void map.set(key, value),
+/** A stand-in for the package's tab: what it was shown, the state it answers, and its listeners,
+ *  told on each change of state. */
+function tabDouble(answer: QuickAccessTabState = "shown") {
+  const shown: QuickAccessTabContent[] = [];
+  const calls: string[] = [];
+  const state = { now: "off" as QuickAccessTabState, answer };
+  const listeners = new Set<(state: QuickAccessTabState) => void>();
+  const become = (next: QuickAccessTabState) => {
+    if (next === state.now) return;
+    state.now = next;
+    for (const listener of Array.from(listeners)) listener(next);
   };
+  const tab: QuickAccessTab = {
+    key: OWN_KEY,
+    show(content) {
+      shown.push(content);
+      calls.push("show");
+      become(state.answer);
+      return state.now;
+    },
+    remove() {
+      calls.push("remove");
+      become("off");
+    },
+    state: () => state.now,
+    subscribe(onState) {
+      listeners.add(onState);
+      return () => void listeners.delete(onState);
+    },
+  };
+  return { tab, shown, calls, state, become, listeners };
 }
 
-let storage = memoryStorage();
-const fakes: FakeMenu[] = [];
+const PLACES = {} as ClientPlaces;
+const NOT_UP = "info Quick Access tab: the menu's panel is not up yet; the tab shows when it is";
+
+function installed(initial?: boolean, answer?: QuickAccessTabState) {
+  const option = optionOf(initial);
+  const double = tabDouble(answer);
+  const { lines, log } = logOf();
+  const panel = vi.fn(() => createElement("div", null, "panel"));
+  const made: ClientPlaces[] = [];
+  const uninstall = installOwnTab({
+    title: () => "Deck Shelves",
+    icon: createElement("svg"),
+    panel,
+    activation: option.activation,
+    places: PLACES,
+    log,
+    make(places) {
+      made.push(places);
+      return double.tab;
+    },
+  });
+  return { ...double, option, lines, panel, made, uninstall };
+}
 
 beforeEach(() => {
-  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.useFakeTimers();
-  storage = memoryStorage();
 });
 
 afterEach(() => {
-  for (const fake of fakes.splice(0)) fake.unmount();
   vi.useRealTimers();
-  vi.unstubAllGlobals();
 });
 
-/** A client session, in place of the one before: its menu mounted, and its global object. */
-function session() {
-  for (const fake of fakes.splice(0)) fake.unmount();
-  const fake = fakeMenu();
-  fakes.push(fake);
-  fake.mount();
-  return { fake, scope: {} as object };
-}
-
-type Session = ReturnType<typeof session>;
-
-function panelOf() {
-  const made = { calls: 0 };
-  const Panel = () => createElement("div", { "data-plugin-panel": "1" }, "the plugin's panel");
-  const panel = () => {
-    made.calls += 1;
-    return createElement(Panel);
-  };
-  return { made, panel };
-}
-
-function install(s: Session, activation: Activation, panel = panelOf().panel) {
-  const { lines, log } = logOf();
-  const uninstall = installOwnTab({
-    title: () => "Deck Shelves",
-    icon: createElement("svg", { "data-icon": "deck-shelves" }),
-    panel,
-    activation,
-    reach: { page: () => document, library: s.fake.library, scope: s.scope, storage },
-    log,
-  });
-  return { uninstall, lines };
-}
-
-const isOwn = (item: Item) => Object.getOwnPropertySymbols(item).includes(ROLE);
-const own = (fake: FakeMenu) => fake.lastDraw().filter(isOwn);
-const keys = (fake: FakeMenu) => fake.lastDraw().map((item) => item.key);
-
-/** Installs with the option on, lets the start-up run and opens the menu anew. */
-function working(s: Session, panel = panelOf().panel) {
-  const option = optionOf(true);
-  const installed = install(s, option.activation, panel);
-  vi.advanceTimersByTime(2000);
-  s.fake.opened(false);
-  s.fake.opened(true);
-  return { ...installed, option };
-}
-
-describe("the own tab's entry", () => {
-  it("goes right after the performance tab, with its title and icon, moving nothing else", () => {
-    const s = session();
-    s.fake.opened(true);
-    const before = s.fake.lastDraw().slice();
-    working(s);
-    expect(own(s.fake)).toHaveLength(1);
-    expect(keys(s.fake)).toEqual([0, 3, 4, PERF, OWN_KEY, 7, 6]);
-    expect(s.fake.lastDraw().filter((item) => !isOwn(item))).toEqual(before);
-    const button = s.fake.menu.page.getElementById(`quickaccess_tab_${OWN_KEY}`);
-    expect(button?.getAttribute("aria-label")).toBe("Deck Shelves");
-    expect(button?.querySelector("svg[data-icon]")).not.toBeNull();
+describe("the own tab", () => {
+  it("keeps the key it had in 3.4", () => {
+    expect(OWN_KEY).toBe(4127);
   });
 
-  it("goes last where the client lists no performance tab", () => {
-    const s = session();
-    s.fake.menu.perf = false;
-    working(s);
-    expect(keys(s.fake).at(-1)).toBe(OWN_KEY);
+  it("shows once the option is known and on, with its name, icon and the panel built once", () => {
+    const t = installed(true);
+    expect(t.made).toEqual([PLACES]);
+    expect(t.calls).toEqual(["show"]);
+    expect(t.shown[0]?.label).toBe("Deck Shelves");
+    expect(t.state.now).toBe("shown");
+    t.option.set(true);
+    t.option.set(false);
+    t.option.set(true);
+    expect(t.calls).toEqual(["show", "remove", "show"]);
+    expect(t.shown[1]?.panel).toBe(t.shown[0]?.panel);
+    expect(t.panel).toHaveBeenCalledTimes(1);
+    expect(t.lines).toEqual(["info Quick Access tab: shown", "info Quick Access tab: off"]);
   });
 
-  it("takes the mounted view among the module variables, past another memo view", () => {
-    const s = session();
-    s.fake.vars.unshift(memo(() => null));
-    const { lines } = working(s);
-    expect(own(s.fake)).toHaveLength(1);
-    expect(lines.warn).toEqual([]);
+  it("stays out while the option is unknown or off, and leaves when it goes off", () => {
+    const t = installed();
+    expect(t.calls).toEqual([]);
+    t.option.set(false);
+    expect(t.calls).toEqual([]);
+    t.option.set(true);
+    t.option.set(false);
+    expect(t.calls).toEqual(["show", "remove"]);
+    expect(t.state.now).toBe("off");
   });
 
-  it("builds the panel once, the same entry in every list, the panel mounted once", () => {
-    const s = session();
-    const panel = panelOf();
-    working(s, panel.panel);
-    s.fake.menu.remembered = OWN_KEY;
-    s.fake.renderRoot();
-    const first = own(s.fake)[0];
-    for (const on of [true, false, true]) s.fake.voice(on);
-    s.fake.opened(false);
-    s.fake.opened(true);
-    expect(own(s.fake)[0]).toBe(first);
-    expect(keys(s.fake)[0]).toBe(2);
-    expect(panel.made.calls).toBe(1);
-    expect(s.fake.container.ownerDocument.querySelectorAll("[data-plugin-panel]")).toHaveLength(0);
-    expect(s.fake.menu.page.querySelectorAll("[data-plugin-panel]")).toHaveLength(1);
+  it("says once where it stands when it cannot show", () => {
+    for (const [answer, line] of [
+      ["not-found", NOT_UP],
+      ["key-taken", "warn Quick Access tab: another entry holds its key"],
+      ["newer-copy", "info Quick Access tab: a newer copy shows it"],
+    ] as const) {
+      const t = installed(true, answer);
+      t.option.set(false);
+      t.option.set(true);
+      expect(t.lines).toEqual([line, "info Quick Access tab: off"]);
+      t.uninstall();
+    }
   });
 
-  it("adds none where another party's entry has its key, or the client already names it", () => {
-    const taken = session();
-    taken.fake.menu.party = { key: OWN_KEY, panel: null };
-    const first = working(taken);
-    expect([own(taken.fake), first.lines.warn.length]).toEqual([[], 1]);
-    const named = session();
-    named.fake.menu.table[OWN_KEY] = "Someone";
-    const second = working(named);
-    expect([own(named.fake), second.lines.warn.length]).toEqual([[], 1]);
-  });
-});
-
-describe("the own tab's activation", () => {
-  it("touches nothing of the client's before the option is known, or while it is off", () => {
-    const s = session();
-    const unknown = optionOf();
-    const findVar = vi.spyOn(s.fake.library, "findVar");
-    install(s, unknown.activation);
-    vi.advanceTimersByTime(60_000);
-    expect([findVar.mock.calls.length, vi.getTimerCount()]).toEqual([0, 0]);
-    unknown.set(false);
-    vi.advanceTimersByTime(60_000);
-    s.fake.opened(true);
-    expect([findVar.mock.calls.length, vi.getTimerCount(), own(s.fake)]).toEqual([0, 0, []]);
+  it("says each state the tab comes to later, once", () => {
+    const t = installed(true, "not-found");
+    t.become("shown");
+    t.become("not-found");
+    t.become("shown");
+    expect(t.lines).toEqual([NOT_UP, "info Quick Access tab: shown"]);
   });
 
-  it("leaves the lists when turned off, and comes back when turned on in the same start", () => {
-    const s = session();
-    const { option } = working(s);
-    option.set(false);
-    s.fake.opened(false);
-    s.fake.opened(true);
-    expect(own(s.fake)).toEqual([]);
-    option.set(true);
-    s.fake.opened(false);
-    s.fake.opened(true);
-    expect(own(s.fake)).toHaveLength(1);
-  });
-
-  it("turned on in a start that began with it off, waits for the next start", () => {
-    const s = session();
-    const option = optionOf(false);
-    install(s, option.activation);
-    option.set(true);
-    vi.advanceTimersByTime(5000);
-    s.fake.opened(true);
-    expect([own(s.fake), vi.getTimerCount()]).toEqual([[], 0]);
-  });
-
-  it("gives up 30 s after the option came on without the client's menu, once", () => {
-    const s = session();
-    s.fake.unmount();
-    const { lines } = install(s, optionOf(true).activation);
-    vi.advanceTimersByTime(60_000);
-    expect([lines.warn.length, vi.getTimerCount()]).toEqual([1, 0]);
-  });
-});
-
-describe("uninstalling the own tab", () => {
-  function typesOf(s: Session) {
-    return { view: Reflect.get(s.fake.View, "type"), root: s.fake.MenuRoot };
-  }
-
-  it("puts back what it changed, and the entry is gone at the next opening", () => {
-    const s = session();
-    const before = typesOf(s);
-    const { uninstall } = working(s);
-    expect(Reflect.get(s.fake.View, "type")).not.toBe(before.view);
-    uninstall();
-    uninstall();
-    expect(typesOf(s)).toEqual(before);
-    s.fake.opened(false);
-    s.fake.opened(true);
-    expect([own(s.fake), vi.getTimerCount()]).toEqual([[], 0]);
-  });
-
-  it("leaves a newer copy's tab in place, the older one stepping down", () => {
-    const s = session();
-    const older = working(s);
-    vi.advanceTimersByTime(10);
-    const newer = working(s);
-    s.fake.renderRoot();
-    expect(own(s.fake)).toHaveLength(1);
-    older.uninstall();
-    s.fake.opened(false);
-    s.fake.opened(true);
-    expect(own(s.fake)).toHaveLength(1);
-    newer.uninstall();
-    s.fake.opened(false);
-    s.fake.opened(true);
-    expect(own(s.fake)).toEqual([]);
-  });
-});
-
-describe("the own tab's crash guard", () => {
-  // A draw counts as completed once the render has committed and the tasks after it ran.
-  const settled = () => Promise.resolve().then(() => undefined);
-
-  // A session whose strip throws while it draws the entry, the client going on without it.
-  async function failed() {
-    const s = session();
-    s.fake.menu.crashOn = isOwn;
-    working(s);
-    await settled();
-  }
-
-  async function completed() {
-    const s = session();
-    const run = working(s);
-    await settled();
-    return { s, ...run };
-  }
-
-  it("pauses after two sessions whose draw did not complete, and says how to end it", async () => {
-    await failed();
-    await failed();
-    const { s, lines } = await completed();
-    expect(own(s.fake)).toEqual([]);
-    expect(lines.warn.join(" ")).toContain("turn the tab off and on again");
-  });
-
-  it("does not pause for one failure, or for a session whose draw completed", async () => {
-    await failed();
-    await completed();
-    await failed();
-    const { s } = await completed();
-    expect(own(s.fake)).toHaveLength(1);
-  });
-
-  it("ends the pause when the option is turned off and on", async () => {
-    await failed();
-    await failed();
-    (await completed()).option.set(false);
-    const { s } = await completed();
-    expect(own(s.fake)).toHaveLength(1);
-  });
-
-  it("keeps errors of what it was given away from the client", () => {
-    const s = session();
-    const { lines } = working(s, () => {
-      throw new Error("no panel");
-    });
-    expect([own(s.fake), keys(s.fake)]).toEqual([[], [0, 3, 4, PERF, 7, 6]]);
-    expect(lines.error).toHaveLength(1);
+  it("comes off for good when uninstalled, and no longer follows the option or the tab", () => {
+    const t = installed(true, "not-found");
+    t.uninstall();
+    t.become("shown");
+    expect(t.calls).toEqual(["show", "remove"]);
+    expect(t.option.listeners.size).toBe(0);
+    expect(t.listeners.size).toBe(0);
+    expect(t.lines).toEqual([NOT_UP]);
   });
 });
 

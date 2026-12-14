@@ -98,6 +98,39 @@ const LEVELS: Readonly<Record<string, Doc>> = {
   advanced: { lightModeEnabled: false, advancedModeEnabled: true },
 };
 
+export const SHOWCASE_IDLE_S = 599;
+
+// Search and the side nav open by their default combination, so a binding the user changed or
+// turned off is put back for the session. The screensaver starts after a second idle; the
+// showcase's idle is one no other timer uses, which the clock of the build cuts to a second.
+const OVERLAYS: Readonly<Record<string, { action?: string; on: Doc }>> = {
+  search: { action: "navSearch", on: { contextSearchEnabled: true } },
+  nav: { action: "navSideNav", on: { sideNavEnabled: true } },
+  screensaver: { on: { screensaverShelvesEnabled: true, screensaverStartAfterSeconds: 1 } },
+  showcase: { on: { showcaseModeEnabled: true, showcaseStartAfterSeconds: SHOWCASE_IDLE_S } },
+};
+
+const recordOf = (value: unknown): Doc => (typeof value === "object" && value !== null ? (value as Doc) : {});
+
+function defaultBinding(doc: Doc, action: string | undefined): Doc {
+  if (!action) return {};
+  const { [action]: _changed, ...bindings } = recordOf(doc.buttonBindings);
+  const off = Array.isArray(doc.buttonBindingsDisabled) ? doc.buttonBindingsDisabled : [];
+  return { buttonBindings: bindings, buttonBindingsDisabled: off.filter((name) => name !== action) };
+}
+
+function withOverlay(doc: Doc, kind: string): Doc {
+  const overlay = OVERLAYS[kind];
+  if (!overlay) return doc;
+  return {
+    ...doc,
+    ...overlay.on,
+    ...defaultBinding(doc, overlay.action),
+    enabled: true,
+    lightModeEnabled: false,
+  };
+}
+
 const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   FRESH_INSTALL: () => ({}),
   FORCE_FIRST_RUN: (doc) => ({ ...doc, enabled: false, shelves: [], smartShelves: [] }),
@@ -122,6 +155,7 @@ const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   REWIND_DAY: (doc) => ({ ...doc, historyEnabled: true }),
   LEVEL: (doc, level) => ({ ...doc, ...(LEVELS[level] ?? {}) }),
   DEVELOPER: (doc) => ({ ...doc, advancedModeEnabled: true, devModeEnabled: true }),
+  OVERLAY: withOverlay,
   NATIVE_SECTIONS: (doc) => ({
     ...doc,
     nativeIntegrationsEnabled: true,

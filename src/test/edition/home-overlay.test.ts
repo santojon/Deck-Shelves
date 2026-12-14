@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homePort } from "../../ports/home";
+import { bindDom, type ClientDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, TEXTS } from "./fake-home";
 import { fakeLoader, quietLog } from "./fake-loader";
@@ -31,6 +32,8 @@ afterEach(async () => {
 });
 
 interface Given {
+  /** The calls the client's React DOM gives; the test's own when left out. */
+  dom?: ClientDom;
   home?: FakeHome;
   routerHook?: unknown;
   scope?: Record<string, unknown>;
@@ -50,9 +53,9 @@ async function shown(given: Given = {}) {
   const scope: Record<string, unknown> = {
     ...fakeClient({ texts: TEXTS }).scope,
     SteamUIStore: home.store,
-    ReactDOM: { createRoot, createPortal },
     ...given.scope,
   };
+  bindDom(given.dom);
   const routerHook = "routerHook" in given ? given.routerHook : loader.loader.routerHook;
   const library = given.library ?? { GamepadButton: BUTTONS };
   const codes = () => library.GamepadButton;
@@ -766,7 +769,7 @@ describe("an overlay that cannot be drawn", () => {
       if (into.id === "deck-shelves-home-overlay") throw new Error("not there");
       return createPortal(tree, into);
     };
-    const h = await shown({ scope: { ReactDOM: { createRoot, createPortal: carry } } });
+    const h = await shown({ dom: { createRoot, createPortal: carry } });
     await h.over(() => "search");
     expect(h.closed.mock.calls).toEqual([["failed"]]);
     expect(h.host()).toBeNull();

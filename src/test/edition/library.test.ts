@@ -295,10 +295,43 @@ describe("the library", () => {
   });
 
   it("is loaded by the client's own notice before the next try", () => {
-    const { port, fake } = library({ ready: false });
+    const { port, fake } = library({ ready: false, apps: [game()] });
     fake.state.ready = true;
     fake.send("overviews");
     expect(port.loaded).toBe(true);
+  });
+
+  it("is not loaded while the client has its collections but has not listed its apps", () => {
+    const { port, fake } = library();
+    expect(port.loaded).toBe(false);
+    fake.apps.set(10, game());
+    fake.send("overviews");
+    expect(port.loaded).toBe(true);
+    expect(port.apps()).toHaveLength(1);
+  });
+
+  it("tells each read of the listing and each change at the debug level", () => {
+    const fake = fakeClient({ apps: [game()] });
+    const lines: string[] = [];
+    const log = { ...quietLog, debug: (message: string) => void lines.push(message) };
+    const { port, stop } = libraryPort(sources(fake).from, log);
+    port.apps();
+    fake.apps.set(11, game({ appid: 11 }));
+    fake.send("overviews");
+    vi.advanceTimersByTime(5000);
+    port.apps();
+    expect(lines.filter((line) => line === "the library was read")).toHaveLength(2);
+    expect(lines).toContain("the library changed");
+    stop();
+  });
+
+  it("takes a library still empty at the last try as it is", () => {
+    const { port } = library();
+    vi.advanceTimersByTime(30_000);
+    expect(port.loaded).toBe(false);
+    vi.advanceTimersByTime(2_000);
+    expect(port.loaded).toBe(true);
+    expect(port.apps()).toEqual([]);
   });
 
   it("reads the listing again only after a change, told at most once in five seconds", () => {

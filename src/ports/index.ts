@@ -25,6 +25,7 @@ import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
 import { type InstanceRecord, instanceRecord } from "./instances";
 import { libraryPort } from "./library";
+import { storeImages } from "./library/art";
 import { lifecyclePort } from "./lifecycle";
 import type { Loader } from "./loader";
 import { navigationPort, pageMovesOf } from "./navigation";
@@ -43,7 +44,7 @@ import { tabSectionsPort } from "./tab-sections";
 import { type ComponentSource, libraryComponents, uiPort } from "./ui";
 
 /** The ports version these bindings are written for. */
-export const PORTS_VERSION = "2.5.0";
+export const PORTS_VERSION = "2.6.0";
 
 const DESKTOP = new Set(["windows", "macos"]);
 
@@ -101,6 +102,9 @@ export function bindings(
     running: () => lifecycle.running(),
     log,
   });
+  // The device's copies of the store's art, which a card draws at once after a start; a test build
+  // keeps none.
+  const images = __QA_ON__ ? undefined : storeImages();
   const library = libraryPort(
     {
       client,
@@ -165,10 +169,9 @@ export function bindings(
   // The plugin's sections in the client's own tabs.
   const sections = tabSectionsPort({
     places,
-    root: (host) => ownRootIn(scope, lent.library, host),
+    root: ownRootIn,
     log,
   });
-  // An image the user changed while away from the Home shows when the Home is back.
   const stops = [
     ui.stop,
     library.stop,
@@ -181,8 +184,8 @@ export function bindings(
     appMenu.stop,
     column.stop,
     sections.stop,
-    home.rebuilt(library.renewArt),
     // A Home built again can be in a window the client made anew.
+    home.rebuilt(library.renewArt),
     home.rebuilt(() => {
       input.follow();
       device.follow();
@@ -190,6 +193,7 @@ export function bindings(
     }),
     // The column closes with the panel, and what the client has mounted is read as it opens.
     panel.port.subscribeShown((shown) => {
+      log.debug(shown ? "the panel opened" : "the panel closed");
       if (shown) void mounted.read();
       else column.port.close?.();
     }),
@@ -203,6 +207,7 @@ export function bindings(
     notifications,
     backend,
     storage: storagePort(),
+    ...(images ? { images } : {}),
     library: library.port,
     account,
     appEvents: appEvents.port,
@@ -225,21 +230,11 @@ export function bindings(
     tabSections: sections.port,
     filePicker: filePickerPort(lent.pick),
     input: input.port,
-    clientSettings: clientSettingsPort({ client, library: lent.library, scope }, log),
+    clientSettings: clientSettingsPort({ client }, log),
   };
   // The same panel in the plugin's own tab of the client's strip.
   const ownTab = (activation: Activation) =>
-    installOwnTab({
-      ...panel.tab,
-      activation,
-      reach: {
-        page: () => client.main.view()?.document,
-        library: lent.library,
-        scope,
-        storage: deviceStorage(),
-      },
-      log,
-    });
+    installOwnTab({ ...panel.tab, activation, places, log });
   return {
     ports,
     panel: { titleView: panel.titleView, content: panel.content, icon: panel.icon },

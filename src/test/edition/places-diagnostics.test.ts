@@ -5,6 +5,7 @@ import { act, createElement, Fragment } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cacheGroups, shelfIds } from "../../places/caches";
+import { earlierImages } from "../../places/earlier-images";
 import { descriptionsKey, EARLIER_KEYS, shelfStem } from "../../places/earlier-keys";
 import { Parties, SoftwareLines } from "../../places/diagnostics";
 import { seenIn } from "../../places/parties";
@@ -339,14 +340,34 @@ describe("the edition's cache groups", () => {
       "ds_client_mark",
       "deckshelves:boot-outcomes-v1",
     ];
-    const listed = ["ds-boot-outcomes-v1", "ds-images-v1", "ds_app_descriptions_v1_pt-br", "ds-shelf-cache-a1-recent"];
+    const listed = ["ds-boot-outcomes-v1", "ds-store-cache-v1", "ds_app_descriptions_v1_pt-br", "ds-shelf-cache-a1-recent"];
     for (const key of [...kept, ...listed]) localStorage.setItem(key, "ab");
-    const { earlier } = cacheGroups(localStorage, { shelves: () => ["a1"], language: "pt-BR" });
+    const { earlier } = cacheGroups(localStorage, { shelves: () => ["a1"], language: "pt-BR", scope: {} });
     expect(await earlier?.size()).toBe(8);
     await earlier?.clear();
     expect(await earlier?.size()).toBe(0);
     expect(listed.filter((key) => localStorage.getItem(key) !== null)).toEqual([]);
     expect(kept.filter((key) => localStorage.getItem(key) === "ab")).toEqual(kept);
+  });
+
+  it("measure the earlier release's box of art by its answers' sizes, and let it go with the rest", async () => {
+    const boxes = new Map<string, Response[]>([
+      ["ds-images-v1", [1200, 800].map((n) => new Response("", { headers: { "content-length": String(n) } }))],
+    ]);
+    const scope = {
+      caches: {
+        has: async (name: string) => boxes.has(name),
+        open: async (name: string) => ({ matchAll: async () => boxes.get(name) ?? [] }),
+        delete: async (name: string) => boxes.delete(name),
+      },
+    };
+    const { earlier } = cacheGroups(localStorage, { scope });
+    expect(await earlier?.size()).toBe(2000);
+    await earlier?.clear();
+    expect(boxes.size).toBe(0);
+    expect(await earlier?.size()).toBe(0);
+    expect(await earlierImages(scope).clear()).toBe(false);
+    expect(await earlierImages({}).size()).toBe(0);
   });
 
   it("read the shelves' ids from the settings document", () => {

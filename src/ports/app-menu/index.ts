@@ -114,6 +114,7 @@ function settle(s: State): void {
   s.attached?.detach();
   s.attached = menu === undefined ? undefined : attach(s, menu);
   s.attachedTo = s.attached ? menu : undefined;
+  if (s.attached) s.log.debug("the plugin's entries went into the client's game menu");
 }
 
 const showOf = (s: State) => methodOf(s.from.library, "showContextMenu");

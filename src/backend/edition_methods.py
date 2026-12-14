@@ -126,12 +126,14 @@ def _log(level: str, message: str) -> None:
         pass
 
 
-# The renderer's lines this log keeps: its warnings and errors and how far each start got, each one
-# printable line cut short, and a bounded number of them while the backend runs.
-_RENDERER_LEVELS = {"info": "info", "warn": "warning", "error": "error"}
+# The renderer's lines this log keeps: its warnings and errors and how far each start got, and its
+# debug lines while the detailed log is on, each one printable line cut short, and a bounded number
+# of each while the backend runs. The plugin's log is kept at the info level, so a debug line is
+# written there as info, marked.
+_RENDERER_LEVELS = {"debug": "info", "info": "info", "warn": "warning", "error": "error"}
 _RENDERER_LINE_CHARS = 400
-_RENDERER_LINES = 300
-_renderer_lines = 0
+_RENDERER_LINES = {"debug": 3000, "others": 300}
+_renderer_lines: Dict[str, int] = {}
 
 
 def _renderer_line(given: Dict[str, Any]) -> Optional[Tuple[str, str]]:
@@ -139,15 +141,18 @@ def _renderer_line(given: Dict[str, Any]) -> Optional[Tuple[str, str]]:
     if level is None or not isinstance(text, str):
         return None
     printable = "".join(c if c.isprintable() else " " for c in text[:_RENDERER_LINE_CHARS])
-    return level, f"Deck Shelves renderer: {printable}"
+    mark = "debug: " if given.get("level") == "debug" else ""
+    return level, f"Deck Shelves renderer: {mark}{printable}"
 
 
 def _keep_renderer_line(given: Dict[str, Any]) -> bool:
-    global _renderer_lines
     line = _renderer_line(given)
-    if line is None or _renderer_lines >= _RENDERER_LINES:
+    if line is None:
         return False
-    _renderer_lines += 1
+    kind = "debug" if given.get("level") == "debug" else "others"
+    if _renderer_lines.get(kind, 0) >= _RENDERER_LINES[kind]:
+        return False
+    _renderer_lines[kind] = _renderer_lines.get(kind, 0) + 1
     _log(*line)
     return True
 

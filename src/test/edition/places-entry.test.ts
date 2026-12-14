@@ -11,7 +11,7 @@ import { bindings } from "../../ports";
 import { fakeLoader, quietLog } from "./fake-loader";
 
 const SETTINGS = { enabled: true, ownQamTabEnabled: true };
-const OWN_TAB = "Own Quick Access tab (experimental)";
+const OWN_TAB = "Own Quick Access tab";
 
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
 
@@ -46,7 +46,6 @@ describe("the edition's places in the core's screens", () => {
   it("fill every named place and each member the screens take from the edition", () => {
     const { options, stop } = editionScreens({
       scope: {},
-      library: {},
       backend: undefined,
       versions: () => ({ bundle: "1.0.0" }),
       locale: undefined,
@@ -76,7 +75,6 @@ describe("the edition's places in the core's screens", () => {
   it("put the version the core shows in the report's form, the bundle's before the core starts", () => {
     const { options, follow, stop } = editionScreens({
       scope: {},
-      library: {},
       backend: undefined,
       versions: () => ({ bundle: "1.0.0" }),
       locale: undefined,
@@ -97,7 +95,6 @@ describe("the edition's places in the core's screens", () => {
     };
     const { options } = editionScreens({
       scope,
-      library: {},
       backend: undefined,
       versions: () => ({ bundle: "1.0.0" }),
       locale: undefined,
@@ -138,14 +135,16 @@ describe("the edition's places in the core's screens", () => {
   });
 
   it("put the own tab's row in the panel's Experimental section, which the core alone leaves out", async () => {
-    const plugin = startEdition(fakeLoader({ settings: SETTINGS }).loader, {});
+    // The section shows at the advanced interface level.
+    const settings = { ...SETTINGS, advancedModeEnabled: true };
+    const plugin = startEdition(fakeLoader({ settings }).loader, {});
     const edition = await drawn(plugin.content);
     expect(edition.container.textContent).toContain(OWN_TAB);
     await act(async () => edition.root.unmount());
     plugin.onDismount();
     await settle();
 
-    const bound = bindings(fakeLoader({ settings: SETTINGS }).loader, quietLog, {});
+    const bound = bindings(fakeLoader({ settings }).loader, quietLog, {});
     const core = startCore(bound.ports, { host: {}, pluginVersion: "3.5.0", screens: screens({}) });
     const alone = await drawn(bound.panel.content);
     expect(alone.container.textContent).toContain("Experimental");

@@ -3,7 +3,7 @@
 // now) and the page's variables, with the client's colours beside.
 import type { Logger } from "@deck-shelves/core";
 import { guarded, memberOf } from "../shape";
-import { classTable, named } from "./classes";
+import { clientClass, named } from "./classes";
 import { paint, unpaint } from "./colors";
 import { themeSheet } from "./theme-rules";
 
@@ -31,10 +31,11 @@ const SHEETS = "style.css-loader-style";
 
 // A theme's source names a class as its module and member; the sheet in the page has that name, or
 // the one the running client gives the class.
-function classNames(library: unknown): ClassNames {
-  const row = classTable(library, "BasicGameCarousel", "CarouselGameLabel");
+function classNames(page: Document, library: unknown): ClassNames {
+  const row = (key: string) =>
+    clientClass(page, library, ["gameRow", key], ["BasicGameCarousel", "CarouselGameLabel"]);
   const both = (written: string, member: string) =>
-    [written, named(row, member)].flatMap((name) => name ?? []);
+    [written, row(member)].flatMap((name) => name ?? []);
   return {
     textBox: both("basicgamecarousel_TextBoxCarouselContents", "TextBoxCarouselContents"),
     button: named(memberOf(library, "gamepadDialogClasses"), "Button"),
@@ -198,7 +199,7 @@ interface Theming {
 }
 
 function read(t: Theming, page: Document): Marks {
-  t.names ??= classNames(t.library);
+  t.names ??= classNames(page, t.library);
   const seen = seenIn(page, t.names);
   return Object.fromEntries(THEMES.flatMap((theme) => Object.entries(theme(seen))));
 }

@@ -1,5 +1,8 @@
+import type { AppArt } from "@deck-shelves/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { game, library } from "./bound-library";
+import { clientOf } from "../../client/client";
+import { storeImages } from "../../ports/library/art";
+import { answered, game, library } from "./bound-library";
 
 const STARTED = Date.parse("2026-03-01T12:00:00Z");
 
@@ -9,204 +12,152 @@ beforeEach(() => {
 });
 afterEach(() => vi.useRealTimers());
 
-const own = (file: string) => `/customimages/${file}?c=${STARTED}`;
-const store = (file: string, appId = 10) =>
-  `https://shared.cloudflare.steamstatic.com/store_item_assets/steam/apps/${appId}/${file}`;
-const mirror = (file: string, appId = 10) =>
-  `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/${file}`;
-const cached = (file: string) => `https://steamloopback.host/assets/10/${file}?c=7&r=${STARTED}`;
+const OWN = "https://steamloopback.host/customimages";
+const cached = (file: string, version = 7) =>
+  `https://steamloopback.host/assets/10/${file}?c=${version}`;
 
-const listed = () =>
-  library({
-    apps: [game({ local_cache_version: 7, library_capsule_filename: "cap.jpg", icon_hash: "ab12" })],
-  });
+// The client found the user's own portrait as a PNG, written at this time.
+const ownPortrait = { custom_images_found: 1 << 4, rt_custom_image_mtime: 1_700_000_000 };
+
+const twoApps = () => ({
+  apps: [
+    game({ local_cache_version: 7, library_capsule_filename: "cap.jpg", icon_hash: "ab12" }),
+    game({ appid: 20, local_cache_version: 3 }),
+  ],
+});
+
+// The client's window, showing `path`; `go` moves it and tells whoever listens.
+function clientWindow(path: string) {
+  const heard = new Set<() => void>();
+  const router = {
+    location: { pathname: path },
+    listen(listener: () => void) {
+      heard.add(listener);
+      return () => heard.delete(listener);
+    },
+  };
+  const document = { createElement() {}, querySelectorAll() {}, documentElement: {} };
+  const scope = {
+    SteamUIStore: {
+      WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: { document }, m_history: router } },
+    },
+  };
+  const go = (to: string) => {
+    router.location.pathname = to;
+    for (const listener of [...heard]) listener();
+  };
+  return { scope, go, listening: () => heard.size };
+}
+
+const allOf = (art: AppArt | undefined) =>
+  art ? [art.portrait, art.header, art.hero, art.logo, art.icon].flat() : [];
 
 describe("an app's art", () => {
-  it("lists for the portrait the user's own image, the client's copies, then the store's", async () => {
-    const art = await listed().port.art?.(10);
-    expect(art?.portrait).toEqual([
-      own("10p.png"),
-      own("10p.jpg"),
-      cached("cap.jpg"),
-      cached("library_600x900.jpg"),
-      store("library_600x900.jpg"),
-      mirror("library_600x900.jpg"),
-      store("library_600x900_2x.jpg"),
-      mirror("library_600x900_2x.jpg"),
-      store("capsule_616x353.jpg"),
-      mirror("capsule_616x353.jpg"),
-      store("header.jpg"),
-      mirror("header.jpg"),
-      store("capsule_467x181.jpg"),
-      store("capsule_231x87.jpg"),
-      store("capsule_184x69.jpg"),
-      store("capsule_sm_120.jpg"),
-    ]);
-  });
-
-  it("lists the header, the hero, the logo and the icon in the same order of trust", async () => {
-    const art = await listed().port.art?.(10);
-    expect(art?.header).toEqual([
-      own("10.png"),
-      own("10.jpg"),
-      cached("library_header.jpg"),
-      cached("header.jpg"),
-      cached("library_hero.jpg"),
-      store("header.jpg"),
-      store("library_header.jpg"),
-      mirror("header.jpg"),
-      store("library_hero.jpg"),
-    ]);
-    expect(art?.hero).toEqual([
-      own("10_hero.png"),
-      own("10_hero.jpg"),
-      cached("library_hero.jpg"),
-      store("library_hero.jpg"),
-      mirror("library_hero.jpg"),
-    ]);
-    expect(art?.logo).toEqual([own("10_logo.png"), cached("logo.png"), store("logo.png")]);
-    expect(art?.icon).toEqual([
-      own("10_icon.png"),
-      own("10_icon.jpg"),
-      cached("ab12.jpg"),
-      "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/10/ab12.jpg",
-      "https://cdn.akamai.steamstatic.com/steamcommunity/public/images/apps/10/ab12.png",
-      store("icon.jpg"),
-    ]);
-  });
-
-  it("tries a file under the name the client's details give before the usual one", async () => {
-    const { fake, port } = listed();
-    fake.details.set(10, {
-      details: {
-        libraryAssets: {
-          strHeaderImage: "f3/header.jpg",
-          strHeroImage: "f3/hero.png",
-          strLogoImage: "f3/logo.png",
-        },
-      },
-    });
+  it("is where the client's library loads it from", async () => {
+    const { port, fake } = library(twoApps());
     const art = await port.art?.(10);
-    expect(art?.header.slice(2, 6)).toEqual([
-      cached("f3/header.jpg"),
-      cached("library_header.jpg"),
-      cached("header.jpg"),
-      cached("f3/hero.png"),
-    ]);
-    expect(art?.hero[2]).toBe(cached("f3/hero.png"));
-    expect(art?.logo.slice(1, 3)).toEqual([cached("f3/logo.png"), cached("logo.png")]);
+    expect(art).toEqual(clientOf(fake.scope).art.art(10));
+    expect(art?.portrait.slice(0, 2)).toEqual([cached("cap.jpg"), cached("library_600x900.jpg")]);
   });
 
-  it("takes the whole address of the art behind the page as the client gives it", async () => {
-    const { fake, port } = listed();
-    const behind = "https://steamloopback.host/clientassets/libraryhero/10/e9/library_hero.jpg";
-    fake.details.set(10, {
-      details: {
-        libraryAssets: {
-          strHeaderImage: "e9/library_header.jpg",
-          strLogoImage: "e9/logo.png",
-          strHeroURL: behind,
-          strHeroBlurURL: "https://steamloopback.host/clientassets/libraryhero/10/e9/blur.jpg",
-        },
-      },
-    });
+  it("asks for the user's own image only where the client found one, under its time", async () => {
+    const { port } = library({ apps: [game({ local_cache_version: 7, ...ownPortrait })] });
     const art = await port.art?.(10);
-    expect(art?.hero).toEqual([
-      own("10_hero.png"),
-      own("10_hero.jpg"),
-      behind,
-      cached("library_hero.jpg"),
-      store("library_hero.jpg"),
-      mirror("library_hero.jpg"),
-    ]);
-    expect(art?.header.slice(2, 6)).toEqual([
-      cached("e9/library_header.jpg"),
-      cached("library_header.jpg"),
-      cached("header.jpg"),
-      behind,
-    ]);
-    expect(art?.logo.slice(1, 3)).toEqual([cached("e9/logo.png"), cached("logo.png")]);
+    expect(art?.portrait[0]).toBe(`${OWN}/10p.png?v=1700000000`);
+    expect(allOf(art).filter((address) => address.startsWith(OWN))).toHaveLength(1);
   });
 
-  it("keeps the user's own image ahead of the client's address and of the icon by its hash", async () => {
-    const { fake, port } = listed();
-    const behind = "https://steamloopback.host/clientassets/libraryhero/10/e9/library_hero.jpg";
-    fake.details.set(10, { details: { libraryAssets: { strHeroURL: behind } } });
+  it("leaves the store out of a shortcut's art", async () => {
+    const { port } = library({ apps: [game({ app_type: 1073741824, local_cache_version: 7 })] });
     const art = await port.art?.(10);
-    expect(art?.hero.indexOf(own("10_hero.jpg"))).toBeLessThan(art?.hero.indexOf(behind) ?? -1);
-    expect(art?.header.slice(0, 2)).toEqual([own("10.png"), own("10.jpg")]);
-    expect(art?.icon.slice(0, 3)).toEqual([own("10_icon.png"), own("10_icon.jpg"), cached("ab12.jpg")]);
+    expect(allOf(art).filter((address) => address.includes("steamstatic"))).toEqual([]);
+    expect(art?.portrait).toContain(cached("library_600x900.jpg"));
   });
 
-  it("gives the user's own and the store's addresses for an app the client keeps no art of", async () => {
-    const art = await listed().port.art?.(999);
-    const fromClient = (list: readonly string[] = []) =>
-      list.filter((address) => address.startsWith("https://steamloopback.host"));
-    expect(fromClient(art?.portrait)).toEqual([
-      `https://steamloopback.host/assets/999/library_600x900.jpg?r=${STARTED}`,
-    ]);
-    expect([art?.header, art?.hero, art?.logo, art?.icon].flatMap(fromClient)).toEqual([]);
-    expect(art?.logo).toEqual([own("999_logo.png"), store("logo.png", 999)]);
-    expect(art?.hero.slice(2)).toEqual([
-      store("library_hero.jpg", 999),
-      mirror("library_hero.jpg", 999),
-    ]);
-  });
-
-  it("repeats no address within a kind", async () => {
-    const { fake, port } = library({ apps: [game({ local_cache_version: "7" })] });
-    fake.details.set(10, { details: { libraryAssets: { strLogoImage: "logo.png" } } });
-    const art = await port.art?.(10);
-    expect(art?.logo).toEqual([own("10_logo.png"), cached("logo.png"), store("logo.png")]);
-    expect(art?.portrait.filter((address) => address === cached("library_600x900.jpg"))).toHaveLength(
-      1,
-    );
-  });
-
-  it("keeps one revision of the user's own images until it is renewed", async () => {
-    const { port } = listed();
-    const first = await port.art?.(10);
+  it("gives the same addresses from one start to the next and on a Home built again", async () => {
+    const first = await library(twoApps()).port.art?.(10);
     vi.advanceTimersByTime(3_600_000);
+    const { port, renewArt } = library(twoApps());
+    renewArt();
     expect(await port.art?.(10)).toEqual(first);
-  });
-
-  it("loads again under a new revision once renewed, and says that no app's own fields changed", async () => {
-    const { port, renewArt, stop } = listed();
-    const heard: unknown[] = [];
-    port.subscribe((change) => heard.push(change));
-    const apps = port.apps();
-    vi.advanceTimersByTime(90_000);
-    renewArt();
-    const art = await port.art?.(10);
-    expect(art?.portrait[0]).toBe(`/customimages/10p.png?c=${STARTED + 90_000}`);
-    expect(art?.portrait[2]).toBe(
-      `https://steamloopback.host/assets/10/cap.jpg?c=7&r=${STARTED + 90_000}`,
-    );
-    expect(heard).toEqual([{ apps: [] }]);
-    expect(port.apps()).toBe(apps);
-    stop();
-    renewArt();
-    expect(heard).toHaveLength(1);
   });
 });
 
 describe("an app's art, asked again", () => {
-  it("is read of the client once until the client tells a change", async () => {
-    const { port, fake } = listed();
-    const first = await port.art?.(10);
-    (fake.apps.get(10) as Record<string, unknown>).local_cache_version = 8;
+  it("is read of the client once, and again for the app the client tells a change of", async () => {
+    const { port, fake } = library(twoApps());
+    const heard: unknown[] = [];
+    port.subscribe((change) => heard.push(change));
+    const [first, other] = [await port.art?.(10), await port.art?.(20)];
     expect(await port.art?.(10)).toBe(first);
+    Object.assign(fake.apps.get(10) as Record<string, unknown>, ownPortrait);
     fake.send("overviews");
-    const again = await port.art?.(10);
-    expect(again?.portrait[2]).toBe(`https://steamloopback.host/assets/10/cap.jpg?c=8&r=${STARTED}`);
+    vi.advanceTimersByTime(5_000);
+    expect(heard).toContainEqual({ apps: [10] });
+    expect((await port.art?.(10))?.portrait[0]).toBe(`${OWN}/10p.png?v=1700000000`);
+    expect(await port.art?.(20)).toBe(other);
   });
 
-  it("is read again under a renewed revision", async () => {
-    const { port, renewArt } = listed();
-    const first = await port.art?.(10);
-    vi.advanceTimersByTime(1_000);
-    renewArt();
+  it("is read again for the app whose page the user leaves, and told as that app's", async () => {
+    const page = clientWindow("/library/app/10");
+    const { port, stop } = library(twoApps(), { scope: page.scope });
+    const heard: unknown[] = [];
+    port.subscribe((change) => heard.push(change));
+    const [first, other] = [await port.art?.(10), await port.art?.(20)];
+    page.go("/library/home");
+    expect(heard).toEqual([{ apps: [10] }]);
     expect(await port.art?.(10)).not.toBe(first);
+    expect(await port.art?.(20)).toBe(other);
+    stop();
+    expect(page.listening()).toBe(0);
+  });
+
+  it("stays while the user moves between pages that are not an app's", async () => {
+    const page = clientWindow("/library/home");
+    const { port } = library(twoApps(), { scope: page.scope });
+    const first = await port.art?.(10);
+    page.go("/library/collection/favorite");
+    page.go("/library/home");
+    expect(await port.art?.(10)).toBe(first);
+  });
+
+  it("asks the client once for the details of an app without them, and tells when they come", async () => {
+    const { port, fake } = library({
+      apps: [game({ local_cache_version: 7 }), game({ appid: 20, app_type: 1073741824 })],
+    });
+    const asked: number[] = [];
+    Object.assign(fake.scope.appDetailsStore, {
+      RequestAppDetails: async (appId: number) => {
+        asked.push(appId);
+        fake.details.set(appId, { details: { libraryAssets: { strHeroImage: "f3/hero.png" } } });
+      },
+    });
+    const heard: unknown[] = [];
+    port.subscribe((change) => heard.push(change));
+    expect((await port.art?.(10))?.hero).not.toContain(cached("f3/hero.png"));
+    await port.art?.(10);
+    await port.art?.(20);
+    await answered();
+    expect(asked).toEqual([10]);
+    expect(heard).toEqual([{ apps: [10] }]);
+    expect((await port.art?.(10))?.hero).toContain(cached("f3/hero.png"));
+  });
+
+  it("lets a new app ask for its details once an ask brings no answer for a while", async () => {
+    const apps = Array.from({ length: 31 }, (_, n) => game({ appid: 10 * (n + 1), local_cache_version: 7 }));
+    const { port, fake } = library({ apps });
+    const asked: number[] = [];
+    Object.assign(fake.scope.appDetailsStore, {
+      RequestAppDetails: (appId: number) => {
+        asked.push(appId);
+        return new Promise(() => {});
+      },
+    });
+    for (const app of apps) await port.art?.(app.appid);
+    expect(asked).toHaveLength(30);
+    await vi.advanceTimersByTimeAsync(30_000);
+    await port.art?.(310);
+    expect(asked).toHaveLength(31);
   });
 });
 
@@ -244,5 +195,14 @@ describe("an app's descriptions", () => {
     Reflect.deleteProperty(fake.scope, "appDetailsStore");
     expect(await port.descriptions?.(10)).toEqual({});
     expect(fake.asked).toEqual([]);
+  });
+});
+
+describe("the device's copies of the store's art", () => {
+  it("hold nothing without a place to keep them, and pass addresses through", async () => {
+    const images = storeImages(undefined);
+    expect(await images.warm(64)).toBe(0);
+    expect(images.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
+    images.end();
   });
 });

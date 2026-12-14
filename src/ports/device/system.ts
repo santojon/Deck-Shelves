@@ -95,3 +95,9 @@ export async function identityOf(
   const deck = isDeck(system?.osVariantId, identity);
   return { kind: deck ? "deck" : "unknown", family: deck ? "deck" : "unknown" };
 }
+
+/** Whether the device reaches a network, as the client's window tells; unknown where it does not. */
+export function networkOf(client: Pick<Client, "main">): Part {
+  const up = client.main.view()?.navigator?.onLine;
+  return typeof up === "boolean" ? { networkUp: up } : {};
+}

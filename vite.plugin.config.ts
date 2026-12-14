@@ -20,8 +20,8 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: [
-        { find: /^react$/, replacement: path.resolve(import.meta.dirname, "src/shims/react.ts") },
-        { find: /^react\/jsx-runtime$/, replacement: path.resolve(import.meta.dirname, "src/shims/react-jsx-runtime.ts") },
+        { find: /^react$/, replacement: "@shelveslabs/ui/host-react" },
+        { find: /^react\/jsx-runtime$/, replacement: "@shelveslabs/ui/host-react/jsx-runtime" },
         { find: /^@host\/api$/, replacement: path.resolve(import.meta.dirname, "src/shims/host-api.ts") },
       ],
     },

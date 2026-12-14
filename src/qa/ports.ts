@@ -3,11 +3,15 @@
 import {
   BackendError,
   type BackendPort,
+  type ControllerButton,
   type EnvironmentPort,
+  type HomePort,
+  type InputEvent,
+  type InputPort,
   type RecentsPort,
   type RecentsStatus,
 } from "@deck-shelves/core";
-import { qaDocument } from "./document";
+import { qaDocument, SHOWCASE_IDLE_S } from "./document";
 import type { QaFlags } from "./flags";
 
 // What the backend answers without changing anything; every other method is refused.
@@ -91,6 +95,62 @@ export function qaStorage(flags: QaFlags, real: () => Storage | undefined): Stor
   return shared;
 }
 
+const COMBINATIONS: Readonly<Record<string, readonly ControllerButton[]>> = {
+  search: ["L1", "R1"],
+  nav: ["L1", "L1"],
+};
+
+/** How often the combination is pressed again until the Home shows the overlay. */
+export const PRESSED_EVERY_MS = 700;
+const PRESSES = 20;
+
+const presses = (name: ControllerButton): InputEvent[] => [
+  { device: "controller", button: -1, name, pressed: true },
+  { device: "controller", button: -1, name, pressed: false },
+];
+
+type Opening = { input: InputPort; home: HomePort };
+
+/** The input with the combination that opens `overlay` pressed as soon as the Home listens, and
+ *  again until the Home shows it. */
+export function pressedUntilShown(ports: Opening, overlay: string, timers: EnvironmentPort["timers"]): Opening {
+  const buttons = COMBINATIONS[overlay] ?? [];
+  const heard = new Set<(event: InputEvent) => void>();
+  const events = buttons.flatMap(presses);
+  const tell = (event: InputEvent) => {
+    for (const listener of [...heard]) listener(event);
+  };
+  let left = buttons.length > 0 ? PRESSES : 0;
+  let pending = false;
+  const again = (ms: number) => {
+    if (pending || left === 0) return;
+    pending = true;
+    timers.set(ms, press);
+  };
+  function press() {
+    pending = false;
+    if (left === 0) return;
+    left -= 1;
+    events.forEach(tell);
+    again(PRESSED_EVERY_MS);
+  }
+  const subscribe: InputPort["subscribe"] = (listener) => {
+    heard.add(listener);
+    const stop = ports.input.subscribe(listener);
+    again(0);
+    return () => {
+      heard.delete(listener);
+      stop();
+    };
+  };
+  const shown: HomePort["overlay"] = (options) => {
+    const made = ports.home.overlay?.(options);
+    if (made) left = 0;
+    return made;
+  };
+  return { input: { ...ports.input, subscribe }, home: { ...ports.home, overlay: shown } };
+}
+
 const FAILED: RecentsStatus = { kind: "failed", detail: "a development build made it fail" };
 
 /** A recents row that never provides, and says it failed. */
@@ -128,6 +188,19 @@ export function movedClock(environment: EnvironmentPort, value: string): Environ
   const offset = dayOf(value, started) - started;
   const now = () => environment.clock.now() + offset;
   return { ...environment, clock: { ...environment.clock, now } };
+}
+
+/** The plugin's language held at `locale`, whatever the client's is. */
+export const heldLocale = (environment: EnvironmentPort, locale: string): EnvironmentPort => ({
+  ...environment,
+  locale: { current: () => locale, subscribe: () => () => {} },
+});
+
+/** The showcase's idle, which the overlay flag sets, cut to a second. */
+export function quickShowcase(environment: EnvironmentPort): EnvironmentPort {
+  const set: EnvironmentPort["timers"]["set"] = (ms, task) =>
+    environment.timers.set(ms === SHOWCASE_IDLE_S * 1000 ? 1_000 : ms, task);
+  return { ...environment, timers: { ...environment.timers, set } };
 }
 
 const RELEASE = {

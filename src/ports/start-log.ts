@@ -1,13 +1,14 @@
-// The plugin's own log file keeps the renderer's warnings and errors, and how far each start got:
-// the renderer's console does not reach the device's journal, and a start that holds the client
-// can still be read from the device's log alone.
+// The plugin's own log file keeps the renderer's warnings and errors, how far each start got, and
+// the debug lines while the detailed log is on: the renderer's console does not reach the device's
+// journal, and a start that holds the client can still be read from the device's log alone.
 import type { BackendPort, HomePort, LibraryPort, LogFields, Logger } from "@deck-shelves/core";
 
 type Call = (method: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>;
 type Line = { level: string; text: string };
 type Level = keyof Logger;
 
-// A start writes a dozen lines; a renderer that warns in a loop stops here.
+// A start writes a dozen lines; a renderer that warns in a loop stops here. Debug lines come only
+// while the detailed log is on, and the backend bounds them.
 const MOST = 60;
 
 const textOf = (message: string, fields?: LogFields) => {
@@ -19,30 +20,34 @@ const textOf = (message: string, fields?: LogFields) => {
   }
 };
 
-/** The edition's logger with its warnings and errors also in the plugin's log, and the stages.
- *  `log` is for the edition's own lines, which also reach the core's log once it is given;
- *  `forCore` is the same logger without that, since the core keeps its own lines. */
+/** The edition's logger with its lines also in the plugin's log, and the stages.
+ *  `log` is for the edition's own lines, which go through the core's log once it is given, so its
+ *  debug lines follow the detailed log; `forCore` is what the core's log passes its lines on to. */
 export function startLog(base: Logger, clock: () => number = Date.now) {
   const began = clock();
   const waiting: Line[] = [];
   const early: [Level, string, LogFields | undefined][] = [];
   let call: Call | undefined;
   let book: Logger | undefined;
+  let passing: Logger | undefined;
   let sent = 0;
   const mirror = (level: Level, message: string, fields?: LogFields) => {
     if (book) book[level](message, fields);
     else if (early.length < MOST) early.push([level, message, fields]);
   };
   const send = (line: Line) => void call?.("log_line", line).catch(() => {});
+  const counted = (level: string) => level === "debug" || sent++ < MOST;
   const keep = (level: string, message: string, fields?: LogFields) => {
-    if (sent >= MOST) return;
-    sent += 1;
+    if (!counted(level)) return;
     const line = { level, text: textOf(message, fields) };
     if (call) send(line);
     else waiting.push(line);
   };
   const forCore: Logger = {
-    debug: (message, fields) => base.debug(message, fields),
+    debug(message, fields) {
+      base.debug(message, fields);
+      keep("debug", message, fields);
+    },
     info: (message, fields) => base.info(message, fields),
     warn(message, fields) {
       base.warn(message, fields);
@@ -53,9 +58,16 @@ export function startLog(base: Logger, clock: () => number = Date.now) {
       keep("error", message, fields);
     },
   };
-  const mirrored = (level: Level) => (message: string, fields?: LogFields) => {
-    forCore[level](message, fields);
+  // Before the core's log, a debug line stays in the console: whether the detailed log is on is not
+  // read yet.
+  const before = (level: Level, message: string, fields?: LogFields) => {
+    if (level === "debug") base.debug(message, fields);
+    else forCore[level](message, fields);
     mirror(level, message, fields);
+  };
+  const mirrored = (level: Level) => (message: string, fields?: LogFields) => {
+    if (passing) passing[level](message, fields);
+    else before(level, message, fields);
   };
   const log: Logger = {
     debug: mirrored("debug"),
@@ -85,10 +97,12 @@ export function startLog(base: Logger, clock: () => number = Date.now) {
       call = next;
       for (const line of waiting.splice(0)) send(line);
     },
-    /** From now on the edition's lines reach the core's log too, the ones logged before first. */
-    into(next: Logger) {
-      book = next;
-      for (const [level, message, fields] of early.splice(0)) next[level](message, fields);
+    /** From now on the edition's lines go through the core's log: `shown` keeps them in its book,
+     *  the ones logged before first, and `through` also passes them on to `forCore`. */
+    into(shown: Logger, through: Logger) {
+      book = shown;
+      passing = through;
+      for (const [level, message, fields] of early.splice(0)) shown[level](message, fields);
     },
   };
 }

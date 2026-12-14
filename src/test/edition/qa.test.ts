@@ -2,6 +2,7 @@ import {
   BackendError,
   type BackendPort,
   type EnvironmentPort,
+  type InputEvent,
   type RecentsPort,
   type RecentsStatus,
 } from "@deck-shelves/core";
@@ -10,7 +11,14 @@ import { qaFlags } from "../../../scripts/build/qa-flags.mjs";
 import { forcedParty } from "../../qa/flags";
 import { qaDocument } from "../../qa/document";
 import { qaLog, qaPorts, qaScreens, qaStart } from "../../qa";
-import { failingRecents, movedClock, qaBackend } from "../../qa/ports";
+import {
+  failingRecents,
+  movedClock,
+  PRESSED_EVERY_MS,
+  pressedUntilShown,
+  qaBackend,
+  quickShowcase,
+} from "../../qa/ports";
 import { quietLog } from "./fake-loader";
 
 const USER = { schemaVersion: 3, enabled: true, shelves: [{ id: "mine", title: "Mine" }] };
@@ -79,6 +87,30 @@ describe("the settings a QA build shows", () => {
     expect(ids(doc.shelves)).toContain("qa-hidden");
     expect(ids(doc.savedFilters)).toEqual(expect.arrayContaining(["sample-wishlist", "qa-favorites"]));
   });
+
+  it("turn the asked overlay on, with search and the side nav at their default combinations", () => {
+    const user = {
+      ...USER,
+      buttonBindings: { navSearch: "X", cardQuickLaunch: "Y" },
+      buttonBindingsDisabled: ["navSideNav"],
+    };
+    const search = qaDocument(user, { OVERLAY: "search" });
+    expect(search).toMatchObject({ contextSearchEnabled: true, enabled: true, lightModeEnabled: false });
+    expect(search.buttonBindings).toEqual({ cardQuickLaunch: "Y" });
+    const nav = qaDocument(user, { OVERLAY: "nav" });
+    expect(nav).toMatchObject({ sideNavEnabled: true, buttonBindingsDisabled: [] });
+    expect(nav.shelves).toEqual(USER.shelves);
+    expect(qaDocument(user, { OVERLAY: "screensaver" })).toMatchObject({
+      screensaverShelvesEnabled: true,
+      screensaverStartAfterSeconds: 1,
+      buttonBindings: user.buttonBindings,
+    });
+    expect(qaDocument(user, { OVERLAY: "showcase" })).toMatchObject({
+      showcaseModeEnabled: true,
+      showcaseStartAfterSeconds: 599,
+    });
+    expect(qaDocument(user, { OVERLAY: "other" })).toEqual(user);
+  });
 });
 
 describe("the backend of a QA build", () => {
@@ -135,6 +167,70 @@ describe("the bindings of a QA build", () => {
     const day = (value: string) => new Date(movedClock(environment, value).clock.now()).toISOString().slice(0, 10);
     expect(day("1")).toBe("2026-12-23");
     expect(day("2027-01-10")).toBe("2027-01-10");
+  });
+
+  it("hold the plugin's language at the one named, and keep the rest of the environment", () => {
+    const changed: string[] = [];
+    const environment = {
+      label: "Decky Loader",
+      locale: {
+        current: () => "pt-BR",
+        subscribe: () => {
+          changed.push("followed");
+          return () => {};
+        },
+      },
+    } as unknown as EnvironmentPort;
+    const held = qaPorts({ environment } as never, { LOCALE: "en-US" }).environment;
+    expect(held?.locale?.current()).toBe("en-US");
+    held?.locale?.subscribe(() => {})();
+    expect(changed).toEqual([]);
+    expect(held?.label).toBe("Decky Loader");
+    expect(qaPorts({ environment } as never, {}).environment?.locale?.current()).toBe("pt-BR");
+  });
+
+  it("start the showcase a second into its idle, and leave every other timer as it is", () => {
+    const asked: number[] = [];
+    const set = (ms: number) => {
+      asked.push(ms);
+      return () => {};
+    };
+    const environment = { timers: { set } } as unknown as EnvironmentPort;
+    const quick = quickShowcase(environment);
+    quick.timers.set(599_000, () => {});
+    quick.timers.set(15_000, () => {});
+    expect(asked).toEqual([1_000, 15_000]);
+    const ports = qaPorts({ environment } as never, { OVERLAY: "showcase" });
+    ports.environment?.timers.set(599_000, () => {});
+    expect(asked).toEqual([1_000, 15_000, 1_000]);
+  });
+
+  it("press the overlay's combination as soon as the Home listens, until the Home shows it", () => {
+    const later: [number, () => void][] = [];
+    const timers = {
+      set: (ms: number, run: () => void) => {
+        later.push([ms, run]);
+        return () => {};
+      },
+    };
+    let made = 0;
+    const home = { overlay: () => (made++ > 0 ? ({ close() {} } as never) : undefined) } as never;
+    const opening = pressedUntilShown({ input: { subscribe: () => () => {} }, home }, "search", timers);
+    const heard: InputEvent[] = [];
+    opening.input.subscribe((event) => heard.push(event));
+    opening.input.subscribe(() => {});
+    expect(later.map(([ms]) => ms)).toEqual([0]);
+    later.shift()?.[1]();
+    const names = heard.filter((event) => event.pressed).map((event) => (event.device === "controller" ? event.name : ""));
+    expect(names).toEqual(["L1", "R1"]);
+    expect(later.map(([ms]) => ms)).toEqual([PRESSED_EVERY_MS]);
+    opening.home.overlay?.({} as never);
+    opening.home.overlay?.({} as never);
+    later.shift()?.[1]();
+    expect(later).toEqual([]);
+    const none = pressedUntilShown({ input: { subscribe: () => () => {} }, home }, "screensaver", timers);
+    none.input.subscribe(() => {});
+    expect(later).toEqual([]);
   });
 });
 

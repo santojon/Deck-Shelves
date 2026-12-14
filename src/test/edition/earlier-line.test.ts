@@ -89,7 +89,7 @@ async function updatedDevice() {
   const key = await accountKey();
   for (const [name, value] of Object.entries(earlierRecords(key)))
     localStorage.setItem(name, typeof value === "string" ? value : JSON.stringify(value));
-  const client = fakeClient({ account: STEAM_ID });
+  const client = fakeClient({ account: STEAM_ID, apps: [{ appid: 10, display_name: "Aurora Drift", app_type: 1 }] });
   client.roaming.set(EARLIER_COPY, earlierCopy(["Travel"]));
   const roaming = client.scope.SteamClient.RoamingStorage;
   const loader = fakeLoader({

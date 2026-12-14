@@ -1,14 +1,13 @@
 // @vitest-environment jsdom
 import type { DraftFields, PlaceRows, Presentation } from "@deck-shelves/core/presentation";
-import coreEnglish from "@deck-shelves/core/texts/en-US.json";
-import { act, createElement, Fragment, type ReactElement, type ReactNode } from "react";
+import coreEnglish from "@deck-shelves/core/i18n/en-US.json";
+import { act, createElement, Fragment, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BadgeRow, badgeSwitches, ShelfBadge } from "../../places/badge";
 import { overviewItems, tourText } from "../../places/docs";
-import { type AskRestart, Experimental, restartPrompt } from "../../places/experimental";
+import { Experimental } from "../../places/experimental";
 import { placeTexts } from "../../places/texts";
-import { quietLog } from "./fake-loader";
 
 type Doc = Record<string, unknown>;
 
@@ -74,24 +73,17 @@ const switchOf = (key: string) => row(key)?.querySelector<HTMLElement>('[role="s
 
 function experimental(doc: Doc, given: { holds?: boolean } = {}) {
   const { facade, sets } = fakeFacade(doc, given);
-  const askRestart = vi.fn<AskRestart>();
-  const element = createElement(Experimental, {
-    facade,
-    rows: rowsOf(),
-    texts,
-    askRestart,
-  });
-  return { element, sets, askRestart };
+  const element = createElement(Experimental, { facade, rows: rowsOf(), texts });
+  return { element, sets };
 }
 
 describe("the experimental rows", () => {
-  it("offer the own tab while this copy holds it, and ask about the restart on a change", async () => {
-    const { element, sets, askRestart } = experimental({ ownQamTabEnabled: false });
+  it("offer the own tab while this copy holds it, and save a change", async () => {
+    const { element, sets } = experimental({ ownQamTabEnabled: false });
     await drawn(element);
-    expect(row("ownQamTabEnabled")?.textContent).toContain("Own Quick Access tab (experimental)");
+    expect(row("ownQamTabEnabled")?.textContent).toContain("Own Quick Access tab");
     await act(async () => switchOf("ownQamTabEnabled")?.click());
     expect(sets).toEqual([["ownQamTabEnabled", true]]);
-    expect(askRestart).toHaveBeenCalledWith(true, expect.any(Promise), expect.any(Function));
   });
 
   it("offer no row that forces the themes, whatever the settings hold", async () => {
@@ -102,119 +94,6 @@ describe("the experimental rows", () => {
   it("leave the own tab out while another copy holds it", async () => {
     await drawn(experimental({}, { holds: false }).element);
     expect(row("ownQamTabEnabled")).toBeNull();
-  });
-});
-
-/** What the prompt hands the loader's confirmation, its body inside the loader's focus target. */
-interface Confirmation {
-  readonly strTitle: string;
-  readonly strOKButtonText: string;
-  readonly strCancelButtonText: string;
-  onOK(): void;
-  onCancel(): void;
-  readonly children: ReactElement<{ children: ReactElement<{ children: string }> }>;
-}
-
-/** The loader's library as the prompt reaches it, with what its modal helper was handed. */
-function libraryWithModal() {
-  const shown: ReactElement<Confirmation>[] = [];
-  const closed = vi.fn();
-  const ConfirmModal = () => null;
-  const Focusable = () => null;
-  const showModal = (element: ReactElement<Confirmation>) => {
-    shown.push(element);
-    return { Close: closed };
-  };
-  const first = (): Confirmation => {
-    const [element] = shown;
-    if (element === undefined) throw new Error("nothing was shown");
-    return element.props;
-  };
-  return { library: { showModal, ConfirmModal, Focusable }, shown, first, closed };
-}
-
-const bodyText = (props: Confirmation) => props.children.props.children.props.children;
-
-function prompt(library: unknown) {
-  const restart = vi.fn();
-  const ask = restartPrompt({
-    library,
-    steam: () => ({ User: { StartRestart: restart } }),
-    texts,
-    log: quietLog,
-  });
-  return { ask, restart };
-}
-
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 0))));
-
-describe("the restart prompt", () => {
-  it("is the screen's own question where the screen asks one, the loader's left alone", async () => {
-    const { library, shown } = libraryWithModal();
-    const { ask, restart } = prompt(library);
-    const confirm = vi.fn((_question: { onConfirm(): void }) => () => {});
-    ask(true, Promise.resolve(true), confirm);
-    expect(shown).toHaveLength(0);
-    expect(confirm.mock.calls[0]?.[0]).toMatchObject({
-      title: "Restart Steam now?",
-      description: "The Quick Access tab only appears after Steam restarts.",
-      confirmLabel: "Restart now",
-      cancelLabel: "Later",
-    });
-    confirm.mock.calls[0]?.[0].onConfirm();
-    await settle();
-    expect(restart).toHaveBeenCalledWith(false);
-  });
-
-  it("is the loader's confirmation, worded for turning the tab on", () => {
-    const { library, first } = libraryWithModal();
-    prompt(library).ask(true, Promise.resolve(true));
-    expect(first()).toMatchObject({
-      strTitle: "Restart Steam now?",
-      strOKButtonText: "Restart now",
-      strCancelButtonText: "Later",
-    });
-    expect(bodyText(first())).toBe("The Quick Access tab only appears after Steam restarts.");
-  });
-
-  it("restarts the client once the save is done, and closes", async () => {
-    const { library, first, closed } = libraryWithModal();
-    const { ask, restart } = prompt(library);
-    let saved: (done: boolean) => void = () => {};
-    ask(false, new Promise((done) => (saved = done)));
-    expect(bodyText(first())).toBe("The Quick Access tab may stay visible until Steam restarts.");
-    first().onOK();
-    expect(closed).toHaveBeenCalledTimes(1);
-    await settle();
-    expect(restart).not.toHaveBeenCalled();
-    saved(true);
-    await settle();
-    expect(restart).toHaveBeenCalledWith(false);
-  });
-
-  it("only closes on Later", async () => {
-    const { library, first, closed } = libraryWithModal();
-    const { ask, restart } = prompt(library);
-    ask(true, Promise.resolve(true));
-    first().onCancel();
-    await settle();
-    expect(closed).toHaveBeenCalledTimes(1);
-    expect(restart).not.toHaveBeenCalled();
-  });
-
-  it("restarts even when the save failed, as the save is over", async () => {
-    const { library, first } = libraryWithModal();
-    const { ask, restart } = prompt(library);
-    ask(true, Promise.reject(new Error("refused")));
-    first().onOK();
-    await settle();
-    expect(restart).toHaveBeenCalledTimes(1);
-  });
-
-  it("shows nothing and throws nothing without the loader's modal helper", () => {
-    const { ask, restart } = prompt({});
-    expect(() => ask(true, Promise.resolve(true))).not.toThrow();
-    expect(restart).not.toHaveBeenCalled();
   });
 });
 

@@ -2,8 +2,9 @@
 // them. The focus moves are the Home binding's; pages and menus go through the client's controller
 // window.
 import type { Logger, NavigationPort } from "@deck-shelves/core";
+import type { WindowMove } from "@open-gaming-tools/steam";
 import type { Client } from "../client/client";
-import { controlsOf, menuOpen } from "../client/windows";
+import { menuOpen } from "../client/windows";
 import type { HomeFocus } from "./home/focus";
 import { guarded, memberOf, methodOf } from "./shape";
 
@@ -14,21 +15,22 @@ export interface PageMoves {
   closeMenus(): void;
 }
 
+// Where the window gives no move, the loader's navigation, from its library, makes it.
+const LENT_WHEN = new Set<string>(["not-offered", "no-window"]);
+
+function orLent(move: WindowMove, lent: () => void): void {
+  if (!move.ok && LENT_WHEN.has(move.reason)) lent();
+}
+
 /** The moves go through the client's controller window, its router and its side menus; the
- *  loader's navigation, from its library, serves only where the window gives none. */
-export function pageMovesOf(client: Pick<Client, "windows">, library: unknown): PageMoves {
+ *  loader's navigation serves only where the window gives none. */
+export function pageMovesOf(client: Pick<Client, "main">, library: unknown): PageMoves {
   const lent = memberOf(library, "Navigation");
-  const main = () => controlsOf(client);
+  const { main } = client;
   return {
-    open(path) {
-      (methodOf(main()?.router, "push") ?? methodOf(lent, "Navigate"))?.(path);
-    },
-    back() {
-      (methodOf(main()?.router, "goBack") ?? methodOf(lent, "NavigateBack"))?.();
-    },
-    closeMenus() {
-      (methodOf(main()?.menus, "CloseSideMenus") ?? methodOf(lent, "CloseSideMenus"))?.();
-    },
+    open: (path) => orLent(main.open(path), () => methodOf(lent, "Navigate")?.(path)),
+    back: () => orLent(main.back(), () => methodOf(lent, "NavigateBack")?.()),
+    closeMenus: () => orLent(main.closeSideMenus(), () => methodOf(lent, "CloseSideMenus")?.()),
   };
 }
 

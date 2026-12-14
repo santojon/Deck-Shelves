@@ -1,5 +1,5 @@
 #!/usr/bin/env pwsh
-# Windows variant of deploy-deck.sh (OpenSSH + scp, no rsync or bash); reads .env.
+# Windows variant of send-deck.sh (OpenSSH + scp, no rsync or bash); reads .env.
 # -Hard restarts the loader and Steam; -DeckHost / -DeckUser override .env.
 [CmdletBinding()]
 param(
@@ -34,14 +34,14 @@ if (-not $DeckUser) { $DeckUser = Get-Conf 'DECK_USER' 'deck' }
 $SudoPass = Get-Conf 'DECK_SUDO_PASS' ''
 
 if (-not $DeckHost) {
-  Write-Error 'Usage: pnpm run deploy:deck:win  (set DECK_HOST in .env, or pass -DeckHost <ip>)'
+  Write-Error 'Usage: pnpm run deck:send:win  (set DECK_HOST in .env, or pass -DeckHost <ip>)'
   exit 1
 }
 
 $Slug       = 'deck-shelves'
 $PluginDir  = "/home/$DeckUser/homebrew/plugins/$Slug"
-$StageRel   = ".deploy/$Slug" # a relative path keeps scp from reading C: as a host
-$StageDir   = Join-Path $ProjectRoot ".deploy\$Slug"
+$StageRel   = ".send/$Slug" # a relative path keeps scp from reading C: as a host
+$StageDir   = Join-Path $ProjectRoot ".send\$Slug"
 $TempRemote = "/tmp/$Slug"
 $Target     = "$DeckUser@$DeckHost"
 $SshOpts    = @('-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=/dev/null', '-o', 'LogLevel=ERROR')
@@ -57,7 +57,7 @@ try {
   & pnpm run build:dev
   if ($LASTEXITCODE -ne 0) { throw 'build failed' }
 
-  if (Test-Path (Join-Path $ProjectRoot '.deploy')) { Remove-Item -Recurse -Force (Join-Path $ProjectRoot '.deploy') }
+  if (Test-Path (Join-Path $ProjectRoot '.send')) { Remove-Item -Recurse -Force (Join-Path $ProjectRoot '.send') }
   New-Item -ItemType Directory -Force -Path (Join-Path $StageDir 'dist') | Out-Null
   Copy-Item 'plugin.json', 'package.json', 'main.py' $StageDir
   & node scripts/build/backend-modules.mjs (Join-Path $StageDir 'src\backend')
@@ -76,36 +76,36 @@ try {
   $moveCmd = "mkdir -p '$PluginDir' && cp -rf '$TempRemote/.' '$PluginDir/' && rm -rf '$TempRemote'"
   $moved = $false
   if ((Invoke-Remote $SshOpts "sudo -n bash -c `"$moveCmd`"") -eq 0) {
-    $moved = $true; Write-Host '[deploy] Moved with sudo -n (NOPASSWD)'
+    $moved = $true; Write-Host '[deck:send] Moved with sudo -n (NOPASSWD)'
   }
   if (-not $moved -and $SudoPass) {
     if ((Invoke-Remote $SshOpts "printf '%s\n' '$SudoPass' | sudo -S bash -c `"$moveCmd`"") -eq 0) {
-      $moved = $true; Write-Host '[deploy] Moved with sudo -S'
+      $moved = $true; Write-Host '[deck:send] Moved with sudo -S'
     }
   }
   if (-not $moved) {
     if ((Invoke-Remote $SshOpts "mkdir -p '$PluginDir' && cp -rf '$TempRemote/.' '$PluginDir/' && rm -rf '$TempRemote'") -eq 0) {
-      $moved = $true; Write-Host '[deploy] Moved directly (deck owns plugin dir)'
+      $moved = $true; Write-Host '[deck:send] Moved directly (deck owns plugin dir)'
     }
   }
   if (-not $moved) {
     Invoke-Remote $SshOpts "rm -rf '$TempRemote'" | Out-Null
-    Write-Error "[deploy] Could not move files to $PluginDir. Set DECK_SUDO_PASS in .env and retry."
+    Write-Error "[deck:send] Could not move files to $PluginDir. Set DECK_SUDO_PASS in .env and retry."
     exit 1
   }
 
   if ($Hard) {
     if ($SudoPass) {
-      Invoke-Remote $SshAlive "test -f '$PluginDir/dist/index.js' || echo '[deploy] WARN: index.js missing'; printf '%s\n' '$SudoPass' | sudo -S systemctl restart plugin_loader.service 2>/dev/null; killall steam 2>/dev/null || true" | Out-Null
-      Write-Host '[deploy] hard reload done.'
+      Invoke-Remote $SshAlive "test -f '$PluginDir/dist/index.js' || echo '[deck:send] WARN: index.js missing'; printf '%s\n' '$SudoPass' | sudo -S systemctl restart plugin_loader.service 2>/dev/null; killall steam 2>/dev/null || true" | Out-Null
+      Write-Host '[deck:send] hard reload done.'
     } else {
-      Write-Warning '[deploy] DECK_SUDO_PASS not set — plugin_loader NOT restarted.'
+      Write-Warning '[deck:send] DECK_SUDO_PASS not set — plugin_loader NOT restarted.'
       Invoke-Remote $SshOpts 'killall steam 2>/dev/null || true' | Out-Null
     }
   } else {
-    Invoke-Remote $SshOpts "test -f '$PluginDir/dist/index.js' || echo '[deploy] WARN: index.js missing'" | Out-Null
+    Invoke-Remote $SshOpts "test -f '$PluginDir/dist/index.js' || echo '[deck:send] WARN: index.js missing'" | Out-Null
   }
 
-  Write-Host "[deploy] Runtime synced to ${Target}:$PluginDir"
+  Write-Host "[deck:send] Runtime synced to ${Target}:$PluginDir"
 }
 finally { Pop-Location }

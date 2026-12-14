@@ -8,15 +8,16 @@ import { noticesText } from "./bundle-packages.mjs";
 const root = process.cwd();
 const viteBin = path.join(root, "node_modules", "vite", "bin", "vite.js");
 const args = [viteBin, "build", "--config", "vite.plugin.config.ts"];
-const watch = process.argv.includes("--watch");
-if (watch) args.push("--watch");
+// -w rebuilds on every change, as Vite does.
+const rebuilds = process.argv.includes("-w");
+if (rebuilds) args.push("-w");
 
 const modeIdx = process.argv.indexOf("--mode");
 const mode = modeIdx !== -1 ? process.argv[modeIdx + 1] : "production";
 args.push("--mode", mode);
 
-// The store packs only dist/, py_modules/, defaults/ (unpacked at the plugin root) and the root files.
-function prepareStoreLayout() {
+// The package takes the backend from py_modules/ and the files of the plugin's root from defaults/.
+function layOutPackage() {
   for (const dir of ["py_modules", "defaults"]) rmSync(path.join(root, dir), { recursive: true, force: true });
   copyBackend(root, path.join(root, "py_modules"));
   mkdirSync(path.join(root, "defaults", "assets"), { recursive: true });
@@ -33,6 +34,6 @@ child.on("exit", (code, signal) => {
     process.kill(process.pid, signal);
     return;
   }
-  if (code === 0 && mode === "production" && !watch) prepareStoreLayout();
+  if (code === 0 && mode === "production" && !rebuilds) layOutPackage();
   process.exit(code ?? 0);
 });

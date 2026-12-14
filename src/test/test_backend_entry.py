@@ -233,11 +233,11 @@ def test_the_start_line_names_the_installed_version(place):
 def test_a_renderer_line_lands_in_the_plugins_log_as_one_printable_line(place, monkeypatch):
     import edition_methods
     monkeypatch.setattr(edition_methods, "logger", place.lines)
-    monkeypatch.setattr(edition_methods, "_renderer_lines", 0)
+    monkeypatch.setattr(edition_methods, "_renderer_lines", {})
     plugin = main.Plugin()
     assert run(plugin.log_line({"level": "warn", "text": "a shelf stopped\nnext"})) is True
     assert run(plugin.log_line("info", "start: core started")) is True
-    assert run(plugin.log_line({"level": "debug", "text": "dropped"})) is False
+    assert run(plugin.log_line({"level": "trace", "text": "dropped"})) is False
     assert run(plugin.log_line({"level": "error", "text": 42})) is False
     run(plugin.log_line({"level": "error", "text": "x" * 1000}))
     assert place.lines[:2] == [
@@ -250,11 +250,23 @@ def test_a_renderer_line_lands_in_the_plugins_log_as_one_printable_line(place, m
 def test_the_renderers_lines_stop_at_a_bound_while_the_backend_runs(place, monkeypatch):
     import edition_methods
     monkeypatch.setattr(edition_methods, "logger", place.lines)
-    monkeypatch.setattr(edition_methods, "_renderer_lines", 0)
+    monkeypatch.setattr(edition_methods, "_renderer_lines", {})
     plugin = main.Plugin()
     kept = [run(plugin.log_line({"level": "info", "text": f"line {n}"})) for n in range(305)]
     assert kept.count(True) == 300
     assert len(place.lines) == 300
+
+
+def test_the_renderers_debug_lines_land_marked_with_a_bound_of_their_own(place, monkeypatch):
+    import edition_methods
+    monkeypatch.setattr(edition_methods, "logger", place.lines)
+    monkeypatch.setattr(edition_methods, "_renderer_lines", {})
+    monkeypatch.setattr(edition_methods, "_RENDERER_LINES", {"debug": 5, "others": 300})
+    plugin = main.Plugin()
+    kept = [run(plugin.log_line({"level": "debug", "text": f"line {n}"})) for n in range(8)]
+    assert kept.count(True) == 5
+    assert place.lines[0] == ("info", "Deck Shelves renderer: debug: line 0")
+    assert run(plugin.log_line({"level": "warn", "text": "still kept"})) is True
 
 
 def test_the_place_logs_through_the_loaders_logger(place):

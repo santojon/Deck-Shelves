@@ -66,13 +66,15 @@ export const routerHookOf = (api: unknown): unknown =>
 // What lends a member: the entry's object, the connected one, then the library.
 const lenders = (): unknown[] => [given, connectedApi(), lentLibrary()];
 
-/** Shows a toast through the loader's toaster; false where it has none. */
-export function lentToast(toast: unknown): boolean {
+/** Shows a toast through the loader's toaster and gives what it answers; throws where the loader
+ *  has no toaster. */
+export function lentToast(toast: unknown): unknown {
   const toaster = lenders()
     .map((lender) => memberOf(lender, "toaster"))
     .find((found) => methodOf(found, "toast") !== undefined);
-  methodOf(toaster, "toast")?.(toast);
-  return toaster !== undefined;
+  const show = methodOf(toaster, "toast");
+  if (!show) throw new Error("the loader has no toaster");
+  return show(toast);
 }
 
 const pickerOf = (lender: unknown) =>

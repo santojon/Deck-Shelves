@@ -4,7 +4,7 @@ Thanks for taking the time. Commands are in
 [docs/development.md](docs/development.md) and the code layout is in
 [docs/architecture.md](docs/architecture.md).
 
-## Setup
+## Getting started
 
 You need Node.js 26+, pnpm 12+ and Python 3.9+ with `ruff` and `pytest`
 (`python3 -m pip install ruff pytest`). To test on hardware, a Steam Deck (or
@@ -14,15 +14,14 @@ reachable over SSH.
 ```bash
 pnpm install
 cp .env.example .env                 # at least DECK_HOST
-pnpm run deck:setup <deck-hostname>  # first time only
-pnpm run deploy:deck                 # development build, copied over SSH
+pnpm run deck:send                   # development build, copied over SSH
 ```
 
-On a machine that already runs Steam with Decky, `pnpm run deploy:local`
+On a machine that already runs Steam with Decky, `pnpm run local:install`
 installs into the local plugins folder instead.
 
 On Windows, build, lint and tests work natively; the compatibility checks need
-Git Bash or WSL, and `pnpm run deploy:deck:win` is the PowerShell deploy.
+Git Bash or WSL, and `pnpm run deck:send:win` sends the build from PowerShell.
 
 ## Code
 

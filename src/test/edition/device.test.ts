@@ -8,6 +8,7 @@ import {
   batteryMoved,
   batteryOf,
   externalController,
+  networkOf,
   screenOf,
 } from "../../ports/device/system";
 import { fakeBackend } from "./fake-client";
@@ -214,6 +215,19 @@ describe("the device's readings", () => {
     expect(at.read().inputMode).toBe("gamepad");
   });
 
+  it("follows the network from the window's notices", async () => {
+    const at = bound();
+    await settled();
+    const view = viewOf(at.home);
+    expect(at.read().networkUp).toBe(view.navigator.onLine);
+    Object.defineProperty(view.navigator, "onLine", { configurable: true, get: () => false });
+    view.dispatchEvent(new view.Event("offline"));
+    expect(at.read().networkUp).toBe(false);
+    Object.defineProperty(view.navigator, "onLine", { configurable: true, get: () => true });
+    view.dispatchEvent(new view.Event("online"));
+    expect(at.read().networkUp).toBe(true);
+  });
+
   it("follows the game running from the power guard", async () => {
     const at = bound();
     await settled();
@@ -323,8 +337,8 @@ describe("the device's readings, piece by piece", () => {
     expect(screenOf(client)).toEqual({});
   });
 
-  it("answer the network as unknown, since nothing read here tells it", () => {
-    expect("networkUp" in withPaired({ kind: "deck" }, vi.fn())).toBe(false);
+  it("answer the network as unknown where the window does not tell it", () => {
+    expect(networkOf(clientOf({}))).toEqual({});
   });
 
   it("give the readings as last read, and ask for the paired devices only as that member is read", () => {

@@ -20,7 +20,7 @@ export interface Listing {
   beside(appId: number, shortcut: boolean): Partial<LibraryApp>;
 }
 
-const SHORTCUT = 1073741824;
+export const SHORTCUT = 1073741824;
 
 // The client's app types. Guides, drivers, hardware and comics have no kind of their own, and a
 // type the client adds later counts as a tool.

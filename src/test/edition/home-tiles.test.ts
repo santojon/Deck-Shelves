@@ -1,10 +1,9 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
-import { createPortal } from "react-dom";
-import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homePort } from "../../ports/home";
 import { appOf } from "../../ports/home/tiles";
+import { bindDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, readOf, sized, TEXTS } from "./fake-home";
 import { quietLog } from "./fake-loader";
@@ -41,8 +40,8 @@ async function shown(home: FakeHome) {
   const scope = {
     ...fakeClient({ texts: TEXTS }).scope,
     SteamUIStore: home.store,
-    ReactDOM: { createRoot, createPortal },
   };
+  bindDom();
   const made = homePort({ ...readOf(scope), routerHook: {}, library: {}, codes: () => undefined }, quietLog);
   stops.push(() => act(async () => made.stop()));
   const handle = made.port.mount(() => createElement("div"), vi.fn());

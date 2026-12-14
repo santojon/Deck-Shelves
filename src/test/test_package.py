@@ -283,10 +283,10 @@ def test_the_scan_runs_with_every_check_of_a_package(tmp_path):
     assert package.verify(target) == 3
 
 
-def test_the_backend_is_required_at_its_path_in_the_tree_and_in_py_modules_in_the_stores_layout():
-    ours, theirs = package.file_problems({}), package.file_problems({}, store=True)
-    assert "missing src/backend/loader_place.py" in ours and "missing py_modules/loader_place.py" not in ours
-    assert "missing py_modules/deck_shelves_backend/methods.py" in theirs and f"missing {COPIED_METHODS}" not in theirs
+def test_the_backend_is_required_at_its_path_in_the_tree():
+    problems = package.file_problems({})
+    assert "missing src/backend/loader_place.py" in problems and f"missing {COPIED_METHODS}" in problems
+    assert "missing py_modules/loader_place.py" not in problems
 
 
 def test_a_backend_that_runs_another_core_is_refused(tmp_path):
@@ -310,30 +310,6 @@ def test_a_backend_that_does_not_start_is_refused(tmp_path):
     target = write(tmp_path / "broken.zip", {"main.py": b"import nowhere\n"})
     (problem,) = package.start_problems(target)
     assert problem.startswith("the backend does not start") and "nowhere" in problem
-
-
-def test_the_stores_layout_must_carry_the_packages_files(tmp_path, monkeypatch):
-    ours = write(tmp_path / "ours.zip", {"main.py": b"a", "dist/index.js": b"b"}, mode=0o755)
-    monkeypatch.setattr(package, "ZIP", ours)
-    same = write(tmp_path / "same.zip", {"main.py": b"a", "dist/index.js": b"b"})
-    assert package.store_problems(same) == []
-    other = write(tmp_path / "other.zip", {"main.py": b"a", "py_modules/x.py": b"c"})
-    assert package.store_problems(other) == [
-        "dist/index.js differs between the store's layout and the package",
-        "src/backend/x.py differs between the store's layout and the package",
-    ]
-
-
-def test_the_stores_py_modules_is_the_backend_the_package_carries_in_src_backend(tmp_path, monkeypatch):
-    backend = {"paths.py": b"p", "deck_shelves_backend/m.py": b"m"}
-    ours = {"main.py": b"a", **{f"src/backend/{name}": data for name, data in backend.items()}}
-    monkeypatch.setattr(package, "ZIP", write(tmp_path / "ours.zip", ours, mode=0o755))
-    store = {"main.py": b"a", **{f"py_modules/{name}": data for name, data in backend.items()}}
-    assert package.store_problems(write(tmp_path / "store.zip", store)) == []
-    store["py_modules/paths.py"] = b"q"
-    assert package.store_problems(write(tmp_path / "store.zip", store)) == [
-        "src/backend/paths.py differs between the store's layout and the package",
-    ]
 
 
 def core_beside_copy(root, core, copy):

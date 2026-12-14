@@ -18,7 +18,7 @@ run_checks() {
     return $fail
   fi
 
-  local required_shims=("react.ts" "react-jsx-runtime.ts" "host-api.ts")
+  local required_shims=("react.ts" "host-api.ts")
   for shim in "${required_shims[@]}"; do
     if [[ -f "$shims_dir/$shim" ]]; then
       echo "  ✅ shim: $shim"
@@ -29,7 +29,7 @@ run_checks() {
     fi
   done
 
-  if grep -qE "external|alias.*react|shims/react" "$root/vite.plugin.config.ts" 2>/dev/null; then
+  if grep -qE "external|alias.*react|shims/react|host-react" "$root/vite.plugin.config.ts" 2>/dev/null; then
     echo "  ✅ Vite config isolates React (shims or externals)"
     ((pass++))
   else

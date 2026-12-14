@@ -126,26 +126,26 @@ describe("the Navigation port in the edition's bindings", () => {
 });
 
 describe("the client's router moves", () => {
-  const clientRouting = (history?: Record<string, unknown>) =>
+  const clientRouting = (moves?: Record<string, unknown>) =>
     clientOf({
       SteamUIStore: {
-        WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: window, m_history: history } },
+        WindowStore: { GamepadUIMainWindowInstance: { BrowserWindow: window, ...moves } },
       },
     });
 
-  it("go through the client's own router before the loader's navigation", () => {
-    const history = { push: vi.fn(), goBack: vi.fn() };
+  it("go through the client's own window before the loader's navigation", () => {
+    const moves = { Navigate: vi.fn(), NavigateBack: vi.fn() };
     const lent = { Navigate: vi.fn(), NavigateBack: vi.fn() };
-    const navigation = pageMovesOf(clientRouting(history), { Navigation: lent });
+    const navigation = pageMovesOf(clientRouting(moves), { Navigation: lent });
     navigation.open("/library");
     navigation.back();
-    expect(history.push).toHaveBeenCalledWith("/library");
-    expect(history.goBack).toHaveBeenCalledTimes(1);
+    expect(moves.Navigate).toHaveBeenCalledWith("/library");
+    expect(moves.NavigateBack).toHaveBeenCalledTimes(1);
     expect(lent.Navigate).not.toHaveBeenCalled();
     expect(lent.NavigateBack).not.toHaveBeenCalled();
   });
 
-  it("go through the loader's navigation where the client has no router", () => {
+  it("go through the loader's navigation where the client offers no move", () => {
     const lent = { Navigate: vi.fn(), NavigateBack: vi.fn() };
     const navigation = pageMovesOf(clientRouting(), { Navigation: lent });
     navigation.open("/library");

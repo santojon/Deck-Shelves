@@ -5,7 +5,6 @@ export const EARLIER_KEYS = [
   "ds-boot-outcomes-v1",
   "deck-shelves-settings-cache-v3",
   "deck-shelves-last-save-ok",
-  "ds-images-v1",
   "ds-store-cache-v1",
   "ds-store-cache-v3",
   "ds-wishlist-cache-v1",

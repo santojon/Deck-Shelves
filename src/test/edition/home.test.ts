@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
-import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homePort } from "../../ports/home";
+import { bindDom, type ClientDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
 import { fakeLoader, quietLog } from "./fake-loader";
@@ -34,6 +34,8 @@ const fakeWaits = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 interface Given {
+  /** The calls the client's React DOM gives; the test's own when left out. */
+  dom?: ClientDom;
   home?: FakeHome;
   /** The loader's router hook; the stand-in's, which takes a component, when left out. */
   routerHook?: unknown;
@@ -50,9 +52,9 @@ function bound(given: Given = {}) {
   const scope: Record<string, unknown> = {
     ...fakeClient({ texts: TEXTS }).scope,
     SteamUIStore: home.store,
-    ReactDOM: { createRoot, createPortal },
     ...given.scope,
   };
+  bindDom(given.dom);
   const routerHook = "routerHook" in given ? given.routerHook : loader.loader.routerHook;
   const made = homePort({ ...readOf(scope), routerHook, library: {}, codes: () => undefined, step: given.step }, quietLog);
   stops.push(() => act(async () => made.stop()));
@@ -427,14 +429,6 @@ describe("what draws the area", () => {
     expect(b.home.page.getElementById(ROOT_ID)).toBeNull();
   });
 
-  it("is the plugin's own root on a client whose React DOM carries no tree elsewhere", async () => {
-    const b = bound({ scope: { ReactDOM: { createRoot } } });
-    const handle = b.port.mount(content, vi.fn());
-    await act(async () => handle.ready());
-    expect(b.loader.components.size).toBe(0);
-    expect(drawnIn(b.home)).toBe("shelves");
-  });
-
   it("is the plugin's own root while the loader's component is late", async () => {
     fakeWaits();
     const warned = vi.spyOn(quietLog, "warn");
@@ -517,7 +511,7 @@ describe("what draws the area", () => {
     const refusing = () => {
       throw new Error("not here");
     };
-    const b = bound({ scope: { ReactDOM: { createRoot, createPortal: refusing } } });
+    const b = bound({ dom: { createRoot, createPortal: refusing } });
     const failed = vi.fn();
     const handle = b.port.mount(content, failed);
     const tree = await loaderTree(b.loader.components);
@@ -528,30 +522,11 @@ describe("what draws the area", () => {
   });
 
   it("fails the area on a client that gives no way to draw it", async () => {
-    const b = bound({ routerHook: {}, scope: { ReactDOM: undefined } });
+    const b = bound({ routerHook: {}, dom: null });
     const failed = vi.fn();
     const handle = b.port.mount(content, failed);
     await act(async () => handle.ready());
     expect(failed.mock.calls).toEqual([["The client gave no way to draw on the Home."]]);
-  });
-
-  it("makes its own root with the call the loader's library finds", async () => {
-    const asked: unknown[] = [];
-    const library = {
-      findModuleByExport(isIt: (value: unknown, name: string) => boolean) {
-        asked.push(isIt(undefined, "createRoot"), isIt(undefined, "render"));
-        return { createRoot };
-      },
-    };
-    const home = fakeHome();
-    open.push(home);
-    const scope = { ...fakeClient({ texts: TEXTS }).scope, SteamUIStore: home.store };
-    const made = homePort({ ...readOf(scope), routerHook: {}, library, codes: () => undefined }, quietLog);
-    stops.push(() => act(async () => made.stop()));
-    const handle = made.port.mount(content, vi.fn());
-    await act(async () => handle.ready());
-    expect(asked).toEqual([true, false]);
-    expect(drawnIn(home)).toBe("shelves");
   });
 
   it("takes the place of an area the core mounted before", async () => {

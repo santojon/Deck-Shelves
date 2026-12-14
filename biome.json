@@ -15,7 +15,9 @@
       "scripts/build/backend-modules.mjs",
       "scripts/build/bundle-packages.mjs",
       "scripts/build/core-backend.mjs",
-      "scripts/build/qa-flags.mjs"
+      "scripts/build/qa-flags.mjs",
+      "scripts/dev/**",
+      "scripts/deck/**"
     ]
   },
   "formatter": {

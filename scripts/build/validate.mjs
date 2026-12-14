@@ -6,7 +6,7 @@ const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
 const plugin = JSON.parse(fs.readFileSync(path.join(root, "plugin.json"), "utf8"));
 const errors = [];
 
-const requiredScripts = ["build", "deck:setup", "deploy:deck", "watch:deck", "package"];
+const requiredScripts = ["build", "deck:send", "package"];
 for (const name of requiredScripts) {
   if (!pkg.scripts?.[name]) errors.push(`Missing script: ${name}`);
 }
@@ -17,9 +17,7 @@ for (const rel of [
   "src/edition.tsx",
   "src/ports/index.ts",
   "main.py",
-  "scripts/deploy/deck-setup.sh",
-  "scripts/deploy/deploy-deck.sh",
-  "scripts/deck/watch-deck.mjs",
+  "scripts/deck/send-deck.sh",
 ]) {
   if (!fs.existsSync(path.join(root, rel))) errors.push(`Missing required file: ${rel}`);
 }

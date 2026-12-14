@@ -16,6 +16,7 @@ import {
   externalDisplay,
   identityOf,
   mountedFolders,
+  networkOf,
   type Part,
   screenOf,
 } from "./system";
@@ -85,8 +86,7 @@ function backendReads(log: Logger) {
   };
 }
 
-/** The member, and what stops it following the client. `networkUp` is not read: the client tells
- *  of no network state through what is read here, so the member answers it as unknown. */
+/** The member, and what stops it following the client. */
 export function deviceReadings(from: DeviceSources, log: Logger) {
   const { client, call, guard } = from;
   const store = kept(log, { inputMode: "gamepad", gameRunning: guard.gameRunning() });
@@ -121,6 +121,8 @@ export function deviceReadings(from: DeviceSources, log: Logger) {
   };
   // The input mode is the device of the last input, the pad's or a pointer's.
   const lastInput = onMainWindow(client, [PAD, ...POINTER], (event) => moded(event.type), log);
+  const network = () => merge(networkOf(client));
+  const networkMoved = onMainWindow(client, ["online", "offline"], network, log);
   const moded = (type: string) => {
     const mode = type === PAD ? "gamepad" : "pointer";
     if (store.current().inputMode !== mode) merge({ inputMode: mode });
@@ -135,11 +137,14 @@ export function deviceReadings(from: DeviceSources, log: Logger) {
     }),
     () => clearTimeout(settle),
     lastInput.stop,
+    networkMoved.stop,
     costly.stop,
     reads.stop,
   ];
   controllers();
   lastInput.follow();
+  networkMoved.follow();
+  network();
   reads.start([identity, display, folders]);
 
   const member: NonNullable<EnvironmentPort["device"]> = {
@@ -150,7 +155,11 @@ export function deviceReadings(from: DeviceSources, log: Logger) {
   return {
     member,
     /** The client may draw its controller interface in a new window. */
-    follow: lastInput.follow,
+    follow() {
+      lastInput.follow();
+      networkMoved.follow();
+      network();
+    },
     stop() {
       for (const stop of stops) stop();
     },

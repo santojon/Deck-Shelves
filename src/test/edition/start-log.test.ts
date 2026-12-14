@@ -1,4 +1,4 @@
-import type { BackendPort } from "@deck-shelves/core";
+import type { BackendPort, Logger } from "@deck-shelves/core";
 import { describe, expect, it } from "vitest";
 import { followedStart, packageVersion, startLog } from "../../ports/start-log";
 import { quietLog } from "./fake-loader";
@@ -24,16 +24,61 @@ describe("the start's steps in the plugin's log", () => {
 });
 
 describe("the edition's lines in the core's log", () => {
+  // The core's log as it is made over `forCore`: it keeps a line, and passes it on, debug ones only
+  // while the detailed log is on.
+  const coreLog = (start: ReturnType<typeof startLog>, kept: string[], detailed: () => boolean) => {
+    const keeping = (m: string) => void kept.push(m);
+    const shown = { debug: keeping, info: keeping, warn: keeping, error: keeping };
+    const passed = (level: keyof Logger) => (m: string) => {
+      keeping(m);
+      start.forCore[level](m);
+    };
+    const through: Logger = {
+      debug: (m) => {
+        if (detailed()) passed("debug")(m);
+      },
+      info: passed("info"),
+      warn: passed("warn"),
+      error: passed("error"),
+    };
+    return { shown, through };
+  };
+
   it("reach it once given, the earlier ones first, and the core's own lines stay out", () => {
     const start = startLog(quietLog, () => 0);
     const kept: string[] = [];
-    const book = { ...quietLog, info: (m: string) => kept.push(m), warn: (m: string) => kept.push(m) };
+    const { shown, through } = coreLog(start, kept, () => false);
     start.stage("the bindings were made");
     start.log.warn("a port is missing");
-    start.into(book);
+    start.into(shown, through);
     start.forCore.warn("from the core");
     start.stage("the core started");
     expect(kept).toEqual(["start: the bindings were made", "a port is missing", "start: the core started"]);
+  });
+
+  it("reach the plugin's log at the debug level only while the detailed log is on", () => {
+    const start = startLog(quietLog, () => 0);
+    const sent: unknown[] = [];
+    start.through(async (_method, args) => sent.push(`${args?.level} ${args?.text}`));
+    let detailed = false;
+    const { shown, through } = coreLog(start, [], () => detailed);
+    start.log.debug("before the core");
+    start.into(shown, through);
+    start.log.debug("the library was read");
+    detailed = true;
+    start.log.debug("the library changed");
+    start.log.warn("a port is missing");
+    expect(sent).toEqual(["debug the library changed", "warn a port is missing"]);
+  });
+
+  it("keep every debug line, while the others stop at the bound", () => {
+    const start = startLog(quietLog, () => 0);
+    const sent: unknown[] = [];
+    start.through(async (_method, args) => sent.push(args?.level));
+    for (let i = 0; i < 70; i += 1) start.forCore.warn("again");
+    for (let i = 0; i < 70; i += 1) start.forCore.debug("again");
+    expect(sent.filter((level) => level === "warn")).toHaveLength(60);
+    expect(sent.filter((level) => level === "debug")).toHaveLength(70);
   });
 });
 

@@ -7,7 +7,7 @@ Steam's live UI and has to be checked by hand.
 ## Prerequisites
 
 - Decky Loader installed
-- Plugin deployed (`pnpm run deploy:deck`; see [development.md](./development.md))
+- Plugin sent to the Deck (`pnpm run deck:send`; see [development.md](./development.md))
 - At least 5 games in the library, some favorited, some installed, and one
   non-Steam shortcut
 
@@ -164,7 +164,7 @@ up by hand. Set them on a development build and send it as usual; they
 combine:
 
 ```bash
-DS_QA_SMART_SHELVES_FIXTURE=1 DS_QA_LEVEL=light pnpm run deploy:deck:hard
+DS_QA_SMART_SHELVES_FIXTURE=1 DS_QA_LEVEL=light pnpm run deck:send:hard
 ```
 
 Production builds take no flag, and their bundle carries none of the harness:
@@ -198,10 +198,12 @@ otherwise the fixture stays on screen and looks like lost shelves.
 | `DS_QA_SAMPLE_YEAR` | An invented year of history, for Statistics |
 | `DS_QA_REWIND_DAY` | The invented year and the clock moved to a day: this year's Rewind release day, or the `YYYY-MM-DD` given |
 | `DS_QA_LEVEL` | The interface level: `light`, `normal` or `advanced` |
+| `DS_QA_LOCALE` | The plugin's language, as a tag like `en-US` or `pt-BR`, whatever the client's is |
 | `DS_QA_DEVELOPER` | Advanced and developer modes on |
 | `DS_QA_LOG_LINES` | Sample lines in the log at every level: at least 40, or the number given |
 | `DS_QA_UPDATE_AVAILABLE` | A fake `99.0.0` release, so the update notice and the mark on the plugin's icon show without a network call |
 | `DS_QA_NATIVE_SECTIONS` | Native integrations on with both areas accepted, so the sections show in the client's Quick Settings and Notifications tabs |
+| `DS_QA_OVERLAY` | Opens a Home overlay over your own shelves as soon as the Home loads, with its switch on for the session: `search` or `nav` at their default combination, `screensaver` after a second idle, `showcase` a second into its idle. The screensaver and the showcase come back a second after each input |
 | `DS_QA_FORCE_TABMASTER` | `present` / `absent` overrides TabMaster detection |
 | `DS_QA_FORCE_UNIFIDECK` | `present` / `absent` overrides UnifiDeck detection |
 | `DS_QA_FORCE_NONSTEAMBADGES` | `present` / `absent` overrides Non-Steam Badges detection |

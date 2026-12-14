@@ -16,13 +16,16 @@ release and the announcements. Technical detail is in
 
 - **Settings sync between 3.4 and 3.5**: with sync on, 3.5 reads the copy 3.4 synced once, at its first sync, and keeps a copy of its own after that. A device still on 3.4 and one on 3.5 no longer sync with each other; update both to keep them in step.
 
-- **Switching between the ZIP and the store install**: your 3.5 settings come along. The loader gives each install a folder of its own, and 3.5 also keeps a copy of its settings in `~/.local/share/deck-shelves/core`, where the install you switch to finds them. 3.4 leaves that folder alone.
-
 - **What 3.4 does not understand**: 3.5 keeps pinned games, the queue and custom tags with your settings, and saves conditions on data other plugins add; 3.4 reads neither, so a backup made in 3.5 and restored in 3.4 goes without them.
 
 - **Plugins made for version 4 of the Deck Shelves API**: plugins that add shelf sources, filters or sorts through it stop working in 3.5 until they move to version 5. The shelves that use them keep their settings.
 
 - **TabMaster tabs with a preview**: "Import from TabMaster" in the shelf list now shows every shelf it would create from your TabMaster tabs, in their order, with what did not come over exactly (a filter left out, a close match, a sort), and imports the ones you keep ticked after your shelves, in one go, with a snapshot first. Hidden tabs become hidden shelves, a tab that matches no game comes in turned off, and each tab keeps the kinds of apps and the hidden games setting it had. Settings → Backup can also import a copy of the TabMaster settings file. Library tabs Deck Shelves has no shelf source for (desktop apps, soundtracks, collections) are listed as skipped.
+
+- **Deck Shelves in the Quick Access tabs**: the new "Native integrations" switch, right after Enabled in the panel, puts a Deck Shelves section at the top of the client's own Quick Settings and Notifications tabs, each one turned on by you after Deck Shelves asks. Quick Settings shows the active profile, the profile a trigger holds, and a shortcut to Profiles; Notifications shows the latest Deck Shelves notifications, to open or delete, and the switch that silences them.
+
+- **Deck Shelves' own Quick Access tab**: with its option on, in Experimental, the tab sits in the block of plugin tabs after Performance, below QuickLayer's tab when both are installed, and a tab another plugin already keeps right after Performance stays where it is. Steam still knows it as the tab it knew in 3.4, so the menu opens on it again when you left it there.
+- **The own Quick Access tab without a restart**: turning its option on or off shows or removes the tab right away, and Steam no longer asks to restart.
 
 - **Update downloads**: Download fetches only a release newer than the one installed, a pre-release only with the pre-release option on, and opens only Deck Shelves' own release pages; pressing it again while a download runs does nothing, and a download that takes longer than 45 seconds stops and says it failed. The package goes to your Downloads folder, or to Desktop without one. A file already there with the package's name is kept: the new package is saved next to it as `deck-shelves-v<version>-2.zip`, and the toast says where. At start, update checks stop retrying while update notices are off.
 

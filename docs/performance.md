@@ -19,7 +19,7 @@ this plugin's bindings, and the tools available to measure it.
   frame rate and peripherals are read only while a rule or a shown shelf reads
   them, as the core tells the plugin.
 - **Every timer, observer and subscription is disposed.** Effects clean up on
-  unmount; observers watch the plugin's own mount, not the whole document.
+  unmount; observers follow the plugin's own mount, not the whole document.
   The performance panel counts the active ones, so a leak shows up as a number
   that only grows.
 - **Stable props on cards and rows.** The core's rows and cards are memoized;

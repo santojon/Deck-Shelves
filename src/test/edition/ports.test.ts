@@ -9,12 +9,13 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { bindings, PORTS_VERSION } from "../../ports";
+import { bindDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { fakeHome, TEXTS } from "./fake-home";
 import { fakeLoader, quietLog } from "./fake-loader";
 
 // A small world, so each of the kit's checks on the library has something to read; a client
-// with its on-screen keyboard, whose modules export and that keeps its idle timeouts.
+// with its on-screen keyboard, whose modules export and that keeps and writes its idle timeouts.
 function client() {
   const { scope } = fakeClient({
     account: "76561198000000042",
@@ -25,7 +26,8 @@ function client() {
     settings: { system_idle_screensaver_ac_sec: 300, system_idle_screensaver_battery_sec: 120 },
   });
   const Input = { ShowGamepadKeyboard: () => true, HideGamepadKeyboard: () => true };
-  return { ...scope, SteamClient: { ...scope.SteamClient, Input }, webpackChunksteamui: [] };
+  const Settings = { SetSetting: () => undefined };
+  return { ...scope, SteamClient: { ...scope.SteamClient, Input, Settings }, webpackChunksteamui: [] };
 }
 const library = { findModule: () => undefined };
 
@@ -95,6 +97,14 @@ describe("the edition's bindings", () => {
     expect(ports.coexistence?.others()).toEqual([expect.objectContaining({ line: "earlier" })]);
     const results = await runPortKit(ports, { statedVersion: PORTS_VERSION });
     expect(results.filter((result) => !result.ok)).toEqual([]);
+  });
+
+  it("hand the core the device's copies of the store's art", () => {
+    const { loader } = fakeLoader({ answer: backend, library });
+    const bound = bindings(loader, quietLog, client());
+    expect(bound.ports.images).toBeDefined();
+    expect(bound.ports.images?.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
+    bound.stop();
   });
 
   it("lend the client's keyboard to the UI library's text fields", () => {
@@ -171,10 +181,11 @@ describe("the edition's bindings", () => {
       expect(missing).not.toContain(filled);
   });
 
-  it("load an app's art anew when the client builds its Home again", async () => {
+  it("keep an app's art when the client builds its Home again, and read it again once its page is left", async () => {
     vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
     const home = fakeHome();
-    const scope = { ...client(), SteamUIStore: home.store, ReactDOM: { createRoot } };
+    bindDom({ createRoot });
+    const scope = { ...client(), SteamUIStore: home.store };
     const { loader } = fakeLoader({ answer: backend });
     const bound = bindings({ ...loader, routerHook: {} }, quietLog, scope);
     const { library } = bound.ports;
@@ -192,8 +203,13 @@ describe("the edition's bindings", () => {
     await home.frame();
     home.build();
     await home.frame();
-    expect(await library?.art?.(10)).not.toEqual(before);
-    expect(heard).toContainEqual({ apps: [] });
+    expect(await library?.art?.(10)).toEqual(before);
+    expect(heard).not.toContainEqual({ apps: [] });
+
+    home.go("/library/app/10");
+    home.go("/library/home");
+    expect(heard).toContainEqual({ apps: [10] });
+    expect(await library?.art?.(10)).not.toBe(before);
 
     await act(async () => bound.stop());
     home.close();

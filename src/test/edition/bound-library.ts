@@ -21,6 +21,8 @@ export interface Place {
   backend?: Answers;
   /** What holds the library's own loading while a game runs. */
   guard?: PowerGuard;
+  /** More of what the client's global object holds. */
+  scope?: Record<string, unknown>;
 }
 
 const NO_MOVES: Pick<PageMoves, "open"> = { open() {} };
@@ -47,6 +49,7 @@ export function sources(
 
 export function library(options: FakeClientOptions = {}, place: Place = {}) {
   const fake = fakeClient(options);
+  Object.assign(fake.scope, place.scope);
   const navigation: string[] = [];
   const navigate = { open: (path: string) => void navigation.push(path) };
   const { backend, from } = sources(fake, navigate, place);

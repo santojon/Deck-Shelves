@@ -8,7 +8,7 @@
 [![CI](https://github.com/santojon/Deck-Shelves/actions/workflows/ci.yml/badge.svg)](https://github.com/santojon/Deck-Shelves/actions/workflows/ci.yml)
 [![Release](https://github.com/santojon/Deck-Shelves/actions/workflows/release.yml/badge.svg)](https://github.com/santojon/Deck-Shelves/actions/workflows/release.yml)
 [![TypeCheck](https://img.shields.io/badge/typecheck-clean-brightgreen?logo=typescript&logoColor=white)](tsconfig.json)
-[![Compatibility](https://img.shields.io/badge/checks-39%2F39-brightgreen?logo=steamdeck&logoColor=white)](scripts/build/validate-compat.mjs)
+[![Compatibility](https://img.shields.io/badge/checks-38%2F38-brightgreen?logo=steamdeck&logoColor=white)](scripts/build/validate-compat.mjs)
 [![Platform](https://img.shields.io/badge/platform-SteamOS%20%C2%B7%20Linux%20%C2%B7%20Windows-purple?logo=steamdeck&logoColor=white)](https://github.com/ValveSoftware/SteamOS)
 [![Downloads](https://img.shields.io/github/downloads/santojon/Deck-Shelves/total.svg?label=downloads&color=blue)](https://github.com/santojon/Deck-Shelves/releases/latest)
 [![GitHub release](https://img.shields.io/github/v/release/santojon/Deck-Shelves?label=latest&color=blue)](https://github.com/santojon/Deck-Shelves/releases/latest)
@@ -23,7 +23,7 @@
 Deck Shelves is a plugin that adds your own
 shelves to the Steam Deck Home screen, below (or instead of) Recently Played.
 A shelf can show a collection, a library tab, the result of a filter, your
-wishlist or a store list. Everything is set up from the Quick Access menu in
+wishlist or a store list. Everything is arranged from the Quick Access menu in
 Gaming Mode.
 
 New to it? The [getting-started guide](https://github.com/santojon/Deck-Shelves/discussions/48)
@@ -51,7 +51,6 @@ walks through the first shelves. Questions and ideas go to the
   - [Installation](#installation)
     - [From a zip](#from-a-zip)
     - [From a URL](#from-a-url)
-    - [From the Decky Store](#from-the-decky-store)
     - [Checking a download](#checking-a-download)
   - [What changes in 3.5](#what-changes-in-35)
   - [Limitations](#limitations)
@@ -176,10 +175,9 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 
 ## Installation
 
-Each version is published first on the
-[Releases page](https://github.com/santojon/Deck-Shelves/releases/latest); the
-Decky Store gets it later. All three ways need
-[Decky Loader](https://decky.xyz).
+Each version is published on the
+[Releases page](https://github.com/santojon/Deck-Shelves/releases/latest). Both
+ways need [Decky Loader](https://decky.xyz).
 
 ### From a zip
 
@@ -199,18 +197,11 @@ zip. Use it only if you need it:
 3. Paste the `deck-shelves-v*.zip` link from the
    [Releases page](https://github.com/santojon/Deck-Shelves/releases/latest).
 
-Settings survive reinstalls and updates.
-
-### From the Decky Store
-
-1. Open the Decky Store and search for **Deck Shelves**.
-2. Install, and restart Steam if asked.
-
-The store may list an older version than the Releases page. A 2.x version
-from the store keeps its settings where a zip's install does not look, so 3.5
-installed from a zip starts without them. To bring them along: in 2.x, export
-your settings to a file; in 3.5, turn on Advanced mode, then on the Advanced
-tools page import that file under Snapshots and restore it.
+Settings survive reinstalls and updates. A 2.x version installed from the
+Decky Store keeps its settings where 3.5 does not look, so 3.5 starts without
+them. To bring them along: in 2.x, export your settings to a file; in 3.5, turn
+on Advanced mode, then on the Advanced tools page import that file under
+Snapshots and restore it.
 
 ### Checking a download
 
@@ -245,9 +236,6 @@ before updating:
   account to keep them in step.
 - **Plugins built on version 4 of the Deck Shelves API** stop working until
   they move to version 5; see the [plugin API](docs/plugin-api.md) notes.
-- **Switching between the zip and the store install keeps your settings.** The
-  loader gives each its own folder, and both read the copy 3.5 keeps in
-  `~/.local/share/deck-shelves/core`.
 
 ## Limitations
 
@@ -276,6 +264,23 @@ your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.
 
 ## Documentation
 
+- [Getting started](docs/getting-started.md): the first start and your first
+  shelf
+- [The Home](docs/home.md): shelves, cards, quick search, side navigation,
+  screensaver and showcase
+- [Quick Access panel](docs/quick-access.md): the panel, the side column and
+  the client's own tabs
+- [Settings](docs/settings.md): every tab and what it holds
+- [The shelf editor](docs/shelf-editor.md): sources, look, decoration and
+  rules
+- [Profiles and backup](docs/profiles-and-backup.md): profiles, triggers,
+  snapshots, files, sharing and accounts
+- [Online features](docs/online.md): wishlist and store shelves, prices,
+  friends
+- [Alerts](docs/alerts.md): being told when a game enters a shelf
+- [Deck Shelves Rewind](docs/rewind.md): the story of your year
+- [Troubleshooting](docs/troubleshooting.md): notices, Safe Mode and recovery
+- [Developer tools](docs/developer-tools.md): the Developer tab
 - [Architecture](docs/architecture.md): how the plugin is put together, data
   flow, Home internals
 - [Filter system](docs/filters.md): conditions, groups, sorts, sources
@@ -305,7 +310,7 @@ earlier client builds.
 | macOS | ❌ Not supported (Decky does not run there) |
 
 The compatibility suite checks the build toolchain, the loader seam and the
-store rules, SteamOS 3.5–3.10 (including Gaming Mode), CSS Loader themes,
+plugin's metadata, SteamOS 3.5–3.10 (including Gaming Mode), CSS Loader themes,
 coexisting plugins, translations and the Python backend:
 
 ```bash
@@ -319,7 +324,7 @@ It needs bash; on Windows, use Git Bash or WSL.
 [![Issues](https://img.shields.io/github/issues/santojon/Deck-Shelves?color=%2344cc11)](https://github.com/santojon/Deck-Shelves/issues)
 
 Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md)
-covers setup, code style and how changes get released. Security problems go
+covers getting started, code style and how changes get released. Security problems go
 through [SECURITY.md](SECURITY.md), not public issues.
 
 ## License

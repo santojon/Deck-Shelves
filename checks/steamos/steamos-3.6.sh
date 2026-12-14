@@ -6,11 +6,11 @@ run_checks() {
   local pass=0
   local fail=0
 
-  if grep -qE 'SP_REACT|window\.' "$root/src/shims/react.ts" 2>/dev/null; then
+  if grep -q 'createClientReact' "$root/src/shims/react.ts" 2>/dev/null; then
     echo "  ✅ React shim uses GamepadUI shared React"
     ((pass++))
   else
-    echo "  ❌ React shim should use SP_REACT / window global"
+    echo "  ❌ React shim should bind the client's own React"
     ((fail++))
   fi
 
@@ -30,12 +30,12 @@ run_checks() {
     ((fail++))
   fi
 
-  # The Home's area is the only part that reaches the client's React DOM, read with a guard.
-  if ! grep -rl 'SP_REACTDOM' "$root/src/" 2>/dev/null | grep -qv '/src/ports/home/reserve\.ts$'; then
-    echo "  ✅ SP_REACTDOM read only by the Home's area"
+  # The client's React DOM comes bound with its React, never read from the page by the plugin.
+  if ! grep -rq 'SP_REACTDOM' "$root/src/" 2>/dev/null; then
+    echo "  ✅ SP_REACTDOM not read by the plugin"
     ((pass++))
   else
-    echo "  ⚠️  SP_REACTDOM read outside the Home's area"
+    echo "  ⚠️  SP_REACTDOM read by the plugin"
     ((fail++))
   fi
 

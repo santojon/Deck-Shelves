@@ -11,7 +11,7 @@ fi
 HOST="${1:-${DECK_HOST:-}}"
 USER_NAME="${2:-${DECK_USER:-deck}}"
 if [[ -z "$HOST" ]]; then
-  echo "Usage: pnpm run upload:deckzip <deck-host-or-ip> [deck-user]" >&2
+  echo "Usage: pnpm run deck:send:zip <deck-host-or-ip> [deck-user]" >&2
   exit 1
 fi
 
@@ -27,4 +27,4 @@ REMOTE_PATH="/home/${USER_NAME}/Downloads/${ZIP}"
 ssh "${USER_NAME}@${HOST}" "rm -f '${REMOTE_PATH}'"
 rsync -az "${ZIP}" "${USER_NAME}@${HOST}:${REMOTE_PATH}"
 
-echo "[upload:deckzip] Uploaded ${ZIP} to ${USER_NAME}@${HOST}:${REMOTE_PATH}"
+echo "[deck:send:zip] Uploaded ${ZIP} to ${USER_NAME}@${HOST}:${REMOTE_PATH}"

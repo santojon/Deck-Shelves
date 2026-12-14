@@ -3,15 +3,11 @@
 checks both, a scan for anything shaped like a secret or personal data among them.
 
 The root files, dist/, the backend and the contents of defaults/ at the plugin root, each Python
-file at its path in the tree (src/backend/), where the store's packer takes py_modules/ from the
-build instead. Beside the zip go its manifest (where each file comes from), its bill of materials
-(CycloneDX) and their SHA-256 sums.
+file at its path in the tree (src/backend/). Beside the zip go its manifest (where each file comes
+from), its bill of materials (CycloneDX) and their SHA-256 sums.
 
   package.py                 build the zip from an existing `pnpm run build`
-  package.py --verify [zip]  only check a zip, and against its manifest when one is beside it; add
-                             --store for one made by the store's packer, which leaves main.py
-                             non-executable and the backend in py_modules/
-  package.py --store         check the build as the store packs it, beside the zip made here
+  package.py --verify [zip]  only check a zip, and against its manifest when one is beside it
   package.py --backend       check that the repository's copies of the core's backend and the
                              data library's are the installed packages', byte for byte
   package.py --test          build a test zip beside the release one: the same files, its
@@ -43,8 +39,8 @@ BACKEND = [
     "deck_shelves_backend/methods.py", "deck_shelves_backend/sanitizer/settings-fields.json",
     "shelveslabs_data/__init__.py", "shelveslabs_data/methods.py",
 ]
-# Where the backend sits in the store's layout, and in ours: its path in the tree.
-STORE_BACKEND, OUR_BACKEND = "py_modules/", "src/backend/"
+# Where the backend sits in the package: its path in the tree.
+OUR_BACKEND = "src/backend/"
 BINARIES = (b"\x7fELF", b"MZ", b"\xcf\xfa\xed\xfe", b"\xca\xfe\xba\xbe")
 # What must never ship: a credential's shape (a private key, a code host's or the registry's token, a
 # cloud key, a chat token, the device's sudo password, a session's JWT) and personal data (a home folder on
@@ -100,14 +96,13 @@ def files_in(folder: Path, under: Path) -> list[tuple[str, Path]]:
     return [(p.relative_to(under).as_posix(), p) for p in found]
 
 
-def entries(store: bool) -> list[tuple[str, Path]]:
-    """What the store's packer takes from the build, by its path in the plugin's folder; ours takes
-    the backend the build copied into py_modules/ at its path in the tree."""
-    backend = STORE_BACKEND if store else OUR_BACKEND
+def entries() -> list[tuple[str, Path]]:
+    """What the package takes from the build, by its path in the plugin's folder: the backend the
+    build copied into py_modules/ goes at its path in the tree."""
     out = [(f, ROOT / f) for f in ROOT_FILES]
     out += [(p.name, p) for p in sorted(ROOT.glob("*.py")) if p.name != "main.py"]
     out += files_in(ROOT / "dist", ROOT)
-    out += [(backend + name, path) for name, path in files_in(ROOT / "py_modules", ROOT / "py_modules")]
+    out += [(OUR_BACKEND + name, path) for name, path in files_in(ROOT / "py_modules", ROOT / "py_modules")]
     return out + files_in(ROOT / "defaults", ROOT / "defaults")
 
 
@@ -117,12 +112,12 @@ def stamped(version: str) -> bytes:
     return package.replace(f'"version": "{VERSION}"'.encode(), f'"version": "{version}"'.encode(), 1)
 
 
-def write_zip(target: Path, store: bool, version: str = VERSION) -> None:
+def write_zip(target: Path, version: str = VERSION) -> None:
     target.unlink(missing_ok=True)
     with zipfile.ZipFile(target, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-        for name, path in entries(store):
+        for name, path in entries():
             info = zipfile.ZipInfo(f"{SLUG}/{name}")
-            info.external_attr = (0o644 if store or name != "main.py" else 0o755) << 16
+            info.external_attr = (0o755 if name == "main.py" else 0o644) << 16
             info.compress_type = zipfile.ZIP_DEFLATED
             zf.writestr(info, stamped(version) if name == "package.json" else path.read_bytes())
 
@@ -189,16 +184,15 @@ def check_manifest(zf: zipfile.ZipFile, top: str, names: set) -> list[str]:
     return errors
 
 
-def main_problems(zf: zipfile.ZipFile, top: str, store: bool) -> list[str]:
+def main_problems(zf: zipfile.ZipFile, top: str) -> list[str]:
     main = f"{top}/main.py"
-    if store or main not in zf.namelist():
+    if main not in zf.namelist():
         return []
     return [] if (zf.getinfo(main).external_attr >> 16) & 0o111 else ["main.py is not executable"]
 
 
-def file_problems(files: dict[str, bytes], store: bool = False) -> list[str]:
-    backend = STORE_BACKEND if store else OUR_BACKEND
-    required = REQUIRED + [backend + name for name in BACKEND]
+def file_problems(files: dict[str, bytes]) -> list[str]:
+    required = REQUIRED + [OUR_BACKEND + name for name in BACKEND]
     errors = [f"missing {rel}" for rel in required if rel not in files]
     if any(n.endswith(".map") for n in files):
         errors.append("the package carries sourcemaps (development build)")
@@ -265,15 +259,15 @@ def differs(entry: dict, base: Path, source: str | None, files: dict[str, bytes]
     return not found.is_file() or found.read_bytes() != files[entry["path"]]
 
 
-def verify(zip_path: Path, store: bool = False) -> int:
+def verify(zip_path: Path) -> int:
     # Said first: a package from another commit or another core differs from this tree everywhere.
     errors = provenance_problems(zip_path)
     with zipfile.ZipFile(zip_path) as zf:
         names = zf.namelist()
         top = names[0].split("/")[0] if names else ""
         files = contents(zf)
-        errors += layout_problems(names) + links_in(zf) + file_problems(files, store) + leak_problems(files)
-        errors += main_problems(zf, top, store)
+        errors += layout_problems(names) + links_in(zf) + file_problems(files) + leak_problems(files)
+        errors += main_problems(zf, top)
         errors += check_manifest(zf, top, set(names)) if "plugin.json" in files else []
     errors += composition_problems(zip_path, files)
     for e in errors:
@@ -299,22 +293,6 @@ def start_problems(zip_path: Path) -> list[str]:
     return [] if said == core else [f"the backend runs core {said}, the build took {core}"]
 
 
-def as_ours(name: str) -> str:
-    """A path of the store's layout at its place in ours."""
-    return OUR_BACKEND + name.removeprefix(STORE_BACKEND) if name.startswith(STORE_BACKEND) else name
-
-
-def store_problems(store_zip: Path) -> list[str]:
-    """The store's layout carries the same files with the same bytes as the zip made here, its
-    py_modules/ the backend ours carries in src/backend/."""
-    if not ZIP.is_file():
-        return [f"{ZIP.name} is missing: run `pnpm run package` first"]
-    with zipfile.ZipFile(store_zip) as theirs, zipfile.ZipFile(ZIP) as ours:
-        a = {as_ours(n): data for n, data in contents(theirs).items()}
-        b = contents(ours)
-    return [f"{n} differs between the store's layout and the package" for n in sorted(a.keys() | b.keys()) if a.get(n) != b.get(n)]
-
-
 def report(errors: list[str], done: str) -> int:
     for e in errors:
         print(f"[package] {e}", file=sys.stderr)
@@ -322,19 +300,6 @@ def report(errors: list[str], done: str) -> int:
         return 3
     print(f"[package] {done}")
     return 0
-
-
-def check_store() -> int:
-    problem = build_problem()
-    if problem:
-        return report([f"{problem}: run `pnpm run build` first"], "")
-    with tempfile.TemporaryDirectory() as folder:
-        store_zip = Path(folder) / f"{SLUG}.zip"
-        write_zip(store_zip, store=True)
-        if verify(store_zip, store=True):
-            return 3
-        errors = start_problems(store_zip) + store_problems(store_zip)
-    return report(errors, "The store's layout from the build starts and matches the package")
 
 
 def check_backend() -> int:
@@ -350,7 +315,7 @@ def make() -> int:
         return 2
     if check_backend():
         return 3
-    write_zip(ZIP, store=False)
+    write_zip(ZIP)
     write_release_files(ZIP)
     print(f"[package] Created installable archive: {ZIP.name}, with its manifest, bill of materials and sums")
     return verify(ZIP) or report(start_problems(ZIP), "The package's backend starts")
@@ -363,24 +328,23 @@ def make_test() -> int:
         return made
     version = f"{VERSION}-test.{datetime.now(timezone.utc):%Y%m%dT%H%MZ}"
     target = ROOT / f"{SLUG}-v{version}.zip"
-    write_zip(target, store=False, version=version)
+    write_zip(target, version=version)
     write_release_files(target)
     print(f"[package] Created the test archive: {target.name}, with its manifest, bill of materials and sums")
     return verify(target)
 
 
 def main(argv: list[str]) -> int:
-    command = {"--backend": check_backend, "--store": check_store, "--test": make_test}.get(argv[0] if argv else "")
+    command = {"--backend": check_backend, "--test": make_test}.get(argv[0] if argv else "")
     if command:
         return command()
     if argv[:1] != ["--verify"]:
         return make()
-    paths = [a for a in argv[1:] if a != "--store"]
-    zip_path = Path(paths[0]) if paths else ZIP
+    zip_path = Path(argv[1]) if argv[1:] else ZIP
     if not zip_path.is_file():
         print(f"[verify] {zip_path} not found", file=sys.stderr)
         return 2
-    return verify(zip_path, store="--store" in argv)
+    return verify(zip_path)
 
 
 if __name__ == "__main__":

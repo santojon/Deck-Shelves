@@ -19,7 +19,7 @@ import { BadgeRow, badgeSwitches, ShelfBadge } from "./badge";
 import { cacheGroups, shelfIds } from "./caches";
 import { Parties, SoftwareLines } from "./diagnostics";
 import { overviewItems, tourText } from "./docs";
-import { Experimental, restartPrompt } from "./experimental";
+import { Experimental } from "./experimental";
 import { badgesShown, seenIn } from "./parties";
 import { linesOf, readingsOf } from "./readings";
 import { reportOf } from "./report";
@@ -37,8 +37,6 @@ const LINKS: ScreensOptions["links"] = {
 export interface PlacesReach {
   /** The client's global object: the client's objects and the loader's are on it. */
   readonly scope: object;
-  /** The loader's UI library, for its own confirmation where the screen asks none. */
-  readonly library: unknown;
   readonly backend: BackendPort | undefined;
   /** The core in the bundle, and the one the backend runs. */
   readonly versions: () => BackendVersions;
@@ -61,19 +59,13 @@ export function editionScreens(reach: PlacesReach) {
     call: (method) => reach.backend?.call(method),
     versions: reach.versions,
   });
-  const askRestart = restartPrompt({ ...reach, steam: () => client.steam, texts });
   const badges = () => badgesShown(seen());
   let settings: () => Settings = () => undefined;
   let shownVersion = () => reach.version;
 
   const places: PanelPlaces = {
     experimental: (facade, rows) => (
-      <Experimental
-        facade={facade}
-        rows={rows}
-        texts={texts}
-        askRestart={askRestart}
-      />
+      <Experimental facade={facade} rows={rows} texts={texts} />
     ),
     afterCompatIcons: (facade, rows) => (
       <BadgeRow facade={facade} rows={rows} texts={texts} shown={badges} />
@@ -99,7 +91,7 @@ export function editionScreens(reach: PlacesReach) {
       beta: () => settings()?.betaChannelEnabled === true,
       client: () => readings.last()?.version,
     }),
-    caches: cacheGroups(reach.storage, { shelves: () => shelfIds(settings()) }),
+    caches: cacheGroups(reach.storage, { shelves: () => shelfIds(settings()), scope: reach.scope }),
     diagnosticLines: async () => linesOf(await readings.read()),
   };
 

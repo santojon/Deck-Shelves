@@ -7,6 +7,7 @@ import type { ReactElement } from "react";
 import { version } from "../package.json";
 import { GITHUB_RELEASES } from "./constants";
 import { editionScreens } from "./places";
+import { earlierImages } from "./places/earlier-images";
 import { tabsListed } from "./places/parties";
 import { bindings } from "./ports";
 import { instanceRecord } from "./ports/instances";
@@ -38,6 +39,13 @@ const fixtureBound = <T extends { ports: CoreBindings }>(made: T): T =>
 const releasesScope = (scope: Host) => (__QA_ON__ ? qaReleases(scope) : scope);
 const screensOptions = (options: ScreensOptions) => (__QA_ON__ ? qaScreens(options) : options);
 const fixtureStart = () => (__QA_ON__ ? qaStart() : {});
+// The earlier release's copies of the art go at the start; a test build changes nothing on disk.
+function letEarlierArtGo(scope: Host, log: Logger): void {
+  if (__QA_ON__) return;
+  void earlierImages(scope)
+    .clear()
+    .then((went) => went && log.info("the earlier release's kept art was let go"));
+}
 const fixtureLog = (log: Logger) => {
   if (__QA_ON__) qaLog(log);
 };
@@ -56,7 +64,6 @@ export function startEdition(loader: Loader, scope: Host = globalThis): LoaderPl
   start.stage("the bindings were made");
   const shown = editionScreens({
     scope,
-    library: loader.lent.library,
     backend: bound.ports.backend,
     versions: bound.versions,
     locale: bound.ports.environment?.locale,
@@ -93,9 +100,10 @@ export function startEdition(loader: Loader, scope: Host = globalThis): LoaderPl
     screens: screens(screensOptions(shown.options)),
     ...fixtureStart(),
   });
-  start.into(core.log.logger());
+  start.into(core.log.logger(), core.logger);
   start.stage("the core started");
   fixtureLog(log);
+  letEarlierArtGo(scope, log);
   const unentered = enteredOnceRead(core.features?.store, backend, version, (said) => {
     core.version.refine(said);
     record.refine(said);

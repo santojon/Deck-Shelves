@@ -9,7 +9,7 @@ MAX_LINES = 1000
 # deck_shelves_backend and shelveslabs_data are the core's backend and the data library's, copied
 # into src/backend/ and checked in their packages.
 EXCLUDE_DIRS = {
-    "__pycache__", ".deploy", "build", "dist", "node_modules", ".venv", "deck_shelves_backend", "shelveslabs_data",
+    "__pycache__", ".send", "build", "dist", "node_modules", ".venv", "deck_shelves_backend", "shelveslabs_data",
 }
 
 
