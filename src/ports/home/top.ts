@@ -6,9 +6,9 @@ import { guarded } from "../shape";
 import { drawer } from "./area";
 import { headerRoom, OWN_BLOCK } from "./blocks";
 import { ownRootIn, portalIn } from "./reserve";
+import { alone, homeRoot } from "./roots";
 
 const TOP_ID = "deck-shelves-home-top";
-const TOP_STYLE = "width:100%;display:block;position:relative;z-index:0;margin:0;padding:0;";
 const REFUSED = "The Home did not take the plugin's block.";
 
 export interface TopOptions {
@@ -34,17 +34,9 @@ interface Top {
 }
 
 function rootFor(page: Document): HTMLElement {
-  const root = page.createElement("div");
-  root.id = TOP_ID;
+  const root = homeRoot(page, TOP_ID);
   root.setAttribute(OWN_BLOCK, "top");
-  root.style.cssText = TOP_STYLE;
   return root;
-}
-
-// A block left by a copy that ended without taking it out would show a second, dead one.
-function alone(page: Document, root: HTMLElement): void {
-  const others = Array.from(page.querySelectorAll(`#${TOP_ID}`)).filter((el) => el !== root);
-  for (const other of others) other.remove();
 }
 
 // The block's content comes and goes on its own, as the core draws it: a change of its size asks
@@ -133,7 +125,8 @@ export function topBlock(o: TopOptions, log: Logger) {
       t.shown = true;
       o.changed();
     },
-    /** Whether the block has something drawn now; read before the area's pass writes anything. */
+    /** Whether the block has something drawn now: its height, read before the area writes to the
+     *  Home, so the read lays nothing out again. */
     drawn: () => !!t.root?.isConnected && t.root.offsetHeight > 0,
     /** Puts the block right before `next`, leaving the header's room above it while it is drawn. */
     place: (next: HTMLElement, drawn: boolean) => place(t, next, drawn),

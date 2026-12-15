@@ -14,6 +14,7 @@ import { type HomeFocus, homeFocus, type Reach } from "./focus";
 import { buttonsOf, type HomeOverlays, homeOverlays, type Stage } from "./overlay";
 import { type Labels, labelsOf, sitsAt, type Spot, spotIn } from "./place";
 import { ownRootIn, portalIn } from "./reserve";
+import { alone, homeRoot } from "./roots";
 import { type ThemeMarks, themeMarks } from "./themes";
 import { appsIn, tileIn } from "./tiles";
 import { type TopBlock, topBlock } from "./top";
@@ -81,27 +82,12 @@ interface Area {
 }
 
 const ROOT_ID = "deck-shelves-home-root";
-// A row of its own, as wide as the Home, above nothing of the client's.
-const ROOT_STYLE = "width:100%;display:block;position:relative;z-index:0;margin:0;padding:0;";
 // The client takes a few frames to build its Home again; the area's cards stay for that long.
 const KEPT_MS = 600;
 // A client that is still starting has no window yet: it is looked for again for about a minute,
 // each wait twice the one before.
 const FIRST_TRY = { left: 7, ms: 500 };
 const REFUSED = "The Home did not take the plugin's area.";
-
-function rootFor(page: Document): HTMLElement {
-  const root = page.createElement("div");
-  root.id = ROOT_ID;
-  root.style.cssText = ROOT_STYLE;
-  return root;
-}
-
-// A root left by a copy that ended without taking it out would show a second, dead area.
-function alone(page: Document, root: HTMLElement): void {
-  const others = Array.from(page.querySelectorAll(`#${ROOT_ID}`)).filter((el) => el !== root);
-  for (const other of others) other.remove();
-}
 
 function listen(view: Window, name: string, run: () => void): () => void {
   view.addEventListener(name, run);
@@ -258,7 +244,7 @@ function taken(a: Area, root: HTMLElement, spot: Spot | undefined): void {
 
 function arrive(a: Area, spot: Spot): void {
   const page = spot.parent.ownerDocument;
-  const root = a.root ?? rootFor(page);
+  const root = a.root ?? homeRoot(page, ROOT_ID);
   a.root = root;
   a.port.focus.follow(root);
   a.port.blocks.sweep(page);
