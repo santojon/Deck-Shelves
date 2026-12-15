@@ -21,9 +21,10 @@ const FULL_LIBRARY = {
 };
 
 describe("the loader's library as a source", () => {
-  it("lends only the client's menu and its modal opener, never a focus member", () => {
+  it("lends its focus target, its button table, its menu and its modal opener", () => {
     const port = libraryComponents(FULL_LIBRARY);
-    expect(Object.keys(port)).toEqual(["choice", "dialogs"]);
+    expect(port.focus).toEqual({ FocusTarget: Row, buttonCodes: { OK: 1 } });
+    expect(Object.keys(port)).toEqual(["focus", "choice", "dialogs"]);
     expect(port.choice).toEqual({ openMenu: expect.any(Function), ActionMenu: Row, ActionMenuItem: Row });
     expect(Object.keys(port.dialogs ?? {})).toEqual(["open"]);
   });
@@ -43,6 +44,8 @@ describe("the loader's library as a source", () => {
   });
 
   it("leaves out a member the library lacks or holds as something else", () => {
+    const port = libraryComponents({ ...FULL_LIBRARY, GamepadButton: undefined, Focusable: "row" });
+    expect(port.focus).toEqual({ FocusTarget: undefined, buttonCodes: undefined });
     expect(libraryComponents(null).choice?.openMenu).toBeUndefined();
     expect(libraryComponents({ ...FULL_LIBRARY, showModal: "modal" }).dialogs?.open).toBeUndefined();
     expect(libraryComponents({ ...FULL_LIBRARY, Menu: undefined }).choice?.ActionMenu).toBeUndefined();
@@ -57,6 +60,13 @@ describe("the UI port", () => {
     const lent = fixed({ focus: { FocusTarget: Other, buttonCodes: { OK: 1 } } });
     const { focus } = componentsOf(uiPort({}, [own, mounted, lent], quietLog).port);
     expect(focus).toEqual({ FocusTarget: Row, moveTo, buttonCodes: { OK: 1 } });
+  });
+
+  it("uses the library's focus members while the client's are absent", () => {
+    const empty = fixed({});
+    const lent = fixed(libraryComponents({ ...FULL_LIBRARY, Focusable: Other }));
+    const { focus } = componentsOf(uiPort({}, [empty, lent], quietLog).port);
+    expect(focus).toEqual({ FocusTarget: Other, moveTo: undefined, buttonCodes: { OK: 1 } });
   });
 
   it("gives the focus family, the menu and the modal opener alone: dialogs and rows are the UI library's own", () => {
