@@ -23,6 +23,12 @@ describe("the notifications", () => {
     expect((toasts[0] as { logo: unknown }).logo).toBeTruthy();
   });
 
+  it("send the toast's own picture in place of the logo, as for the Rewind's new edition", () => {
+    const { from, toasts } = sources();
+    notificationsPort(from, quietLog).toast({ ...TOAST, kind: "rewind", picture: "picture" });
+    expect(toasts[0]).toMatchObject({ logo: "picture" });
+  });
+
   it("send the loader a toast's icon and action", () => {
     const { from, toasts } = sources();
     const onActivate = () => {};

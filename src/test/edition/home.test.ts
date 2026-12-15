@@ -419,6 +419,104 @@ describe("the client's blocks the core hides", () => {
   });
 });
 
+const TOP_ID = "deck-shelves-home-top";
+const topContent = () => createElement("div", { className: "rewind" }, "rewind");
+
+/** An area and the block above it, mounted as the core does, both marked ready. */
+async function topped(given: Given = {}) {
+  const b = bound(given);
+  const handle = b.port.mount(content, vi.fn());
+  const top = b.port.mountTop?.(topContent, vi.fn());
+  top?.ready();
+  const tree = await loaderTree(b.loader.components);
+  stops.push(tree.leave);
+  await act(async () => handle.ready());
+  return { ...b, handle, top, block: () => b.home.page.getElementById(TOP_ID) };
+}
+
+// The block draws something: jsdom lays nothing out, so it is given a height.
+async function drawing(b: Awaited<ReturnType<typeof topped>>) {
+  sized(b.block() as HTMLElement, { width: 800, height: 120 });
+  b.home.box.append(b.home.page.createElement("section"));
+  await b.home.frame();
+}
+
+describe("the block above the recents", () => {
+  it("is put right before the recents row's block, beside it, once the area is", async () => {
+    const b = bound();
+    const handle = b.port.mount(content, vi.fn());
+    b.port.mountTop?.(topContent, vi.fn()).ready();
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    expect(b.home.page.getElementById(TOP_ID)).toBeNull();
+    await act(async () => handle.ready());
+    const block = b.home.page.getElementById(TOP_ID);
+    expect(block?.nextElementSibling).toBe(b.home.recents);
+    expect(block?.getAttribute("data-ds-own")).toBe("top");
+    expect(block?.textContent).toBe("rewind");
+    expect(b.loader.components.has("DeckShelvesHomeTop")).toBe(true);
+  });
+
+  it("stays out of the hidden recents block, the area keeping the room while empty", async () => {
+    const b = await topped();
+    b.port.hideNative?.("recents");
+    const block = b.block() as HTMLElement;
+    expect(b.home.recents.style.display).toBe("none");
+    expect(block.nextElementSibling).toBe(b.home.recents);
+    expect(b.home.recents.contains(block)).toBe(false);
+    expect(block.style.marginTop).toBe("");
+    expect(b.home.root()?.style.marginTop).toBe("56px");
+  });
+
+  it("takes the header's room from the area while it draws something", async () => {
+    const b = await topped();
+    const show = b.port.hideNative?.("recents");
+    await drawing(b);
+    expect(b.block()?.style.marginTop).toBe("56px");
+    expect(b.home.root()?.style.marginTop).toBe("");
+    show?.();
+    expect(b.block()?.style.marginTop).toBe("56px");
+  });
+
+  it("leaves no room while it draws nothing and the recents show", async () => {
+    const b = await topped();
+    expect(b.block()?.style.marginTop).toBe("");
+    expect(b.home.root()?.style.marginTop).toBe("");
+  });
+
+  it("goes back before the recents row of the Home the client builds anew", async () => {
+    const b = await topped();
+    b.home.leave();
+    await b.home.frame();
+    b.home.build();
+    await b.home.frame();
+    expect(b.block()?.nextElementSibling).toBe(b.home.recents);
+    expect(b.home.root()?.previousElementSibling).toBe(b.home.recents);
+  });
+
+  it("goes before the area on a Home whose row is unknown, never taken for the row", async () => {
+    const home = fakeHome({ label: "grid" });
+    home.grid.removeAttribute("role");
+    const b = await topped({ home });
+    expect(b.block()?.nextElementSibling).toBe(b.home.root());
+    home.box.classList.add("BigArtMode");
+    b.port.hideNative?.("recents");
+    expect(home.recents.style.display).toBe("none");
+    expect(b.block()?.style.display).toBe("block");
+    expect(b.block()?.nextElementSibling).toBe(home.recents);
+  });
+
+  it("leaves with its component when removed, and the area takes the room back", async () => {
+    const b = await topped();
+    b.port.hideNative?.("recents");
+    await drawing(b);
+    await act(async () => b.top?.remove());
+    expect(b.block()).toBeNull();
+    expect(b.loader.components.has("DeckShelvesHomeTop")).toBe(false);
+    expect(b.home.root()?.style.marginTop).toBe("56px");
+  });
+});
+
 describe("what draws the area", () => {
   it("is the plugin's own root where the loader takes no component", async () => {
     const b = bound({ routerHook: {} });

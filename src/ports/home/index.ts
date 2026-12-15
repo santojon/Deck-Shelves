@@ -1,6 +1,6 @@
-// The plugin's area on the client's Home: put after the recents row once the core marks it ready
-// and kept there while the client builds its Home again, with the client's blocks the core hides,
-// the look of the client's own cards and the marks of the themes that style the Home.
+// The plugin's area on the client's Home, after the recents row once the core marks it ready and
+// kept there as the client builds its Home again; with it, the core's block above the recents, the
+// blocks it hides, the look of the client's cards and the marks of the themes that style the Home.
 import type { HomePort, Logger } from "@deck-shelves/core";
 import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
@@ -16,6 +16,7 @@ import { type Labels, labelsOf, sitsAt, type Spot, spotIn } from "./place";
 import { ownRootIn, portalIn } from "./reserve";
 import { type ThemeMarks, themeMarks } from "./themes";
 import { appsIn, tileIn } from "./tiles";
+import { type TopBlock, topBlock } from "./top";
 
 export interface HomeSources {
   readonly client: Client;
@@ -46,6 +47,8 @@ interface Parts {
   readonly marks: ThemeMarks;
   readonly focus: HomeFocus;
   readonly overlays: HomeOverlays;
+  /** The block above the recents, while the core has one mounted. */
+  top: TopBlock | undefined;
   rebuilt(): void;
 }
 
@@ -204,13 +207,21 @@ function observe(a: Area, root: HTMLElement, row: HTMLElement | undefined): void
   if (row) a.changed.observe(row, { childList: true, subtree: true });
 }
 
-// The cards are read with the row in the layout: before it is hidden, the first time.
+// The block above goes right before the recents row's block, or before the area on a Home
+// without one.
+const above = (root: HTMLElement, recents: HTMLElement | undefined) =>
+  recents?.parentElement === root.parentElement ? recents : root;
+
+// The cards are read with the row in the layout: before it is hidden, the first time. So is the
+// block above, before anything is written.
 function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
-  const { blocks, cards } = a.port;
+  const { blocks, cards, top } = a.port;
+  const drawn = top?.drawn() ?? false;
   const recents = recentsBeside(root, spot, a.recents);
   a.recents = recents;
   if (a.unread) a.unread = !blocks.laidOut(recents, () => cards.read(recents));
-  blocks.apply(root, recents);
+  blocks.apply(root, recents, drawn);
+  top?.place(above(root, recents), drawn);
   observe(a, root, a.unread ? recents : undefined);
 }
 
@@ -221,7 +232,10 @@ function lost(a: Area): void {
   a.recents = undefined;
   a.port.marks.off();
   a.port.blocks.release(a.root);
-  a.kept = setTimeout(() => a.draws.into(undefined), KEPT_MS);
+  a.kept = setTimeout(() => {
+    a.draws.into(undefined);
+    a.port.top?.leave();
+  }, KEPT_MS);
   // Last: whoever hears the overlay close may remove the area.
   a.port.overlays.left();
 }
@@ -334,6 +348,7 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
     changed: new MutationObserver(() => soon(a)),
     draws: drawer(
       {
+        name: "DeckShelvesHome",
         routerHook: from.routerHook,
         portal: portalIn(),
         rootIn: ownRootIn,
@@ -412,9 +427,11 @@ export function homePort(from: HomeSources, log: Logger) {
     marks: themeMarks(from.library, log),
     focus,
     overlays,
+    top: undefined,
     rebuilt: () => rebuilt.tell(),
   };
-  // The core asks for a block to go or come back while its area is drawn.
+  // The core asks for a block to go or come back, or its block above changed, while its area is
+  // drawn.
   const again = () => {
     if (area) check(area);
   };
@@ -425,6 +442,20 @@ export function homePort(from: HomeSources, log: Logger) {
       const made = areaOf(kept, content, failed);
       area = made;
       return { ready: () => ready(made), remove: () => remove(made) };
+    },
+    mountTop(content, failed) {
+      kept.top?.remove();
+      const made = topBlock({ routerHook: from.routerHook, content, failed, changed: again }, log);
+      kept.top = made;
+      return {
+        ready: () => made.ready(),
+        remove() {
+          made.remove();
+          if (kept.top !== made) return;
+          kept.top = undefined;
+          again();
+        },
+      };
     },
     hideNative(block) {
       kept.blocks.want(block);
@@ -451,6 +482,7 @@ export function homePort(from: HomeSources, log: Logger) {
       focus.stop();
       cards.stop();
       if (area) remove(area);
+      kept.top?.remove();
       kept.marks.stop();
     },
   };

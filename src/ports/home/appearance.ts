@@ -28,7 +28,7 @@ const TALLER = 20;
 const SAME = 4;
 const AREA = "#deck-shelves-home-root";
 // The plugin's own cards carry the client's card class too, wherever they are drawn.
-const OWN = `${AREA}, [data-sh-plugin], .ds-card`;
+const OWN = `${AREA}, [data-ds-own], [data-sh-plugin], .ds-card`;
 
 // The card's own name, among the names of a library item.
 const CARD_CLASS = ["libraryItem", "LibraryItemBox"] as const;

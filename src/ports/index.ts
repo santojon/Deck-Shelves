@@ -43,7 +43,7 @@ import { tabSectionsPort } from "./tab-sections";
 import { type ComponentSource, libraryComponents, uiPort } from "./ui";
 
 /** The ports version these bindings are written for. */
-export const PORTS_VERSION = "2.6.0";
+export const PORTS_VERSION = "2.8.0";
 
 const DESKTOP = new Set(["windows", "macos"]);
 

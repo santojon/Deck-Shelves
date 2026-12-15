@@ -84,7 +84,8 @@ src/
 │   ├── loader.ts       the loader as the bindings see it: UI library, toaster, router hook, call
 │   ├── shape.ts        guards for values of unknown shape, and guarded calls
 │   ├── library/        apps, collections, art, descriptions, friends, folders, screenshots
-│   ├── home/           the area on the Home, the client's blocks it hides, the cards' look, themes
+│   ├── home/           the area and the block above the recents, the client's blocks it hides,
+│   │                   the cards' look, themes
 │   ├── recents/        the first shelf in the client's recents row
 │   ├── app-menu/       the core's entries in the client's game menu
 │   ├── sidecar/        the column beside the Quick Access panel
@@ -141,7 +142,7 @@ diagnostics.
 | UI | the client's React and the client's own mounted components, with the loader's UI library for the client's menu and modal stack |
 | Quick Access | the plugin's panel in the loader's list, and the plugin's own tab when that option is on |
 | Pages | pages under `/deck-shelves/` through the loader's router hook |
-| Notifications | the loader's toasts, with the plugin's logo |
+| Notifications | the loader's toasts, with the toast's own picture or the plugin's logo |
 | Backend | the loader's call to the Python backend, held until the backend runs the same core as the bundle |
 | Storage | the renderer's storage, under a prefix of its own |
 | Library | the client's apps, collections, art, descriptions, friends, screenshots and recent games, and the library folders and shortcut tags from the backend |
@@ -198,6 +199,13 @@ its Home again. From that area the plugin:
   adds one stylesheet that carries each theme's look over to the core's rows
   and cards;
 - holds the layer over the Home where the core's search and shelf list open.
+
+The core's block for the top of the Home, the Rewind card in its season, goes
+into a second root, `#deck-shelves-home-top`, right before the block of the
+client's recents row and never inside it, so it stays when that row is hidden.
+On a Home without the row it goes right before the area. It is on the Home
+while the area is and goes back with it. While it draws something, it leaves
+the room for the client's header that the hidden row leaves otherwise.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first
 shelf's games in the client's own recents row instead.

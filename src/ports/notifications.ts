@@ -22,12 +22,12 @@ export const consoleLog = (debug: boolean): Logger => ({
   error: (message, fields) => console.error(...line(message, fields)),
 });
 
-// The plugin's logo beside every toast, and the kind's icon beside its title.
+// The toast's own picture beside it, else the plugin's logo, and the kind's icon beside its title.
 const shownAs = (toast: Toast) => ({
   title: toast.title,
   body: toast.body,
   duration: toast.durationMs,
-  logo: createElement(DeckShelvesLogo),
+  logo: toast.picture ?? createElement(DeckShelvesLogo),
   icon: toast.icon,
   onClick: toast.onActivate,
 });

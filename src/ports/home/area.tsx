@@ -6,7 +6,6 @@ import { Component, type ReactNode, useEffect, useState, useSyncExternalStore } 
 import { guarded, methodOf } from "../shape";
 import { type Shared, shared } from "../shared";
 
-const NAME = "DeckShelvesHome";
 // How long the loader has to draw its component once the area has a root to draw in.
 const RESERVE_AFTER_MS = 8_000;
 const NO_WAY = "The client gave no way to draw on the Home.";
@@ -22,6 +21,8 @@ export interface Cover {
 }
 
 export interface DrawerOptions {
+  /** The name the loader knows the component by, one per drawer. */
+  readonly name: string;
   /** The loader's router hook, which draws a component in the client's own tree. */
   readonly routerHook: unknown;
   /** The client's call that carries a tree into another element; undefined without it. */
@@ -257,7 +258,7 @@ function register(d: Drawing, tree: ReactNode): boolean {
   if (!add || !d.o.portal) return false;
   const bridge = bridgeOf(d, tree, d.o.portal);
   const done = guarded(d.log, "the loader took no component for the Home", () => {
-    add(NAME, bridge);
+    add(d.o.name, bridge);
     return true;
   });
   return done === true;
@@ -302,7 +303,7 @@ export function drawer(o: DrawerOptions, log: Logger) {
       d.over = true;
       sync(d);
       guarded(log, "the loader kept the Home's component", () =>
-        methodOf(o.routerHook, "removeGlobalComponent")?.(NAME),
+        methodOf(o.routerHook, "removeGlobalComponent")?.(o.name),
       );
     },
   };

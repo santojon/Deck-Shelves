@@ -6,7 +6,11 @@ import { marked, markedText } from "../../client/focus";
 import type { Spot } from "./place";
 
 const MARK = "data-ds-hidden";
-// The recents block clears the client's header; with it gone the area leaves that room itself.
+/** The mark on a block of the plugin's own beside the area, never taken for one of the client's. */
+export const OWN_BLOCK = "data-ds-own";
+// The recents block clears the client's header. The block the plugin draws above it leaves that
+// room itself, and so does the area while nothing of the plugin's is above it and the recents
+// block is gone.
 const HEADER_ROOM = "56px";
 const STYLE = { attributes: true, attributeFilter: ["style"] };
 const MARKS = {
@@ -27,10 +31,11 @@ const styled = (el: Element | null | undefined): el is HTMLElement => !!el && "s
 /** Whether the client lays its Home out with one large piece of art. */
 export const largeArt = (page: Document) => page.querySelector(".BigArtMode") !== null;
 
-// Without the row's label, the block right before the area is the row's when it holds a grid, and
-// in the client's large-art layout, whose single game carries no label at all.
+// Without the row's label, the block right before the area, past the plugin's own, is the row's
+// when it holds a grid, and in the client's large-art layout, whose single game carries no label.
 function before(root: HTMLElement): HTMLElement | undefined {
-  const block = root.previousElementSibling;
+  let block = root.previousElementSibling;
+  while (block?.hasAttribute(OWN_BLOCK)) block = block.previousElementSibling;
   if (!styled(block)) return undefined;
   const known = block.querySelector('[role="grid"]') !== null || largeArt(root.ownerDocument);
   return known ? block : undefined;
@@ -70,7 +75,8 @@ function cover(block: HTMLElement): void {
   if (block.style.display !== "none") block.style.setProperty("display", "none", "important");
 }
 
-function room(root: HTMLElement, clear: boolean): void {
+/** Leaves the header's room above the element, or takes it away. */
+export function headerRoom(root: HTMLElement, clear: boolean): void {
   if (clear) root.style.setProperty("margin-top", HEADER_ROOM, "important");
   else root.style.removeProperty("margin-top");
 }
@@ -135,13 +141,16 @@ export function hiddenBlocks(entered: () => void = () => {}) {
     want: (block: HomeBlock) => void wanted.add(block),
     unwant: (block: HomeBlock) => void wanted.delete(block),
 
-    /** Hides what is wanted beside the root, and shows what was hidden and is not it any more. */
-    apply(root: HTMLElement, recents: HTMLElement | undefined): void {
+    /**
+     * Hides what is wanted beside the root, and shows what was hidden and is not it any more;
+     * `above` tells that a block of the plugin's above the recents leaves the header's room.
+     */
+    apply(root: HTMLElement, recents: HTMLElement | undefined, above = false): void {
       const now = targets(wanted, root, recents);
       const gone = Array.from(hidden.keys()).filter((block) => !now.has(block));
       for (const block of gone) show(hidden, block);
       for (const [block, name] of now) hide(hidden, block, name);
-      room(root, Array.from(now.values()).includes("recents"));
+      headerRoom(root, !above && Array.from(now.values()).includes("recents"));
       follow();
     },
 
@@ -164,7 +173,7 @@ export function hiddenBlocks(entered: () => void = () => {}) {
     release(root: HTMLElement | undefined): void {
       for (const block of Array.from(hidden.keys())) show(hidden, block);
       follow();
-      if (root) room(root, false);
+      if (root) headerRoom(root, false);
     },
 
     /** Shows the blocks a copy that ended without showing them left hidden. */
