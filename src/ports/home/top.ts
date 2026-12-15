@@ -14,7 +14,7 @@ const REFUSED = "The Home did not take the plugin's block.";
 export interface TopOptions {
   /** The loader's router hook, which draws a component in the client's own tree. */
   readonly routerHook: unknown;
-  /** The loader's UI library, whose module lookup can find the client's `createRoot`. */
+  /** The loader's UI library, which gives the client's `createRoot`. */
   readonly library: unknown;
   readonly content: () => unknown;
   readonly failed: (detail: string) => void;

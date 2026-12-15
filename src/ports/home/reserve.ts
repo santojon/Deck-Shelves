@@ -1,6 +1,6 @@
 // The Home's area and the tab sections draw through the client's React DOM bound at the start: a
-// root of their own where that React DOM makes roots, else a root from the `createRoot` the
-// loader's library finds by name, else a portal from a tree already on screen.
+// root of their own where that React DOM makes roots, else a root from the client's `createRoot`
+// that the loader's library gives, else a portal from a tree already on screen.
 import { createHostRoot, createPortal } from "@shelveslabs/ui/host-react";
 import { tried } from "../../client/values";
 import { methodOf } from "../shape";

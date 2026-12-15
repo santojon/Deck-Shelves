@@ -13,7 +13,7 @@ not a claim of endorsement or affiliation.
 - **[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)** — the homebrew plugin platform Deck
   Shelves is built for. The plugin uses the loader's API and UI library, read
   when the plugin loads, for its Python↔frontend bridge, menus, dialogs, routing
-  and toasts. Where the plugin's own way gives nothing, it also stands in for
+  and toasts. Where the plugin's own way gives nothing, the loader stands in for
   navigation, the focus target and the controller's button table, the class names
   of the client's cards and rows, the client's `createRoot` for the Home's area
   and the tab sections, and the file picker. All of it goes through one

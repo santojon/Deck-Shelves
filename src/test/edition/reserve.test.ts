@@ -10,7 +10,7 @@ vi.mock("@shelveslabs/ui/host-react", async (original) => ({
   createHostRoot: () => bound.made,
 }));
 
-// A loader's library whose module lookup answers the module that exports `createRoot`.
+// A loader's library that gives the module exporting `createRoot`.
 function libraryWith(createRoot: (host: Element) => object) {
   const module = { createRoot };
   return {

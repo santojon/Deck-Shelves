@@ -175,20 +175,21 @@ hook for its pages and for the Home area, the modal stack its dialogs open on,
 the client's menu its dropdowns and row menus open, and the toaster for its
 toasts. Everything else comes first from the plugin, the UI library and what the
 client itself has mounted: navigation, the focus target and the table of button
-codes, and the class names of the client's cards and rows. The file picker is
-the core's own, over the backend's folder listing. The loader stands in for each
-of those only where ours gives nothing: its navigation where the client's window
-offers no move, its focus target and button table while the client has none
-mounted, its class lookup for the names the client's sheets do not hold, its
-module lookup for the client's `createRoot` where the bound React DOM makes no
-roots, and its picker where the backend lists no folders. The loader's library also gives the
-game menu's class and separator, its entry and submenu until the client has
-shown a game menu, and the class tables the theme marks read. The seam looks up
-what the loader provides when the plugin loads; nothing of the loader is
-bundled. The plugin works on the client builds that load the client's code as ES
-modules, under the loader's 4 line. React is the client's own: `react` and its
-JSX runtime resolve to the UI library's stand-ins, which `src/shims/react.ts`
-binds to the client's React before anything draws. The bundle carries no copy of
+codes, the class names of the client's cards and rows, and the roots the Home's
+area and the tab sections draw in. The file picker is the core's own, over the
+backend's folder listing. The loader stands in for each of those only where ours
+gives nothing: its navigation where the client's window offers no move, its
+focus target and button table while the client has none mounted, its class
+lookup for the names the client's sheets do not hold, the client's `createRoot`
+where the bound React DOM makes no roots, and its picker where the backend lists
+no folders. The loader's library also gives the game
+menu's class and separator, its entry and submenu until the client has shown a
+game menu, and the class tables the theme marks read. The seam looks up what the
+loader provides when the plugin loads; nothing of the loader is bundled. The
+plugin works on the client builds that load the client's code as ES modules,
+under the loader's 4 line. React is the client's own: `react` and its JSX
+runtime resolve to the UI library's stand-ins, which `src/shims/react.ts` binds
+to the client's React before anything draws. The bundle carries no copy of
 React, and a check fails the build if one ever gets in.
 
 ## The Home

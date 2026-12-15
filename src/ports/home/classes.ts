@@ -1,5 +1,5 @@
 // The names the client in use gives its classes: the class reader of `@open-gaming-tools/steam`
-// gives the card's and the row's, and the loader's library the ones the reader has not found. The
+// gives the card's and the row's, and the loader's library the ones the reader does not give. The
 // plugin keeps none of them.
 import { type ClassGroupName, type ClientClasses, createClientClasses } from "@open-gaming-tools/steam";
 import { textOf, tried } from "../../client/values";
