@@ -7,7 +7,6 @@ import {
   type ShContextValue,
   type ShDirection,
   ShContextBridge,
-  ShFocusable,
   ShSidecarColumn,
   ShSidecarPanel,
   ShSidecarTabs,
@@ -49,14 +48,6 @@ const PLUGIN_ID = "io.github.shelveslabs.deck-shelves";
 // The first control of the body, where the focus goes when the column opens.
 const FIRST = ".Focusable, [tabindex]";
 
-// The stop group around the side panel, which ends the vertical moves at the column's edges.
-const FRAME = "ds-sidecar-frame";
-
-/** The rules the column adds to the panel's page: its root and frame fill the room it is given,
- *  and its body keeps the panel's side inset. */
-export const COLUMN_RULE = `.${ROOT}, .${FRAME} { height: 100%; }
-.${ROOT} .sh-sidecar__body { padding-inline: var(--sh-pad-x); }`;
-
 function takeFirst(body: Element): boolean {
   const first = body.querySelector(FIRST);
   return first !== null && take(first);
@@ -74,22 +65,16 @@ function enterBody(body: HTMLElement): () => void {
   return () => later.disconnect();
 }
 
-// The body is a stop group of its own, laid out top to bottom, so the D-pad moves between its
-// rows: the side panel's frame lays out nothing, and a move it cannot place ends in the panel's.
 function Body({ tab, log }: { tab: SidecarTab | undefined; log: View["log"] }) {
-  const body = useRef<HTMLElement>(null);
+  const body = useRef<HTMLDivElement>(null);
   useEffect(() => (body.current ? enterBody(body.current) : undefined), []);
   const failed = (detail: string) => log.warn("the column's tab failed", { detail });
   return (
-    <ShFocusable flow="vertical" elementRef={body}>
+    <div ref={body}>
       <Guard failed={failed}>{tab ? (tab.content() as ReactNode) : null}</Guard>
-    </ShFocusable>
+    </div>
   );
 }
-
-// A vertical move past the column's first or last stop ends there: the client's navigation would
-// go on to scroll the panel behind the column to its start or end.
-const EDGES = { onMoveUp: () => true, onMoveDown: () => true };
 
 const LEFT: readonly ShDirection[] = ["left"];
 const NONE: readonly ShDirection[] = [];
@@ -132,21 +117,20 @@ export function ColumnView({ view, page }: { view: View; page: Document }) {
         focusIn={false}
         className={ROOT}
       >
-        <ShFocusable className={FRAME} flow="vertical" {...EDGES}>
-          <ShSidecarPanel
-            tabs={
-              <ShSidecarTabs
-                tabs={bar}
-                active={open?.id ?? ""}
-                onChange={choose}
-                onBack={column.close}
-                backLabel={backLabel ?? ""}
-              />
-            }
-          >
-            <Body key={open?.id} tab={open} log={view.log} />
-          </ShSidecarPanel>
-        </ShFocusable>
+        <ShSidecarPanel
+          inset
+          tabs={
+            <ShSidecarTabs
+              tabs={bar}
+              active={open?.id ?? ""}
+              onChange={choose}
+              onBack={column.close}
+              backLabel={backLabel ?? ""}
+            />
+          }
+        >
+          <Body key={open?.id} tab={open} log={view.log} />
+        </ShSidecarPanel>
       </ShSidecarColumn>
     </ShContextBridge>
   );

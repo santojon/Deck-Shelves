@@ -8,12 +8,12 @@ import {
   type SpaceOpening,
   createQuickAccessSpace,
 } from "@open-gaming-tools/steam";
-import type { HostUiPort, ShColumnArea, ShColumnSpace } from "@shelveslabs/ui";
+import type { HostUiPort } from "@shelveslabs/ui";
 import { useEffect, useSyncExternalStore } from "react";
 import { focusedIn, take } from "../../client/focus";
 import { memberOf } from "../shape";
 import { shared } from "../shared";
-import { COLUMN_RULE, type Column, ColumnView, type Opened, ROOT, type View } from "./column";
+import { type Column, ColumnView, type Opened, ROOT, type View } from "./column";
 import { type Gesture, openGesture, padCodes } from "./gestures";
 import { LIST_RULE, listInPanel } from "./lists";
 
@@ -34,11 +34,6 @@ export interface SidecarOptions {
   /** The room beside the panel; by default the client's, over the places reader. */
   readonly space?: QuickAccessSpace;
 }
-
-const RULES = `${COLUMN_RULE}\n${LIST_RULE}`;
-
-// How soon after a list goes the client turns the panel narrow again.
-const NARROWS_WITHIN_MS = 1000;
 
 // An element of the open column; not `instanceof`, the panel's page is another window's.
 const inColumn = (target: unknown): target is Element =>
@@ -70,36 +65,9 @@ export function sidecar(o: SidecarOptions) {
   const allowed = (gesture: Gesture) => keepsDefaultButton(settings() ?? {}, gesture);
   // The list shown from the column, if any.
   let hideList: (() => void) | undefined;
-  // The client turns the panel narrow as a list of its menu goes, which ends the room: the room is
-  // asked for once more, and the column keeps its place, its scroll and the focus in between.
-  const held = { area: null as ShColumnArea | null, again: false, asking: false };
-  const room: ShColumnSpace = {
-    area() {
-      const now = space.area();
-      if (now) held.area = now;
-      return now ?? (held.asking ? held.area : null);
-    },
-    subscribe: (listener) => space.subscribe(listener),
-  };
-
-  function askAgain(now: Opened): void {
-    held.again = false;
-    held.asking = true;
-    const answer = space.open();
-    if (answer.ok) column.opened.set({ ...now, undo: answer.undo });
-    else column.close();
-  }
-
   // The client ends the room on its own: the panel closed, turned narrow or shows another tab.
-  function ended(): void {
-    const now = column.opened.current();
-    if (held.again && now && o.shown()) askAgain(now);
-    else column.close();
-  }
-
   const stopSpace = space.subscribe(() => {
-    if (space.area()) held.asking = false;
-    if (space.state() === "closed") ended();
+    if (space.state() === "closed") column.close();
   });
 
   function opened(tab: string | undefined, undo: () => void): void {
@@ -127,12 +95,7 @@ export function sidecar(o: SidecarOptions) {
 
   function listed(anchor: Element) {
     hideList = undefined;
-    held.again = true;
-    const page = anchor.ownerDocument.defaultView;
-    page?.setTimeout(() => backTo(anchor), 0);
-    page?.setTimeout(() => {
-      held.again = false;
-    }, NARROWS_WITHIN_MS);
+    anchor.ownerDocument.defaultView?.setTimeout(() => backTo(anchor), 0);
   }
 
   function openMenu(menu: unknown, target?: unknown): unknown {
@@ -166,7 +129,7 @@ export function sidecar(o: SidecarOptions) {
 
   const view: View = {
     column,
-    space: room,
+    space,
     ui: o.ui,
     leftCloses: () => allowed("navSidecarClose"),
     log: o.log,
@@ -187,7 +150,7 @@ export function sidecar(o: SidecarOptions) {
     useEffect(() => (shown && open ? () => column.close() : undefined), [shown, open]);
     return (
       <>
-        <style>{RULES}</style>
+        <style>{LIST_RULE}</style>
         {shown && open ? <ColumnView view={view} page={anchor.ownerDocument} /> : null}
       </>
     );
