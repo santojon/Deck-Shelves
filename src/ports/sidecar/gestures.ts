@@ -6,7 +6,7 @@ import { focusedIn } from "../../client/focus";
 import { numberOf } from "../../client/values";
 import { memberOf } from "../shape";
 
-/** The client's number for the button that opens the column, from the client's table. */
+/** The client's number for the button that opens the column, from the button table. */
 export interface PadCodes {
   readonly right?: number;
 }
@@ -77,7 +77,7 @@ export function openGesture(
   allowed: () => boolean,
 ): () => void {
   const pressing: Pressing = {};
-  // Without the client's table no press is the gesture's.
+  // Without the button table no press is the gesture's.
   const pressed = (event: Event) => {
     if (codes.right !== undefined && buttonOf(event) === codes.right && allowed())
       rightPress(main, pressing, open);

@@ -23,8 +23,8 @@ type Family = keyof typeof MEMBERS;
 const FAMILIES = Object.keys(MEMBERS) as Family[];
 
 /** The loader's UI library as the last source: its focus target and table of the pad's buttons,
- *  where the client's mounted ones are not found, the client's menu and its modal stack's opener,
- *  under the names the library gives them. */
+ *  used while the client has none mounted, the client's menu and its modal stack's opener, under
+ *  the names the library gives them. */
 export function libraryComponents(library: unknown): HostUiPort {
   const take = (name: string) => {
     const value = memberOf(library, name);

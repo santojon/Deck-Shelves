@@ -139,7 +139,7 @@ diagnostics.
 |---|---|
 | Lifecycle | a new id per activation, a new session per client start |
 | Environment | the loader's name, the system from the user agent, the client's language, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
-| UI | the client's React and the client's own mounted components, with the loader's UI library for the client's menu, its modal stack, and the focus target and button codes the client's mounted ones lack |
+| UI | the client's React and mounted components; the loader's library for the menu, the modal stack, and focus and button codes the client lacks |
 | Quick Access | the plugin's panel in the loader's list, and the plugin's own tab when that option is on |
 | Pages | pages under `/deck-shelves/` through the loader's router hook |
 | Notifications | the loader's toasts, with the toast's own picture or the plugin's logo |
@@ -173,12 +173,12 @@ a loader plugin needs: its registration, the call to the backend, the router
 hook for its pages and for the Home area, the modal stack its dialogs open on,
 the client's menu its dropdowns and row menus open, and the toaster for its
 toasts. Everything else comes from the plugin, the UI library and what the
-client itself has mounted: the focus target and the table of button codes,
-navigation, and the class names of the client's cards and rows. The file picker
-is the core's own, over the backend's folder listing. The loader's library gives
-the focus target and the table of button codes where the client's are not found,
-the game menu's class and separator, its entry and submenu until the client has
-shown a game menu, and the class tables the theme marks read. The seam looks up
+client itself has mounted: navigation and the class names of the client's cards
+and rows. The focus target and the table of button codes are the client's, and
+the loader's while the client has none mounted. The file picker is the core's
+own, over the backend's folder listing. The loader's library also gives the game
+menu's class and separator, its entry and submenu until the client has shown a
+game menu, and the class tables the theme marks read. The seam looks up
 what the loader provides when the plugin loads; nothing of the loader is
 bundled. The plugin works on the client builds that load the client's code as ES
 modules, under the loader's 4 line. React is the client's own: `react` and its
