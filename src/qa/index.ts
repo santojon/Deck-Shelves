@@ -4,13 +4,14 @@
 import type { Logger } from "@deck-shelves/core";
 import type { CoreBindings } from "@deck-shelves/core/integrations";
 import type { ScreensOptions } from "@deck-shelves/core/presentation";
-import { sampleYear } from "@deck-shelves/core/reference";
+import { sampleYear, sampleYearOfUses } from "@deck-shelves/core/reference";
 import { deviceStorage, storagePort } from "../ports/storage";
 import { QA_FLAGS, type QaFlags } from "./flags";
 import {
   failingRecents,
   heldLocale,
   movedClock,
+  playlessLibrary,
   pressedUntilShown,
   qaBackend,
   quickShowcase,
@@ -18,6 +19,9 @@ import {
 } from "./ports";
 
 type Ports = CoreBindings;
+
+const libraryOf = (ports: Ports, flags: QaFlags) =>
+  flags.REWIND_EMPTY && ports.library ? playlessLibrary(ports.library) : ports.library;
 
 const recentsOf = (ports: Ports, flags: QaFlags) =>
   flags.FORCE_REPLACE_FAILED && ports.recents ? failingRecents(ports.recents) : ports.recents;
@@ -52,6 +56,7 @@ export function qaPorts(ports: Ports, flags: QaFlags = QA_FLAGS): Ports {
     ...ports,
     backend: ports.backend && qaBackend(ports.backend, flags),
     storage: storagePort(deviceStorage()),
+    library: libraryOf(ports, flags),
     recents: recentsOf(ports, flags),
     environment: environmentOf(ports, flags),
     ...openingOf(ports, flags),
@@ -62,10 +67,16 @@ export function qaPorts(ports: Ports, flags: QaFlags = QA_FLAGS): Ports {
 
 const wantsYear = (flags: QaFlags) => Boolean(flags.SAMPLE_YEAR || flags.REWIND_DAY);
 
+// A year of uses alone has no game in it, so the Rewind has nothing to show.
+function sampleOf(flags: QaFlags) {
+  if (flags.REWIND_EMPTY) return sampleYearOfUses();
+  return wantsYear(flags) ? sampleYear() : undefined;
+}
+
 /** What the start takes on fixture data: nothing stored, and the invented year when asked. */
 export const qaStart = (flags: QaFlags = QA_FLAGS) => ({
   fixtureBuild: true,
-  sampleHistory: wantsYear(flags) ? sampleYear() : undefined,
+  sampleHistory: sampleOf(flags),
 });
 
 const failing = (flags: QaFlags) => [

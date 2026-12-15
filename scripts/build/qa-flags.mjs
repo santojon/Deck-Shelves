@@ -20,6 +20,7 @@ export const QA_FLAGS = [
   "ALERTS_FIXTURE",
   "SAMPLE_YEAR",
   "REWIND_DAY",
+  "REWIND_EMPTY",
   "LEVEL",
   "LOCALE",
   "DEVELOPER",

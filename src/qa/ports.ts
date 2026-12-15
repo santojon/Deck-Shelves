@@ -8,6 +8,8 @@ import {
   type HomePort,
   type InputEvent,
   type InputPort,
+  type LibraryApp,
+  type LibraryPort,
   type RecentsPort,
   type RecentsStatus,
 } from "@deck-shelves/core";
@@ -152,6 +154,14 @@ export function pressedUntilShown(ports: Opening, overlay: string, timers: Envir
 }
 
 const FAILED: RecentsStatus = { kind: "failed", detail: "a development build made it fail" };
+
+/** The library with no play time and no last play on any app, so no game counts as played. */
+export function playlessLibrary(port: LibraryPort): LibraryPort {
+  const playless = (app: LibraryApp) => ({ ...app, playtimeMinutes: undefined, lastPlayed: undefined });
+  const apps = () => port.apps().map(playless);
+  const get = (target: LibraryPort, key: string | symbol) => (key === "apps" ? apps : Reflect.get(target, key));
+  return new Proxy(port, { get });
+}
 
 /** A recents row that never provides, and says it failed. */
 export function failingRecents(port: RecentsPort): RecentsPort {

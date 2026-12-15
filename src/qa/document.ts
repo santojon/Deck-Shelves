@@ -153,6 +153,7 @@ const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   }),
   SAMPLE_YEAR: (doc) => ({ ...doc, historyEnabled: true }),
   REWIND_DAY: (doc) => ({ ...doc, historyEnabled: true }),
+  REWIND_EMPTY: (doc) => ({ ...doc, historyEnabled: true }),
   LEVEL: (doc, level) => ({ ...doc, ...(LEVELS[level] ?? {}) }),
   DEVELOPER: (doc) => ({ ...doc, advancedModeEnabled: true, devModeEnabled: true }),
   OVERLAY: withOverlay,

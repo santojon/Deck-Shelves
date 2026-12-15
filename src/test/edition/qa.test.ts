@@ -3,6 +3,7 @@ import {
   type BackendPort,
   type EnvironmentPort,
   type InputEvent,
+  type LibraryPort,
   type RecentsPort,
   type RecentsStatus,
 } from "@deck-shelves/core";
@@ -14,6 +15,7 @@ import { qaLog, qaPorts, qaScreens, qaStart } from "../../qa";
 import {
   failingRecents,
   movedClock,
+  playlessLibrary,
   PRESSED_EVERY_MS,
   pressedUntilShown,
   qaBackend,
@@ -128,6 +130,19 @@ describe("the backend of a QA build", () => {
 });
 
 describe("the bindings of a QA build", () => {
+  it("leave the play out of the library only for a Rewind with no game", () => {
+    const app = { appId: 1, name: "One", playtimeMinutes: 90, lastPlayed: 1_700_000_000_000 };
+    const shape = { loaded: true, apps: () => [app], collections: () => [] };
+    const library = shape as unknown as LibraryPort;
+    const empty = qaPorts({ library } as never, { REWIND_EMPTY: "1" }).library;
+    const [played] = empty?.apps() ?? [];
+    expect(played).toEqual({ appId: 1, name: "One", playtimeMinutes: undefined, lastPlayed: undefined });
+    expect(empty?.loaded).toBe(true);
+    expect(empty?.collections()).toEqual([]);
+    expect(qaPorts({ library } as never, {}).library).toBe(library);
+    expect(playlessLibrary(library).apps()[0]?.name).toBe("One");
+  });
+
   it("keep the cloud storage out and the client's idle times unwritten", async () => {
     let wrote = false;
     const ports = qaPorts(
@@ -238,6 +253,7 @@ describe("the start of a QA build", () => {
   it("stores nothing and takes the invented year only when asked", () => {
     expect(qaStart({})).toEqual({ fixtureBuild: true, sampleHistory: undefined });
     expect(typeof qaStart({ SAMPLE_YEAR: "1" }).sampleHistory).toBe("function");
+    expect(typeof qaStart({ REWIND_EMPTY: "1" }).sampleHistory).toBe("function");
   });
 
   it("makes the panel and the Home fail under their flags", () => {

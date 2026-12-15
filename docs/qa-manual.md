@@ -197,6 +197,7 @@ otherwise the fixture stays on screen and looks like lost shelves.
 | `DS_QA_ALERTS_FIXTURE` | Alerts in every state on sample shelves and filters, checked against the real library |
 | `DS_QA_SAMPLE_YEAR` | An invented year of history, for Statistics |
 | `DS_QA_REWIND_DAY` | The invented year and the clock moved to a day: this year's Rewind release day, or the `YYYY-MM-DD` given |
+| `DS_QA_REWIND_EMPTY` | A year of uses alone, with no game played in it and the library's play times left out: the Rewind has nothing to show and stays out of the Home, the panel and Statistics |
 | `DS_QA_LEVEL` | The interface level: `light`, `normal` or `advanced` |
 | `DS_QA_LOCALE` | The plugin's language, as a tag like `en-US` or `pt-BR`, whatever the client's is |
 | `DS_QA_DEVELOPER` | Advanced and developer modes on |
