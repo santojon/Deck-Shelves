@@ -4,7 +4,6 @@ const seam = vi.hoisted(() => ({
   library: {} as Record<string, unknown>,
   call: vi.fn(async (..._args: unknown[]) => "answer"),
   toast: vi.fn((_toast: unknown) => true),
-  pick: async () => "/home/deck/Pictures/a.png",
 }));
 
 vi.mock("../../runtime/host/decky", () => ({
@@ -13,7 +12,6 @@ vi.mock("../../runtime/host/decky", () => ({
     (api as { routerHook?: unknown } | undefined)?.routerHook ?? seam.library.routerHook,
   call: seam.call,
   lentToast: seam.toast,
-  lentPick: seam.pick,
 }));
 
 import { loaderOf } from "../../ports/loader";
@@ -34,12 +32,11 @@ describe("the loader, as the seam hands it over", () => {
     expect(loaderOf({}).routerHook).toBeUndefined();
   });
 
-  it("lends the library, the toaster and the picker as they are, for the bindings to take last", () => {
+  it("lends the library and the toaster as they are, for the bindings to take last", () => {
     seam.library = { Focusable: () => null };
     const { lent } = loaderOf(undefined);
     expect(lent.library).toBe(seam.library);
     expect(lent.toast).toBe(seam.toast);
-    expect(lent.pick).toBe(seam.pick);
   });
 
   it("calls with one object of arguments, or with none at all", async () => {

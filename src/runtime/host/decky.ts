@@ -1,4 +1,4 @@
-// The only place `@decky/*` imports may be added.
-import { call, lentLibrary, lentPick, lentToast, routerHookOf } from "@host/api";
+// The bindings reach the loader's globals only through this seam.
+import { call, lentLibrary, lentToast, routerHookOf } from "@host/api";
 
-export { call, lentLibrary, lentPick, lentToast, routerHookOf };
+export { call, lentLibrary, lentToast, routerHookOf };

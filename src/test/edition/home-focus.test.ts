@@ -33,7 +33,7 @@ function world() {
   const root = home.page.createElement("div");
   home.box.insertBefore(root, home.tabs);
   const state = { free: true };
-  const look = cardAppearance({}, quietLog);
+  const look = cardAppearance(quietLog);
   const reach: Reach = {
     view: () => home.view,
     root: () => root,

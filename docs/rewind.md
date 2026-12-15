@@ -12,8 +12,8 @@ you. It is built on this device from your play history, and nothing leaves it.
 
 Each year's Rewind comes out on one day between 22 and 24 December, the same
 day everywhere. The first start on or after that day builds it, and a
-notification says it is ready. In December and January the panel has a row to
-open it, and a card on the Home leads to it until you put it away.
+notification says it is ready. From that day until 6 January the panel has a
+row to open it, and a card on the Home leads to it until you put it away.
 
 It needs the play history, which you turn on in Settings → Data & Backup →
 Privacy and history. A year with only part of the history says which days it

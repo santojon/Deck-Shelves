@@ -1,6 +1,6 @@
 // Which themes style the client's Home, as marks on the area's root for the plugin's own rules: told
-// by the theme loader's sheets (a class of the client's by the name the loader's library has for it
-// now) and the page's variables, with the client's colours beside.
+// by the theme loader's sheets (a class of the client's by the name the client in use gives it)
+// and the page's variables, with the client's colours beside.
 import type { Logger } from "@deck-shelves/core";
 import { guarded, memberOf } from "../shape";
 import { clientClass, named } from "./classes";
@@ -32,8 +32,7 @@ const SHEETS = "style.css-loader-style";
 // A theme's source names a class as its module and member; the sheet in the page has that name, or
 // the one the running client gives the class.
 function classNames(page: Document, library: unknown): ClassNames {
-  const row = (key: string) =>
-    clientClass(page, library, ["gameRow", key], ["BasicGameCarousel", "CarouselGameLabel"]);
+  const row = (key: string) => clientClass(page, ["gameRow", key]);
   const both = (written: string, member: string) =>
     [written, row(member)].flatMap((name) => name ?? []);
   return {

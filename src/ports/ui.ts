@@ -22,15 +22,14 @@ const MEMBERS = {
 type Family = keyof typeof MEMBERS;
 const FAMILIES = Object.keys(MEMBERS) as Family[];
 
-/** The loader's UI library as the last source: its focus target, its table of the pad's buttons,
- *  the client's menu and its modal stack's opener, under the names the library gives them. */
+/** The loader's UI library as the last source: the client's menu and its modal stack's opener,
+ *  under the names the library gives them. */
 export function libraryComponents(library: unknown): HostUiPort {
   const take = (name: string) => {
     const value = memberOf(library, name);
     return isObject(value) ? value : undefined;
   };
   return {
-    focus: { FocusTarget: take("Focusable"), buttonCodes: take("GamepadButton") },
     choice: {
       openMenu: methodOf(library, "showContextMenu"),
       ActionMenu: take("Menu"),

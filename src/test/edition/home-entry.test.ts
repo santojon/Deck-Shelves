@@ -10,6 +10,27 @@ import { clientCard, type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-h
 import { fakeLoader } from "./fake-loader";
 import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
 
+// The focus members the client has mounted, as its reader hands them over, when a test gives them.
+const mounted = vi.hoisted(() => ({ focus: undefined as object | undefined }));
+
+vi.mock("@open-gaming-tools/steam", async (original) => {
+  const real = await original<typeof import("@open-gaming-tools/steam")>();
+  return {
+    ...real,
+    createClientUi: (options: Parameters<typeof real.createClientUi>[0]) => {
+      const ui = real.createClientUi(options);
+      return {
+        get map() {
+          return mounted.focus ? { ...ui.map, focus: mounted.focus } : ui.map;
+        },
+        read: () => ui.read(),
+        report: () => ui.report(),
+        subscribe: (listener: () => void) => ui.subscribe(listener),
+      };
+    },
+  };
+});
+
 const installed = (appid: number, name: string) => ({
   appid,
   display_name: name,
@@ -42,6 +63,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mounted.focus = undefined;
   home.close();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
@@ -51,8 +73,8 @@ afterEach(() => {
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 30))));
 
 /** The plugin started over a client that shows its Home, with the loader drawing its component. */
-async function started(settings: Record<string, unknown>, library: Record<string, unknown> = {}) {
-  const fake = fakeLoader({ settings: { enabled: true, shelves: [SHELF], ...settings }, library });
+async function started(settings: Record<string, unknown>) {
+  const fake = fakeLoader({ settings: { enabled: true, shelves: [SHELF], ...settings } });
   const client = fakeClient({
     apps: [installed(20, "Brass Lantern"), installed(10, "Aurora Drift")],
     texts: TEXTS,
@@ -112,10 +134,11 @@ describe("the plugin on the client's Home", () => {
 });
 
 describe("the focus on the plugin's Home", () => {
-  // The loader's library with a focus target that has a navigation node, as the client's does.
+  // The client's focus target, with a navigation node, and its table of the pad's buttons.
   const withNavigation = () => {
     const navigation = fakeNavigation();
-    return { navigation, library: { Focusable: focusTarget(navigation), GamepadButton: BUTTONS } };
+    mounted.focus = { FocusTarget: focusTarget(navigation), buttonCodes: BUTTONS };
+    return navigation;
   };
   const card = (name: string) =>
     home.page.querySelector<HTMLElement>(`.ds-card[aria-label="${name}"]`) as HTMLElement;
@@ -123,8 +146,8 @@ describe("the focus on the plugin's Home", () => {
     act(async () => void (await new Promise((done) => setTimeout(done, ms))));
 
   it("starts on the first card of the first shelf when the client's row is hidden", async () => {
-    const { navigation, library } = withNavigation();
-    const { plugin, tree } = await started({ hideRecents: true }, library);
+    const navigation = withNavigation();
+    const { plugin, tree } = await started({ hideRecents: true });
     await wait(150);
     expect(home.page.activeElement).toBe(card("Aurora Drift"));
     expect(navigation.taken[0]).toBe(card("Aurora Drift"));
@@ -138,8 +161,8 @@ describe("the focus on the plugin's Home", () => {
     tile.querySelector("img")?.setAttribute("src", "/assets/70/library_600x900.jpg");
     tile.tabIndex = 0;
     home.grid.append(tile);
-    const { navigation, library } = withNavigation();
-    const { plugin, tree } = await started({}, library);
+    const navigation = withNavigation();
+    const { plugin, tree } = await started({});
     await wait(150);
     expect(home.page.activeElement).toBe(tile);
     expect(navigation.taken).toEqual([]);
@@ -149,9 +172,9 @@ describe("the focus on the plugin's Home", () => {
   });
 
   it("opens the core's search over the Home, and B gives the focus back to the card", async () => {
-    const { library } = withNavigation();
+    withNavigation();
     const settings = { hideRecents: true, contextSearchEnabled: true };
-    const { plugin, tree } = await started(settings, library);
+    const { plugin, tree } = await started(settings);
     await wait(150);
     const first = card("Aurora Drift");
     await act(async () => {

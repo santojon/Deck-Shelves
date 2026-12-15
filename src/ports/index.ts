@@ -18,7 +18,6 @@ import { coexistencePort } from "./coexistence";
 import { deviceReadings } from "./device";
 import { earlierRecordsPort } from "./earlier-records";
 import { environmentPort, systemOf } from "./environment";
-import { filePickerPort } from "./file-picker";
 import { homePort } from "./home";
 import { ownRootIn } from "./home/reserve";
 import { hostPagePort } from "./host-page";
@@ -87,7 +86,7 @@ export function bindings(
     { current: () => lentComponents },
   ];
   const ui = uiPort(React, sources, log);
-  const navigation = pageMovesOf(client, lent.library);
+  const navigation = pageMovesOf(client);
   const account = accountPort(client);
   // Every call waits until the backend's core is the bundle's.
   const checked = checkedBackend(backendPort(loader.call), CORE_VERSION, log);
@@ -229,7 +228,6 @@ export function bindings(
     }),
     sidecar: column.port,
     tabSections: sections.port,
-    filePicker: filePickerPort(lent.pick),
     input: input.port,
     clientSettings: clientSettingsPort({ client }, log),
   };

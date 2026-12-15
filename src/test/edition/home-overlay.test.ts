@@ -37,8 +37,8 @@ interface Given {
   home?: FakeHome;
   routerHook?: unknown;
   scope?: Record<string, unknown>;
-  /** The loader's library; one that names the pad's buttons when left out. */
-  library?: Record<string, unknown>;
+  /** The table of the pad's buttons; the client's when left out. */
+  codes?: unknown;
   /** Left out, the loader draws its component before the area is marked ready. */
   undrawn?: boolean;
 }
@@ -57,9 +57,9 @@ async function shown(given: Given = {}) {
   };
   bindDom(given.dom);
   const routerHook = "routerHook" in given ? given.routerHook : loader.loader.routerHook;
-  const library = given.library ?? { GamepadButton: BUTTONS };
-  const codes = () => library.GamepadButton;
-  const made = homePort({ ...readOf(scope), routerHook, library, codes }, quietLog);
+  const table = "codes" in given ? given.codes : BUTTONS;
+  const codes = () => table;
+  const made = homePort({ ...readOf(scope), routerHook, library: {}, codes }, quietLog);
   stops.push(() => act(async () => made.stop()));
   const card = (appId: number) =>
     createElement(Target, { key: appId, "data-ds-card": "game", "data-appid": appId });
@@ -429,8 +429,8 @@ describe("the pad while an overlay holds the focus", () => {
     expect(h.host()).not.toBeNull();
   });
 
-  it("takes no press for B where the loader's library names no buttons", async () => {
-    const h = await shown({ library: {} });
+  it("takes no press for B where no table names the pad's buttons", async () => {
+    const h = await shown({ codes: undefined });
     await h.field();
     pad(h.inside(), "vgp_onbuttondown");
     expect(h.closed).not.toHaveBeenCalled();

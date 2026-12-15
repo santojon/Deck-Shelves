@@ -1,18 +1,28 @@
+// @vitest-environment jsdom
 import { describe, expect, it, vi } from "vitest";
 import { clientOf } from "../../client/client";
 import { hostPagePort } from "../../ports/host-page";
-import type { Loader } from "../../ports/loader";
 import { pageMovesOf } from "../../ports/navigation";
 import { pagesPort } from "../../ports/pages";
 import { fakeLoader, quietLog } from "./fake-loader";
 
-// A client with no controller window, so the moves fall to the loader's navigation.
-const lentMoves = (loader: Loader) => pageMovesOf(clientOf({}), loader.lent.library);
+// The moves through a client's controller window that records each one.
+function windowMoves() {
+  const navigation: string[] = [];
+  const main = {
+    BrowserWindow: window,
+    Navigate: (path: string) => navigation.push(`open ${path}`),
+    NavigateBack: () => navigation.push("back"),
+    m_MenuStore: { CloseSideMenus: () => navigation.push("close menus") },
+  };
+  const client = clientOf({ SteamUIStore: { WindowStore: { GamepadUIMainWindowInstance: main } } });
+  return { navigation, moves: pageMovesOf(client) };
+}
 
 describe("the pages", () => {
   it("register under the plugin's path and are removed by the answer", () => {
     const { loader, routes } = fakeLoader();
-    const pages = pagesPort(loader.routerHook, lentMoves(loader), quietLog);
+    const pages = pagesPort(loader.routerHook, windowMoves().moves, quietLog);
     const page = () => null;
     const remove = pages?.register("/deck-shelves/settings", page);
     expect(routes.get("/deck-shelves/settings")).toBe(page);
@@ -23,23 +33,25 @@ describe("the pages", () => {
   it("refuse a path outside the plugin's own", () => {
     const { loader, routes } = fakeLoader();
     const warn = vi.fn();
-    const pages = pagesPort(loader.routerHook, lentMoves(loader), { ...quietLog, warn });
+    const pages = pagesPort(loader.routerHook, windowMoves().moves, { ...quietLog, warn });
     pages?.register("/library/home", () => null)();
     expect(routes.size).toBe(0);
     expect(warn).toHaveBeenCalledTimes(1);
   });
 
   it("close the side menus before opening a page, and go back", () => {
-    const { loader, navigation } = fakeLoader();
-    const pages = pagesPort(loader.routerHook, lentMoves(loader), quietLog);
+    const { loader } = fakeLoader();
+    const { navigation, moves } = windowMoves();
+    const pages = pagesPort(loader.routerHook, moves, quietLog);
     pages?.open("/deck-shelves/about");
     pages?.back();
     expect(navigation).toEqual(["close menus", "open /deck-shelves/about", "back"]);
   });
 
   it("hold the recap under the plugin's path, opened with its year and left by going back", () => {
-    const { loader, navigation, routes } = fakeLoader();
-    const pages = pagesPort(loader.routerHook, lentMoves(loader), quietLog);
+    const { loader, routes } = fakeLoader();
+    const { navigation, moves } = windowMoves();
+    const pages = pagesPort(loader.routerHook, moves, quietLog);
     const page = () => null;
     pages?.register("/deck-shelves/rewind", page);
     pages?.open("/deck-shelves/rewind");
@@ -49,9 +61,8 @@ describe("the pages", () => {
   });
 
   it("are absent while the loader gives no router hook", () => {
-    const { loader } = fakeLoader();
-    expect(pagesPort(undefined, lentMoves(loader), quietLog)).toBeUndefined();
-    expect(pagesPort({ addRoute: "no" }, lentMoves(loader), quietLog)).toBeUndefined();
+    expect(pagesPort(undefined, windowMoves().moves, quietLog)).toBeUndefined();
+    expect(pagesPort({ addRoute: "no" }, windowMoves().moves, quietLog)).toBeUndefined();
   });
 
   it("keep a router hook that throws from the core", () => {
@@ -61,7 +72,7 @@ describe("the pages", () => {
       },
       removeRoute() {},
     };
-    const pages = pagesPort(hook, lentMoves(fakeLoader().loader), quietLog);
+    const pages = pagesPort(hook, windowMoves().moves, quietLog);
     expect(() => pages?.register("/deck-shelves/settings", () => null)()).not.toThrow();
   });
 });

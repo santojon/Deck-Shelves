@@ -13,10 +13,9 @@ vi.mock("@open-gaming-tools/steam", async (original) => ({
 }));
 
 import { bindings } from "../../ports";
-import { fakeLoader, Focusable, quietLog } from "./fake-loader";
+import { fakeLoader, quietLog } from "./fake-loader";
 
 let inView: (seen: boolean) => void = () => {};
-const FULL_LIBRARY = { Focusable, GamepadButton: {} };
 
 beforeEach(() => {
   reader.read.mockClear();
@@ -38,8 +37,8 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function shownPanel(library: Record<string, unknown>) {
-  const bound = bindings(fakeLoader({ library }).loader, quietLog);
+async function shownPanel() {
+  const bound = bindings(fakeLoader().loader, quietLog);
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(bound.panel.content));
   await act(async () => inView(true));
@@ -48,7 +47,7 @@ async function shownPanel(library: Record<string, unknown>) {
 
 describe("the client's mounted components", () => {
   it("are read each time the panel shows, and no more after the stop", async () => {
-    const { bound, root } = await shownPanel(FULL_LIBRARY);
+    const { bound, root } = await shownPanel();
     expect(reader.read).toHaveBeenCalledTimes(1);
     await act(async () => inView(false));
     expect(reader.read).toHaveBeenCalledTimes(1);

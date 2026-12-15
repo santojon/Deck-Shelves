@@ -20,10 +20,10 @@ const clientWith = (menus?: Menus) =>
     },
   });
 
-function bound(given: { menus?: Menus; library?: unknown } = {}) {
+function bound(given: { menus?: Menus } = {}) {
   const focus = { ask: vi.fn(), restore: vi.fn() };
   const client = clientWith(given.menus);
-  const from = { client, navigation: pageMovesOf(client, given.library), focus };
+  const from = { client, navigation: pageMovesOf(client), focus };
   return { focus, port: navigationPort(from, quietLog) };
 }
 
@@ -50,18 +50,10 @@ describe("the focus the core asks for", () => {
 });
 
 describe("the client's side menus", () => {
-  it("are closed through the client's own record before the loader's navigation", () => {
+  it("are closed through the client's own record", () => {
     const menus = { CloseSideMenus: vi.fn() };
-    const lent = { CloseSideMenus: vi.fn() };
-    bound({ menus, library: { Navigation: lent } }).port.closeMenus();
+    bound({ menus }).port.closeMenus();
     expect(menus.CloseSideMenus).toHaveBeenCalledTimes(1);
-    expect(lent.CloseSideMenus).not.toHaveBeenCalled();
-  });
-
-  it("are closed through the loader's navigation where the client keeps no record", () => {
-    const lent = { CloseSideMenus: vi.fn() };
-    bound({ library: { Navigation: lent } }).port.closeMenus();
-    expect(lent.CloseSideMenus).toHaveBeenCalledTimes(1);
   });
 
   it("are left alone, with no throw, where nothing closes them or the call fails", () => {
@@ -89,7 +81,7 @@ describe("the client's side menus", () => {
     const port = navigationPort(
       {
         client: clientOf({}),
-        navigation: pageMovesOf(clientOf({}), undefined),
+        navigation: pageMovesOf(clientOf({})),
         focus: { ask: vi.fn(), restore: vi.fn() },
       },
       quietLog,
@@ -99,15 +91,13 @@ describe("the client's side menus", () => {
 });
 
 describe("the Navigation port in the edition's bindings", () => {
-  it("is bound with every member, over the loader's navigation", () => {
-    const fake = fakeLoader();
-    const bound = bindings(fake.loader, quietLog, fakeClient().scope);
+  it("is bound with every member, over the client's window", () => {
+    const bound = bindings(fakeLoader().loader, quietLog, fakeClient().scope);
     const { navigation } = bound.ports;
     expect(Object.keys(navigation ?? {}).sort()).toEqual(
       ["closeMenus", "focusApp", "focusRecents", "focusRow", "menusOpen", "restore"].sort(),
     );
-    navigation?.closeMenus();
-    expect(fake.navigation).toEqual(["close menus"]);
+    expect(() => navigation?.closeMenus()).not.toThrow();
     bound.stop();
   });
 
@@ -133,30 +123,19 @@ describe("the client's router moves", () => {
       },
     });
 
-  it("go through the client's own window before the loader's navigation", () => {
+  it("go through the client's own window", () => {
     const moves = { Navigate: vi.fn(), NavigateBack: vi.fn() };
-    const lent = { Navigate: vi.fn(), NavigateBack: vi.fn() };
-    const navigation = pageMovesOf(clientRouting(moves), { Navigation: lent });
+    const navigation = pageMovesOf(clientRouting(moves));
     navigation.open("/library");
     navigation.back();
     expect(moves.Navigate).toHaveBeenCalledWith("/library");
     expect(moves.NavigateBack).toHaveBeenCalledTimes(1);
-    expect(lent.Navigate).not.toHaveBeenCalled();
-    expect(lent.NavigateBack).not.toHaveBeenCalled();
   });
 
-  it("go through the loader's navigation where the client offers no move", () => {
-    const lent = { Navigate: vi.fn(), NavigateBack: vi.fn() };
-    const navigation = pageMovesOf(clientRouting(), { Navigation: lent });
-    navigation.open("/library");
-    navigation.back();
-    expect(lent.Navigate).toHaveBeenCalledWith("/library");
-    expect(lent.NavigateBack).toHaveBeenCalledTimes(1);
-  });
-
-  it("do nothing, with no throw, where neither gives a way", () => {
-    const navigation = pageMovesOf(clientRouting(), undefined);
+  it("do nothing, with no throw, where the client offers no move", () => {
+    const navigation = pageMovesOf(clientRouting());
     expect(() => navigation.open("/library")).not.toThrow();
     expect(() => navigation.back()).not.toThrow();
+    expect(() => navigation.closeMenus()).not.toThrow();
   });
 });

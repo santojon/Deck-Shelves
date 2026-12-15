@@ -23,9 +23,17 @@ function row(...boxes: Parameters<typeof clientCard>[1][]) {
 
 const pair = () => row({ ...CARD, left: 0 }, { ...CARD, left: 146 });
 
+// The card's class on the builds the client's reader knows, once the page's sheets name it.
+const CARD_CLASS = "_8yMpZzQWXLQ-";
+
+function recorded(page: Document) {
+  const sheet = page.head.appendChild(page.createElement("style"));
+  sheet.append(`.${CARD_CLASS} {} .E6FHi-jyiIw- {}`);
+}
+
 describe("the look of the client's own cards", () => {
   it("has a card's measures, its art's height and the gap between two cards", () => {
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     expect(look.read(pair().block)).toBe(true);
     expect(look.member.current()?.measures).toEqual({
       width: 134,
@@ -38,7 +46,7 @@ describe("the look of the client's own cards", () => {
   it("reads the layout's own sizes, whatever a focused card's zoom shows", () => {
     const { block, cards } = pair();
     (cards[0] as HTMLElement).getBoundingClientRect = () => new DOMRect(-7, -10, 148, 221);
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     expect(look.member.current()?.measures).toMatchObject({ width: 134, height: 201, gap: 12 });
   });
@@ -50,7 +58,7 @@ describe("the look of the client's own cards", () => {
       { ...CARD, left: 588 },
       { width: 900, height: 420, art: 420, left: 734 },
     );
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     expect(look.member.current()?.measures).toEqual({
       width: 134,
@@ -65,7 +73,7 @@ describe("the look of the client's own cards", () => {
 
   it("leaves out the art's height of a card whose image has no height to speak of", () => {
     const { block } = row({ ...CARD, art: 12, left: 0 }, { ...CARD, left: 146 });
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     expect(look.member.current()?.measures).toEqual({ width: 134, height: 201, gap: 12 });
   });
@@ -78,7 +86,7 @@ describe("the look of the client's own cards", () => {
       link.append(card.querySelector("img") as HTMLElement);
       card.append(link);
     }
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     expect(look.member.current()?.measures?.width).toBe(134);
   });
@@ -100,13 +108,13 @@ describe("the look of the client's own cards", () => {
       ],
     ],
   ])("has no measures for %s", (_, boxes) => {
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     expect(look.read(row(...boxes).block)).toBe(false);
     expect(look.member.current()?.measures).toBeUndefined();
   });
 
   it("keeps the measures it had when a later read finds no card", () => {
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     const { block, home } = pair();
     look.read(block);
     home.grid.replaceChildren();
@@ -118,7 +126,7 @@ describe("the look of the client's own cards", () => {
   it("has the corner the client gives its cards, and none for a square one", () => {
     const { block, cards } = pair();
     for (const card of cards) card.style.borderRadius = "6px";
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     expect(look.member.current()?.radius).toBe("6px");
     for (const card of cards) card.style.borderRadius = "0px";
@@ -129,7 +137,7 @@ describe("the look of the client's own cards", () => {
   it("has no corner once no card of the client's is on view", () => {
     const { block, cards, home } = pair();
     for (const card of cards) card.style.borderRadius = "6px";
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     home.grid.replaceChildren();
     look.read(block);
@@ -137,24 +145,23 @@ describe("the look of the client's own cards", () => {
     expect(look.member.current()?.measures?.width).toBe(134);
   });
 
-  it("has the class the loader's library names for a card", () => {
-    const tables = [{ Other: "zz" }, { LibraryItemBox: "x1a", Draggable: "x2b" }];
-    const library = { findClassModule: (has: (table: unknown) => boolean) => tables.find(has) };
-    const { block, cards } = pair();
+  it("has the class the client names for a card", () => {
+    const { block, cards, home } = pair();
+    recorded(home.page);
     for (const card of cards) {
       card.removeAttribute("role");
-      card.className = "x1a x9z";
+      card.className = `${CARD_CLASS} x9z`;
     }
-    const look = cardAppearance(library, quietLog);
+    const look = cardAppearance(quietLog);
     expect(look.read(block)).toBe(true);
-    expect(look.member.current()?.classes).toEqual({ card: "x1a" });
+    expect(look.member.current()?.classes).toEqual({ card: CARD_CLASS });
   });
 
   it("has the classes of an image the client has drawn on its card, and keeps them", () => {
     const { block, cards } = pair();
     const image = cards[0]?.querySelector("img") as HTMLImageElement;
     image.className = "i1 i2";
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     look.read(block);
     expect(look.member.current()?.classes).toBeUndefined();
 
@@ -167,25 +174,19 @@ describe("the look of the client's own cards", () => {
   });
 
   it("has only the class where the Home shows no card, and nothing without either", () => {
-    const library = { findClassModule: () => ({ LibraryItemBox: "x1a", Draggable: "x2b" }) };
-    const named = cardAppearance(library, quietLog);
-    named.read(undefined);
-    expect(named.member.current()).toEqual({ classes: { card: "x1a" } });
+    const { block, home } = row();
+    recorded(home.page);
+    const named = cardAppearance(quietLog);
+    named.read(block);
+    expect(named.member.current()).toEqual({ classes: { card: CARD_CLASS } });
 
-    const throwing = {
-      findClassModule() {
-        throw new Error("no tables yet");
-      },
-    };
-    for (const lacking of [{}, throwing]) {
-      const look = cardAppearance(lacking, quietLog);
-      look.read(undefined);
-      expect(look.member.current()).toBeUndefined();
-    }
+    const look = cardAppearance(quietLog);
+    look.read(undefined);
+    expect(look.member.current()).toBeUndefined();
   });
 
   it("tells its listeners when what it read is another, and only then", () => {
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     const told = vi.fn();
     const stop = look.member.subscribe(told);
     const { block, cards } = pair();
@@ -205,7 +206,7 @@ describe("the look of the client's own cards", () => {
     it("reads none of the client's cards", () => {
       const { home, block } = pair();
       home.box.classList.add("BigArtMode");
-      const look = cardAppearance({}, quietLog);
+      const look = cardAppearance(quietLog);
       expect(look.read(block)).toBe(false);
       expect(look.member.current()?.measures).toBeUndefined();
     });
@@ -220,7 +221,7 @@ describe("the look of the client's own cards", () => {
         clientCard(home.page, { ...CARD, left: 134 }),
       );
       home.box.append(strip);
-      const look = cardAppearance({}, quietLog);
+      const look = cardAppearance(quietLog);
       expect(look.read(home.recents)).toBe(false);
       expect(look.member.current()?.measures).toBeUndefined();
     });
@@ -235,7 +236,7 @@ describe("the look of the client's own cards", () => {
       return card;
     };
     home.grid.append(own(0), own(146));
-    const look = cardAppearance({}, quietLog);
+    const look = cardAppearance(quietLog);
     expect(look.read(home.recents)).toBe(false);
     expect(look.member.current()?.measures).toBeUndefined();
   });
@@ -255,14 +256,14 @@ describe("the look of the client's own cards", () => {
         getItem: (key: string) => storage.get(key) ?? null,
         setItem: (key: string, value: string) => void storage.set(key, value),
       } as Storage;
-      const first = cardAppearance({}, quietLog, store);
+      const first = cardAppearance(quietLog, store);
       const { home, block } = pair();
       Object.assign(home.view, { innerWidth: 854, innerHeight: 534, devicePixelRatio: 1.5 });
       first.read(block);
-      const next = cardAppearance({}, quietLog, store);
+      const next = cardAppearance(quietLog, store);
       expect(next.read(bare())).toBe(false);
       expect(next.member.current()?.measures).toMatchObject({ width: 134, height: 201, gap: 12 });
-      const other = cardAppearance({}, quietLog, store);
+      const other = cardAppearance(quietLog, store);
       other.read(bare(1280, 800));
       expect(other.member.current()?.measures).toBeUndefined();
     });
@@ -280,7 +281,7 @@ describe("the look of the client's own cards", () => {
       });
       const setItem = vi.fn();
       const store = { getItem: (key: string) => (key === "ds-cardsize" ? earlier : null), setItem };
-      const look = cardAppearance({}, quietLog, store as unknown as Storage);
+      const look = cardAppearance(quietLog, store as unknown as Storage);
       look.read(bare());
       expect(look.member.current()?.measures).toEqual({
         width: 114,
@@ -309,7 +310,7 @@ describe("the look of the client's own cards", () => {
         return () => told.splice(told.indexOf(listener), 1);
       },
     };
-    const look = cardAppearance({}, quietLog, undefined, marks);
+    const look = cardAppearance(quietLog, undefined, marks);
     const heard = vi.fn();
     look.member.subscribe(heard);
     look.read(pair().block);
@@ -340,7 +341,7 @@ describe("the look of the client's own cards", () => {
       read: vi.fn(async () => ({ found: false, reads: 1, records: 0, durationMs: 0 })),
       subscribe: () => () => {},
     };
-    const look = cardAppearance({}, quietLog, undefined, marks);
+    const look = cardAppearance(quietLog, undefined, marks);
     look.lookForMark(0);
     expect(marks.read).toHaveBeenCalledTimes(1);
     look.lookForMark();

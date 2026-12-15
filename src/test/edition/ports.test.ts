@@ -124,7 +124,12 @@ describe("the edition's bindings", () => {
   it("leave out the ports and members the loader's place does not fill", () => {
     const missing = unavailable(bindings(fakeLoader({ library }).loader, quietLog, client()).ports);
     expect(missing).toEqual(
-      expect.arrayContaining(["lifecycle.safeMode", "quickAccess.mark", "backend.on"]),
+      expect.arrayContaining([
+        "lifecycle.safeMode",
+        "quickAccess.mark",
+        "backend.on",
+        "filePicker",
+      ]),
     );
     for (const filled of [
       "home",
@@ -165,7 +170,6 @@ describe("the edition's bindings", () => {
       "sidecar",
       "sidecar.open",
       "sidecar.close",
-      "filePicker",
       "network",
       "network.wishlist",
       "network.country",

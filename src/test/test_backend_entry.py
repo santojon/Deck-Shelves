@@ -31,7 +31,7 @@ EDITION = {
     "get_shortcut_tags", "download_release", "get_wishlist", "log_line", "plugin_version",
     "get_client_channel",
 }
-LOADER_HOOKS = {"_main", "_unload", "_uninstall", "_migration"}
+LOADER_HOOKS = {"_main", "_unload", "_uninstall"}
 SALT = "0123456789abcdef0123456789abcdef"
 
 

@@ -1,13 +1,24 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { THEME_MARKS, themeMarks } from "../../ports/home/themes";
 import { type FakeHome, fakeHome } from "./fake-home";
 import { quietLog } from "./fake-loader";
+
+// The names the client's reader gives the row's classes on the client in use.
+const client = vi.hoisted(() => ({ row: {} as Record<string, string> }));
+
+vi.mock("@open-gaming-tools/steam", async (original) => ({
+  ...(await original<object>()),
+  createClientClasses: () => ({
+    className: (group: string, key: string) => (group === "gameRow" ? client.row[key] : undefined),
+  }),
+}));
 
 let open: FakeHome[] = [];
 afterEach(() => {
   for (const home of open) home.close();
   open = [];
+  client.row = {};
 });
 
 /** A sheet as the theme loader puts one in the page. */
@@ -101,17 +112,10 @@ describe("the marks of the themes that style the Home", () => {
   });
 
   it("tell a theme by the name the running client gives the class its sheet styles", () => {
-    const library = {
-      findClassModule: (has: (table: unknown) => boolean) =>
-        [
-          { BasicGameCarousel: "q1w", CarouselGameLabel: "e2r", TextBoxCarouselContents: "t3y" },
-        ].find(has),
-    };
-    expect(read([".t3y { display: none; }"], {}, library)).toEqual({
-      "data-ds-theme-clc": "disable",
-    });
     expect(read([".t3y { display: none; }"])).toEqual({});
-    expect(read([".t3y { color: red; } .other { display: none; }"], {}, library)).toEqual({});
+    client.row = { TextBoxCarouselContents: "t3y" };
+    expect(read([".t3y { display: none; }"])).toEqual({ "data-ds-theme-clc": "disable" });
+    expect(read([".t3y { color: red; } .other { display: none; }"])).toEqual({});
   });
 
   it("tell what a theme does to the box of a card without art, one word for each option", () => {

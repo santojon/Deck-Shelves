@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph loader["Decky Loader"]
-        frontend["Frontend: plugin panel,<br/>router hook, toasts, file picker"]
+        frontend["Frontend: plugin panel,<br/>router hook, toasts"]
         python["Python runtime"]
     end
 
@@ -138,7 +138,7 @@ diagnostics.
 |---|---|
 | Lifecycle | a new id per activation, a new session per client start |
 | Environment | the loader's name, the system from the user agent, the client's language, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
-| UI | the client's React and the loader's UI library, with the client's own mounted components where the library lacks a member |
+| UI | the client's React and the client's own mounted components, with the loader's UI library for the client's menu and modal stack |
 | Quick Access | the plugin's panel in the loader's list, and the plugin's own tab when that option is on |
 | Pages | pages under `/deck-shelves/` through the loader's router hook |
 | Notifications | the loader's toasts, with the plugin's logo |
@@ -157,7 +157,6 @@ diagnostics.
 | Tab sections | the core's sections in the client's own Quick Access tabs, placed by `@open-gaming-tools/steam` |
 | Input | the controller's presses and the keys on the controller interface, and the on-screen keyboard |
 | Client settings | the client's idle timeouts, for the screensaver |
-| File picker | the loader's file and folder picker |
 | Host page | the system browser, and the plugin's update page |
 | Network | the core's requests, sent by the backend to the hosts the core allows |
 | Coexistence | the record that lets copies of the plugin in one client agree on who acts |
@@ -172,17 +171,19 @@ build resolves to `src/shims/host-api.ts`. The plugin takes from the loader what
 a loader plugin needs: its registration, the call to the backend, the router
 hook for its pages and for the Home area, the modal stack its dialogs open on,
 the client's menu its dropdowns and row menus open, and the toaster for its
-toasts. Everything else comes first from the plugin, the UI library and what the
-client itself has mounted: the focus target, the file picker, navigation and the
-table of button codes. The loader's library is read only for what none of those
-gives, so the
-plugin never goes without a piece the loader has. The seam reads what the running
-loader provides at run time; nothing of the loader is bundled. The plugin runs on
-the client builds that run the client's code as ES modules, under the loader's 4
-line. React is the client's own: `react` and its JSX runtime resolve to the UI
-library's stand-ins, which `src/shims/react.ts` binds to the client's React
-before anything draws. The bundle carries no copy of React, and a check fails
-the build if one ever gets in.
+toasts. Everything else comes from the plugin, the UI library and what the
+client itself has mounted: the focus target and the table of button codes,
+navigation, and the class names of the client's cards and rows. The file picker
+is the core's own, over the backend's folder listing. The loader's library still
+gives the game menu's class and separator, its entry and submenu until the
+client has shown a game menu, and the class tables the theme marks read. The
+seam reads what the running loader provides at run time; nothing of the loader
+is bundled. The plugin runs on the client builds that run the client's code as
+ES modules, under the loader's 4 line. React is the client's own: `react` and
+its JSX runtime resolve to the UI library's stand-ins, which
+`src/shims/react.ts` binds to the client's React before anything draws. The
+bundle carries no copy of React, and a check fails the build if one ever gets
+in.
 
 ## The Home
 

@@ -1,25 +1,11 @@
 // A stand-in for the loader, its UI library and the plugin's backend, recording what it is handed.
 import { version as CORE_VERSION } from "@deck-shelves/core/package.json";
-import { createElement, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CORE_VERSION_METHOD } from "../../ports/backend";
 import type { Loader } from "../../ports/loader";
 
 type Args = Readonly<Record<string, unknown>>;
 type Answer = (method: string, args: Args) => unknown;
-
-/** A focus target as the client's: a plain element that runs `onActivate` on a click. */
-export function Focusable(props: {
-  children?: ReactNode;
-  onActivate?: () => void;
-  className?: string;
-  role?: string;
-}) {
-  return createElement(
-    "div",
-    { className: props.className, role: props.role, onClick: props.onActivate, "data-fake": "focus" },
-    props.children,
-  );
-}
 
 interface Given {
   library?: Record<string, unknown>;
@@ -38,7 +24,6 @@ export function fakeLoader(options: Given = {}) {
   const routes = new Map<string, unknown>();
   /** The components the loader was handed to draw in the client's own tree, by name. */
   const components = new Map<string, () => ReactNode>();
-  const navigation: string[] = [];
   let written: unknown = options.settings;
   const methods: Record<string, (args: Args) => unknown> = {
     get_settings: () => written ?? { enabled: false },
@@ -67,20 +52,11 @@ export function fakeLoader(options: Given = {}) {
       return (options.answer ?? settings)(method, args ?? {});
     },
     lent: {
-      library: {
-        Navigation: {
-          Navigate: (path: string) => navigation.push(`open ${path}`),
-          NavigateBack: () => navigation.push("back"),
-          CloseSideMenus: () => navigation.push("close menus"),
-        },
-        ...options.library,
-      },
+      library: { ...options.library },
       toast: (toast: unknown) => toasts.push(toast) > 0,
-      // A picker the user always cancels.
-      pick: async () => undefined,
     },
   };
-  return { loader, calls, toasts, routes, components, navigation, written: () => written };
+  return { loader, calls, toasts, routes, components, written: () => written };
 }
 
 export const quietLog = { debug() {}, info() {}, warn() {}, error() {} };
