@@ -3,7 +3,7 @@
 Deck Shelves supports advanced game filtering with AND/OR logic using filter groups.
 
 <p align="center">
-  <img src="../assets/screenshots/shelf-edit-filters.png" alt="Edit shelf — Filters tab (saved filters + AND/OR groups)" width="640">
+  <img src="../assets/screenshots/shelf-edit-filters.png" alt="Edit shelf, the Filters tab with saved filters and condition groups" width="640">
 </p>
 
 ## How a shelf resolves

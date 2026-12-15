@@ -18,7 +18,11 @@ A shelf can show a collection, a library tab, the result of a filter, your
 wishlist or a store list. Everything is arranged from the Quick Access menu in
 Gaming Mode.
 
-New to it? The [getting-started guide](https://github.com/santojon/Deck-Shelves/discussions/48)
+<p align="center">
+  <img src="assets/screenshots/qam-panel.png" alt="The Deck Shelves panel in the Quick Access menu" width="320">
+</p>
+
+New to it? The [getting-started guide](docs/getting-started.md)
 walks through the first shelves. Questions and ideas go to the
 [Discord](https://discord.gg/EChuVEDakk) or [r/DeckShelves](https://www.reddit.com/r/DeckShelves/).
 
@@ -161,9 +165,17 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
   your screenshots, in place of Steam's.
 - **Own Quick Access tab** (experimental): a Deck Shelves tab next to
   Performance instead of only inside Decky's list.
+- **Native integrations**: a Deck Shelves section in the client's own Quick
+  Access tabs, each turned on by you: Quick Settings shows the active profile
+  and a shortcut to your profiles, Notifications the latest notifications and
+  the silence switch.
 - A [plugin API](docs/plugin-api.md) for other plugins to add sources,
   filters, sorts, search providers and more.
 - 19 languages.
+
+<p align="center">
+  <img src="assets/screenshots/quick-settings.png" alt="The Deck Shelves section in the Quick Settings tab" width="320">
+</p>
 
 ## Installation
 
