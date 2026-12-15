@@ -122,6 +122,7 @@ describe("the backend of a QA build", () => {
     await expect(backend.call("get_settings")).resolves.toMatchObject({ devModeEnabled: true });
     await expect(backend.call("get_wishlist")).resolves.toEqual({ method: "get_wishlist" });
     await expect(backend.call("data_status")).resolves.toEqual({ on: false, reason: "fixture" });
+    await expect(backend.call("save_picture", { name: "a.png", data: "AA==" })).resolves.toEqual({ ok: false });
     for (const write of ["set_settings", "data_call", "create_backup", "download_release", "erase_all_data"]) {
       await expect(backend.call(write)).rejects.toBeInstanceOf(BackendError);
     }
@@ -141,6 +142,17 @@ describe("the bindings of a QA build", () => {
     expect(empty?.collections()).toEqual([]);
     expect(qaPorts({ library } as never, {}).library).toBe(library);
     expect(playlessLibrary(library).apps()[0]?.name).toBe("One");
+  });
+
+  it("give the same list without play until the library changes", () => {
+    let listed = [{ appId: 1, name: "One", playtimeMinutes: 90 }];
+    const library = { loaded: true, apps: () => listed } as unknown as LibraryPort;
+    const playless = playlessLibrary(library);
+    const first = playless.apps();
+    expect(playless.apps()).toBe(first);
+    listed = [...listed, { appId: 2, name: "Two", playtimeMinutes: 5 }];
+    expect(playless.apps()).not.toBe(first);
+    expect(playless.apps()).toHaveLength(2);
   });
 
   it("keep the cloud storage out and the client's idle times unwritten", async () => {

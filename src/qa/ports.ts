@@ -52,6 +52,8 @@ export function qaBackend(port: BackendPort, flags: QaFlags): BackendPort {
     get_settings: async (method, args) => qaDocument(await port.call(method, args), flags),
     // History and backups stay in memory: the data files read as off.
     data_status: async () => ({ on: false, reason: "fixture" }),
+    // Pictures are offered as on the device, and saving one answers that nothing was saved.
+    save_picture: async () => ({ ok: false }),
   };
   const call: BackendPort["call"] = async (method, args) => {
     const answer = answers[method] ?? (isRead(method) ? port.call : refused);
@@ -158,7 +160,14 @@ const FAILED: RecentsStatus = { kind: "failed", detail: "a development build mad
 /** The library with no play time and no last play on any app, so no game counts as played. */
 export function playlessLibrary(port: LibraryPort): LibraryPort {
   const playless = (app: LibraryApp) => ({ ...app, playtimeMinutes: undefined, lastPlayed: undefined });
-  const apps = () => port.apps().map(playless);
+  // The same list back while the library has not changed, as screens compare lists by identity.
+  let listed: readonly LibraryApp[] | undefined;
+  let shown: readonly LibraryApp[] = [];
+  const apps = () => {
+    const now = port.apps();
+    if (now !== listed) [listed, shown] = [now, now.map(playless)];
+    return shown;
+  };
   const get = (target: LibraryPort, key: string | symbol) => (key === "apps" ? apps : Reflect.get(target, key));
   return new Proxy(port, { get });
 }
