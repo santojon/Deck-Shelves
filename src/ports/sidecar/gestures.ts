@@ -1,5 +1,5 @@
-// The column's own gestures, while the user keeps the defaults for them: the D-pad right twice on
-// the main column's rightmost control opens it, and the D-pad left out of the column closes it.
+// The gesture that opens the column, while the user keeps its default: the D-pad right twice on the
+// main column's rightmost control. The D-pad left that closes it is the column's (`column.tsx`).
 // The client sends each press to the focused element, and it goes up the page.
 import type { BindingAction } from "@deck-shelves/core/integrations";
 import { focusedIn } from "../../client/focus";
