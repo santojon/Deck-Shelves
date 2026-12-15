@@ -23,10 +23,10 @@ function row(...boxes: Parameters<typeof clientCard>[1][]) {
 
 const pair = () => row({ ...CARD, left: 0 }, { ...CARD, left: 146 });
 
-// The card's class on the builds the client's reader knows, once the page's sheets name it.
+// The card's class, once the page's stylesheet names it.
 const CARD_CLASS = "_8yMpZzQWXLQ-";
 
-function recorded(page: Document) {
+function withCardSheet(page: Document) {
   const sheet = page.head.appendChild(page.createElement("style"));
   sheet.append(`.${CARD_CLASS} {} .E6FHi-jyiIw- {}`);
 }
@@ -147,7 +147,7 @@ describe("the look of the client's own cards", () => {
 
   it("has the class the client names for a card", () => {
     const { block, cards, home } = pair();
-    recorded(home.page);
+    withCardSheet(home.page);
     for (const card of cards) {
       card.removeAttribute("role");
       card.className = `${CARD_CLASS} x9z`;
@@ -175,7 +175,7 @@ describe("the look of the client's own cards", () => {
 
   it("has only the class where the Home shows no card, and nothing without either", () => {
     const { block, home } = row();
-    recorded(home.page);
+    withCardSheet(home.page);
     const named = cardAppearance(quietLog);
     named.read(block);
     expect(named.member.current()).toEqual({ classes: { card: CARD_CLASS } });

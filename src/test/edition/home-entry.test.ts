@@ -10,7 +10,7 @@ import { clientCard, type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-h
 import { fakeLoader } from "./fake-loader";
 import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
 
-// The focus members the client has mounted, as its reader hands them over, when a test gives them.
+// The focus members the client has mounted, as the UI reader gives them, if a test sets them.
 const mounted = vi.hoisted(() => ({ focus: undefined as object | undefined }));
 
 vi.mock("@open-gaming-tools/steam", async (original) => {

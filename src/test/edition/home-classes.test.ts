@@ -4,17 +4,17 @@ import { clientClass } from "../../ports/home/classes";
 
 const CARD = ["libraryItem", "LibraryItemBox"] as const;
 
-// The names the client gives a library item on the builds the client's reader knows.
-const RECORDED = "._8yMpZzQWXLQ- {} .E6FHi-jyiIw- {}";
+// A library item's class names, as the client's stylesheet holds them.
+const ITEM_SHEET = "._8yMpZzQWXLQ- {} .E6FHi-jyiIw- {}";
 
-// A page of its own for each case: what a page's reader found stays found.
+// A page of its own for each case: the names read from a page are kept for it.
 const page = () => document.implementation.createHTMLDocument();
 
 describe("a class of the client's", () => {
-  it("comes from the client's reader once the page's sheets hold its names", () => {
+  it("is read from the page's sheets once they hold its names", () => {
     const shown = document;
     const sheet = shown.head.appendChild(shown.createElement("style"));
-    sheet.append(RECORDED);
+    sheet.append(ITEM_SHEET);
     expect(clientClass(shown, CARD)).toBe("_8yMpZzQWXLQ-");
   });
 

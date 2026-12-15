@@ -86,7 +86,7 @@ export function bindings(
     { current: () => lentComponents },
   ];
   const ui = uiPort(React, sources, log);
-  const navigation = pageMovesOf(client);
+  const navigation = pageMovesOf(client, log);
   const account = accountPort(client);
   // Every call waits until the backend's core is the bundle's.
   const checked = checkedBackend(backendPort(loader.call), CORE_VERSION, log);

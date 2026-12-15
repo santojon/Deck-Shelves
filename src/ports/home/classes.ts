@@ -1,5 +1,5 @@
-// The names the client in use gives its classes, as its own reader gives the card's and the
-// row's. The plugin keeps none of them.
+// The names the client in use gives its classes, as the class reader of `@open-gaming-tools/steam`
+// gives the card's and the row's. The plugin keeps none of them.
 import { type ClassGroupName, type ClientClasses, createClientClasses } from "@open-gaming-tools/steam";
 import { textOf, tried } from "../../client/values";
 import { memberOf } from "../shape";

@@ -174,16 +174,15 @@ the client's menu its dropdowns and row menus open, and the toaster for its
 toasts. Everything else comes from the plugin, the UI library and what the
 client itself has mounted: the focus target and the table of button codes,
 navigation, and the class names of the client's cards and rows. The file picker
-is the core's own, over the backend's folder listing. The loader's library still
-gives the game menu's class and separator, its entry and submenu until the
-client has shown a game menu, and the class tables the theme marks read. The
-seam reads what the running loader provides at run time; nothing of the loader
-is bundled. The plugin runs on the client builds that run the client's code as
-ES modules, under the loader's 4 line. React is the client's own: `react` and
-its JSX runtime resolve to the UI library's stand-ins, which
-`src/shims/react.ts` binds to the client's React before anything draws. The
-bundle carries no copy of React, and a check fails the build if one ever gets
-in.
+is the core's own, over the backend's folder listing. The loader's library gives
+the game menu's class and separator, its entry and submenu until the client has
+shown a game menu, and the class tables the theme marks read. The seam looks up
+what the loader provides when the plugin loads; nothing of the loader is
+bundled. The plugin works on the client builds that load the client's code as ES
+modules, under the loader's 4 line. React is the client's own: `react` and its
+JSX runtime resolve to the UI library's stand-ins, which `src/shims/react.ts`
+binds to the client's React before anything draws. The bundle carries no copy of
+React, and a check fails the build if one ever gets in.
 
 ## The Home
 

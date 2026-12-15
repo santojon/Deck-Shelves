@@ -11,10 +11,9 @@ not a claim of endorsement or affiliation.
 ## Platform
 
 - **[Decky Loader](https://github.com/SteamDeckHomebrew/decky-loader)** — the homebrew plugin platform Deck
-  Shelves runs on. The plugin uses the loader's API and UI library, read at
-  run time, for its Python↔frontend bridge, focus, menus, dialogs, routing,
-  the file picker and toasts, through one adapter module
-  (`src/runtime/host/decky.ts`).
+  Shelves is built for. The plugin uses the loader's API and UI library, read
+  when the plugin loads, for its Python↔frontend bridge, menus, dialogs, routing
+  and toasts, through one adapter module (`src/runtime/host/decky.ts`).
   *Used throughout.*
 
 ## Inspirations & interoperability

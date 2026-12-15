@@ -16,7 +16,7 @@ function windowMoves() {
     m_MenuStore: { CloseSideMenus: () => navigation.push("close menus") },
   };
   const client = clientOf({ SteamUIStore: { WindowStore: { GamepadUIMainWindowInstance: main } } });
-  return { navigation, moves: pageMovesOf(client) };
+  return { navigation, moves: pageMovesOf(client, quietLog) };
 }
 
 describe("the pages", () => {

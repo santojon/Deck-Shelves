@@ -4,7 +4,7 @@ import { THEME_MARKS, themeMarks } from "../../ports/home/themes";
 import { type FakeHome, fakeHome } from "./fake-home";
 import { quietLog } from "./fake-loader";
 
-// The names the client's reader gives the row's classes on the client in use.
+// The names the class reader gives the row's classes on the client in use.
 const client = vi.hoisted(() => ({ row: {} as Record<string, string> }));
 
 vi.mock("@open-gaming-tools/steam", async (original) => ({

@@ -23,7 +23,7 @@ const clientWith = (menus?: Menus) =>
 function bound(given: { menus?: Menus } = {}) {
   const focus = { ask: vi.fn(), restore: vi.fn() };
   const client = clientWith(given.menus);
-  const from = { client, navigation: pageMovesOf(client), focus };
+  const from = { client, navigation: pageMovesOf(client, quietLog), focus };
   return { focus, port: navigationPort(from, quietLog) };
 }
 
@@ -81,7 +81,7 @@ describe("the client's side menus", () => {
     const port = navigationPort(
       {
         client: clientOf({}),
-        navigation: pageMovesOf(clientOf({})),
+        navigation: pageMovesOf(clientOf({}), quietLog),
         focus: { ask: vi.fn(), restore: vi.fn() },
       },
       quietLog,
@@ -125,17 +125,24 @@ describe("the client's router moves", () => {
 
   it("go through the client's own window", () => {
     const moves = { Navigate: vi.fn(), NavigateBack: vi.fn() };
-    const navigation = pageMovesOf(clientRouting(moves));
+    const warn = vi.fn();
+    const navigation = pageMovesOf(clientRouting(moves), { ...quietLog, warn });
     navigation.open("/library");
     navigation.back();
     expect(moves.Navigate).toHaveBeenCalledWith("/library");
     expect(moves.NavigateBack).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
   });
 
-  it("do nothing, with no throw, where the client offers no move", () => {
-    const navigation = pageMovesOf(clientRouting());
+  it("tell the window's reason, with no throw, where the client offers no move", () => {
+    const warn = vi.fn();
+    const navigation = pageMovesOf(clientRouting(), { ...quietLog, warn });
     expect(() => navigation.open("/library")).not.toThrow();
     expect(() => navigation.back()).not.toThrow();
     expect(() => navigation.closeMenus()).not.toThrow();
+    const reason = { reason: expect.any(String) };
+    expect(warn).toHaveBeenCalledWith("the page was not opened", reason);
+    expect(warn).toHaveBeenCalledWith("the page was not left", reason);
+    expect(warn).toHaveBeenCalledWith("the side menus were not closed", reason);
   });
 });
