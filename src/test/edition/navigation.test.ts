@@ -23,7 +23,7 @@ const clientWith = (menus?: Menus) =>
 function bound(given: { menus?: Menus } = {}) {
   const focus = { ask: vi.fn(), restore: vi.fn() };
   const client = clientWith(given.menus);
-  const from = { client, navigation: pageMovesOf(client, quietLog), focus };
+  const from = { client, navigation: pageMovesOf(client, undefined, quietLog), focus };
   return { focus, port: navigationPort(from, quietLog) };
 }
 
@@ -81,7 +81,7 @@ describe("the client's side menus", () => {
     const port = navigationPort(
       {
         client: clientOf({}),
-        navigation: pageMovesOf(clientOf({}), quietLog),
+        navigation: pageMovesOf(clientOf({}), undefined, quietLog),
         focus: { ask: vi.fn(), restore: vi.fn() },
       },
       quietLog,
@@ -126,7 +126,7 @@ describe("the client's router moves", () => {
   it("go through the client's own window", () => {
     const moves = { Navigate: vi.fn(), NavigateBack: vi.fn() };
     const warn = vi.fn();
-    const navigation = pageMovesOf(clientRouting(moves), { ...quietLog, warn });
+    const navigation = pageMovesOf(clientRouting(moves), undefined, { ...quietLog, warn });
     navigation.open("/library");
     navigation.back();
     expect(moves.Navigate).toHaveBeenCalledWith("/library");
@@ -134,9 +134,30 @@ describe("the client's router moves", () => {
     expect(warn).not.toHaveBeenCalled();
   });
 
-  it("tell the window's reason, with no throw, where the client offers no move", () => {
+  it("fall to the loader's navigation where the client offers no move", () => {
+    const lent = { Navigate: vi.fn(), NavigateBack: vi.fn(), CloseSideMenus: vi.fn() };
     const warn = vi.fn();
-    const navigation = pageMovesOf(clientRouting(), { ...quietLog, warn });
+    const navigation = pageMovesOf(clientRouting(), { Navigation: lent }, { ...quietLog, warn });
+    navigation.open("/library");
+    navigation.back();
+    navigation.closeMenus();
+    expect(lent.Navigate).toHaveBeenCalledWith("/library");
+    expect(lent.NavigateBack).toHaveBeenCalledTimes(1);
+    expect(lent.CloseSideMenus).toHaveBeenCalledTimes(1);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("leave the loader's navigation alone while the window moves", () => {
+    const moves = { Navigate: vi.fn() };
+    const lent = { Navigate: vi.fn() };
+    pageMovesOf(clientRouting(moves), { Navigation: lent }, quietLog).open("/library");
+    expect(moves.Navigate).toHaveBeenCalledWith("/library");
+    expect(lent.Navigate).not.toHaveBeenCalled();
+  });
+
+  it("tell the window's reason, with no throw, where neither offers a move", () => {
+    const warn = vi.fn();
+    const navigation = pageMovesOf(clientRouting(), undefined, { ...quietLog, warn });
     expect(() => navigation.open("/library")).not.toThrow();
     expect(() => navigation.back()).not.toThrow();
     expect(() => navigation.closeMenus()).not.toThrow();

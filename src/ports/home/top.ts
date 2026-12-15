@@ -14,6 +14,8 @@ const REFUSED = "The Home did not take the plugin's block.";
 export interface TopOptions {
   /** The loader's router hook, which draws a component in the client's own tree. */
   readonly routerHook: unknown;
+  /** The loader's UI library, whose module lookup can find the client's `createRoot`. */
+  readonly library: unknown;
   readonly content: () => unknown;
   readonly failed: (detail: string) => void;
   /** Asks the area to look at the Home again: the block was marked ready or changed its size. */
@@ -104,7 +106,7 @@ export function topBlock(o: TopOptions, log: Logger) {
         name: "DeckShelvesHomeTop",
         routerHook: o.routerHook,
         portal: portalIn(),
-        rootIn: ownRootIn,
+        rootIn: ownRootIn(o.library),
         content: o.content,
         failed: broken,
         arrived: o.changed,

@@ -23,7 +23,8 @@ export interface HomeSources {
   readonly client: Client;
   /** The loader's router hook, which draws a component in the client's own tree. */
   readonly routerHook: unknown;
-  /** The loader's UI library, for the names of the client's classes a theme is told by. */
+  /** The loader's UI library, read last for the class names of the client's cards and rows and
+   *  for the client's `createRoot`. */
   readonly library: unknown;
   /** The table of the pad's buttons the UI port holds now. */
   readonly codes: () => unknown;
@@ -337,7 +338,7 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
         name: "DeckShelvesHome",
         routerHook: from.routerHook,
         portal: portalIn(),
-        rootIn: ownRootIn,
+        rootIn: ownRootIn(from.library),
         content,
         failed: broken,
         arrived: () => check(a),
@@ -370,7 +371,7 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
  */
 export function homePort(from: HomeSources, log: Logger) {
   const rebuilt = listeners<void>(log);
-  const cards = cardAppearance(log, from.storage);
+  const cards = cardAppearance(from.library, log, from.storage);
   let area: Area | undefined;
   const main = from.client.mainWindow();
   // The area while it sits on the Home; an area that was removed keeps what it last knew.
@@ -431,7 +432,10 @@ export function homePort(from: HomeSources, log: Logger) {
     },
     mountTop(content, failed) {
       kept.top?.remove();
-      const made = topBlock({ routerHook: from.routerHook, content, failed, changed: again }, log);
+      const made = topBlock(
+        { routerHook: from.routerHook, library: from.library, content, failed, changed: again },
+        log,
+      );
       kept.top = made;
       return {
         ready: () => made.ready(),

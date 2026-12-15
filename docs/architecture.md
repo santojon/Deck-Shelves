@@ -44,7 +44,7 @@ flowchart TB
     end
 
     subgraph loader["Decky Loader"]
-        frontend["Frontend: plugin panel,<br/>router hook, toasts"]
+        frontend["Frontend: plugin panel,<br/>router hook, toasts, file picker"]
         python["Python runtime"]
     end
 
@@ -158,6 +158,7 @@ diagnostics.
 | Tab sections | the core's sections in the client's own Quick Access tabs, placed by `@open-gaming-tools/steam` |
 | Input | the controller's presses and the keys on the controller interface, and the on-screen keyboard |
 | Client settings | the client's idle timeouts, for the screensaver |
+| File picker | the loader's file and folder picker, where the core's own lists no folders |
 | Host page | the system browser, and the plugin's update page |
 | Network | the core's requests, sent by the backend to the hosts the core allows |
 | Coexistence | the record that lets copies of the plugin in one client agree on who acts |
@@ -172,13 +173,17 @@ build resolves to `src/shims/host-api.ts`. The plugin takes from the loader what
 a loader plugin needs: its registration, the call to the backend, the router
 hook for its pages and for the Home area, the modal stack its dialogs open on,
 the client's menu its dropdowns and row menus open, and the toaster for its
-toasts. Everything else comes from the plugin, the UI library and what the
-client itself has mounted: navigation and the class names of the client's cards
-and rows. The focus target and the table of button codes are the client's, and
-the loader's while the client has none mounted. The file picker is the core's
-own, over the backend's folder listing. The loader's library also gives the game
-menu's class and separator, its entry and submenu until the client has shown a
-game menu, and the class tables the theme marks read. The seam looks up
+toasts. Everything else comes first from the plugin, the UI library and what the
+client itself has mounted: navigation, the focus target and the table of button
+codes, and the class names of the client's cards and rows. The file picker is
+the core's own, over the backend's folder listing. The loader stands in for each
+of those only where ours gives nothing: its navigation where the client's window
+offers no move, its focus target and button table while the client has none
+mounted, its class lookup for the names the client's sheets do not hold, its
+module lookup for the client's `createRoot` where the bound React DOM makes no
+roots, and its picker where the backend lists no folders. The loader's library also gives the
+game menu's class and separator, its entry and submenu until the client has
+shown a game menu, and the class tables the theme marks read. The seam looks up
 what the loader provides when the plugin loads; nothing of the loader is
 bundled. The plugin works on the client builds that load the client's code as ES
 modules, under the loader's 4 line. React is the client's own: `react` and its

@@ -6,7 +6,7 @@ import type { WindowMove } from "@open-gaming-tools/steam";
 import type { Client } from "../client/client";
 import { menuOpen } from "../client/windows";
 import type { HomeFocus } from "./home/focus";
-import { guarded } from "./shape";
+import { guarded, memberOf, methodOf } from "./shape";
 
 /** The edition's moves between pages, and its closing of the client's side menus. */
 export interface PageMoves {
@@ -15,18 +15,35 @@ export interface PageMoves {
   closeMenus(): void;
 }
 
-// A move the window refuses or cannot make is told, with the window's reason.
-function told(log: Logger, what: string, move: WindowMove): void {
-  if (!move.ok) log.warn(what, { reason: move.reason });
+// Where the window gives no move, the loader's navigation, from its library, makes it.
+const LENT_WHEN = new Set<string>(["not-offered", "no-window"]);
+
+// A move the window refuses or cannot make, with no lent one to stand in, is told with the
+// window's reason.
+function orLent(log: Logger, what: string, move: WindowMove, lent?: () => void): void {
+  if (move.ok) return;
+  if (lent && LENT_WHEN.has(move.reason)) lent();
+  else log.warn(what, { reason: move.reason });
 }
 
-/** The moves go through the client's controller window, its router and its side menus. */
-export function pageMovesOf(client: Pick<Client, "main">, log: Logger): PageMoves {
+/** The moves go through the client's controller window, its router and its side menus; the
+ *  loader's navigation serves only where the window gives none. */
+export function pageMovesOf(
+  client: Pick<Client, "main">,
+  library: unknown,
+  log: Logger,
+): PageMoves {
   const { main } = client;
+  const lent = memberOf(library, "Navigation");
+  const move = (name: string, ...args: unknown[]) => {
+    const method = methodOf(lent, name);
+    return method && (() => void method(...args));
+  };
   return {
-    open: (path) => told(log, "the page was not opened", main.open(path)),
-    back: () => told(log, "the page was not left", main.back()),
-    closeMenus: () => told(log, "the side menus were not closed", main.closeSideMenus()),
+    open: (path) => orLent(log, "the page was not opened", main.open(path), move("Navigate", path)),
+    back: () => orLent(log, "the page was not left", main.back(), move("NavigateBack")),
+    closeMenus: () =>
+      orLent(log, "the side menus were not closed", main.closeSideMenus(), move("CloseSideMenus")),
   };
 }
 

@@ -76,3 +76,13 @@ export function lentToast(toast: unknown): unknown {
   if (!show) throw new Error("the loader has no toaster");
   return show(toast);
 }
+
+const pickerOf = (lender: unknown) =>
+  methodOf(lender, "openFilePicker") ?? methodOf(memberOf(lender, "filePicker"), "openFilePicker");
+
+/** Opens the loader's file picker with the arguments it takes. */
+export async function lentPick(...args: unknown[]): Promise<unknown> {
+  const pick = lenders().map(pickerOf).find((found) => found !== undefined);
+  if (!pick) throw new Error("Deck Shelves: the loader has no file picker");
+  return await pick(...args);
+}

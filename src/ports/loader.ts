@@ -1,6 +1,6 @@
 // What the bindings take from the loader, read through the seam. None of it is trusted to have a
 // shape: each binding checks what it uses.
-import { call, lentLibrary, lentToast, routerHookOf } from "../runtime/host/decky";
+import { call, lentLibrary, lentPick, lentToast, routerHookOf } from "../runtime/host/decky";
 
 /** What the loader lends besides its entry, the backend and the routes. The bindings take each
  *  member last, where the steam package, the UI library and the edition's own code have none. */
@@ -9,6 +9,8 @@ export interface Lent {
   readonly library: unknown;
   /** Shows a toast through the loader's toaster: what the toaster answers. Throws where it has none. */
   readonly toast: (toast: unknown) => unknown;
+  /** The loader's file picker, with the arguments it takes. */
+  readonly pick?: (...args: unknown[]) => Promise<unknown>;
 }
 
 export interface Loader {
@@ -23,6 +25,6 @@ export function loaderOf(api: unknown): Loader {
   return {
     routerHook: routerHookOf(api),
     call: (method, args) => (args === undefined ? call(method) : call(method, args)),
-    lent: { library: lentLibrary(), toast: lentToast },
+    lent: { library: lentLibrary(), toast: lentToast, pick: lentPick },
   };
 }

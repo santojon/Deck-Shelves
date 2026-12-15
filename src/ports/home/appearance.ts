@@ -15,7 +15,7 @@ const MARK_AFTER_MOVE_MS = 1500;
 
 type Marks = Pick<CompatibilityMark, "component" | "read" | "subscribe">;
 
-// One of the client's cards: a link by its role, or by the class the client names.
+// One of the client's cards: a link by its role, or by the class the library names.
 const CARD = '[role="link"]';
 const MIN_WIDTH = 50;
 const MIN_HEIGHT = 80;
@@ -31,8 +31,8 @@ const AREA = "#deck-shelves-home-root";
 const OWN = `${AREA}, [data-ds-own], [data-sh-plugin], .ds-card`;
 
 // The card's own name, among the names of a library item.
-const CARD_CLASS = ["libraryItem", "LibraryItemBox"] as const;
-const cardClass = (page: Document | undefined) => clientClass(page, CARD_CLASS);
+const cardClass = (page: Document | undefined, library: unknown) =>
+  clientClass(page, library, ["libraryItem", "LibraryItemBox"], ["LibraryItemBox", "Draggable"]);
 
 const sized = (card: HTMLElement) =>
   card.offsetWidth >= MIN_WIDTH && card.offsetHeight >= MIN_HEIGHT;
@@ -120,6 +120,7 @@ const same = (a: CardAppearance | undefined, b: CardAppearance | undefined) =>
 
 /** The appearance as the core reads it, and the read of the client's cards that feeds it. */
 export function cardAppearance(
+  library: unknown,
   log: Logger,
   storage?: Storage,
   marks: Marks = createCompatibilityMark({ pluginRoot: isShRoot }),
@@ -163,7 +164,7 @@ export function cardAppearance(
 
     /** Reads the client's cards in the block of its recents row; false when it shows none. */
     read(block: HTMLElement | undefined): boolean {
-      card ??= cardClass(block?.ownerDocument);
+      card ??= cardClass(block?.ownerDocument, library);
       const { measures, first } = readCards(block, card);
       const size = sizeOf(block?.ownerDocument.defaultView);
       if (measures) keepMeasures(storage, size, measures);
@@ -191,7 +192,7 @@ export function cardAppearance(
 
     /** The client's cards in a block, in the page's order. */
     within(block: HTMLElement): HTMLElement[] {
-      card ??= cardClass(block.ownerDocument);
+      card ??= cardClass(block.ownerDocument, library);
       return cardsIn(block, card);
     },
   };

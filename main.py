@@ -76,6 +76,9 @@ class Plugin(EditionMethods):
     async def _uninstall(self):
         decky.logger.info("Deck Shelves backend uninstalled")
 
+    async def _migration(self):
+        pass
+
 
 # Every method the core's backend offers is one of the plugin's, under the same name.
 for _name, _method in inspect.getmembers(SettingsMethods, inspect.iscoroutinefunction):
