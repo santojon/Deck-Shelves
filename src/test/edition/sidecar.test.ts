@@ -1,14 +1,21 @@
 // @vitest-environment jsdom
 import type { SidecarTab } from "@deck-shelves/core";
-import type { ClientPlaces } from "@open-gaming-tools/steam";
+import type {
+  ClientPlaces,
+  QuickAccessArea,
+  QuickAccessSpace,
+  QuickAccessSpaceState,
+  SpaceRefusal,
+} from "@open-gaming-tools/steam";
 import { act, createElement, type ReactNode, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { moveTo } from "../../client/focus";
 import { quickAccess } from "../../ports/quick-access";
 import { sidecar } from "../../ports/sidecar";
-import { placeOf } from "../../ports/sidecar/frame";
-import { leftPressCloses, padCodes } from "../../ports/sidecar/gestures";
+import { padCodes } from "../../ports/sidecar/gestures";
 import { panelMenus } from "../../ports/sidecar/menus";
+import { bindDom } from "./client-dom";
 import { quietLog } from "./fake-loader";
 import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
 
@@ -16,6 +23,7 @@ import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
 let views: ((seen: boolean) => void)[] = [];
 
 beforeEach(() => {
+  bindDom();
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
   vi.stubGlobal(
     "IntersectionObserver",
@@ -34,8 +42,61 @@ afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   document.body.replaceChildren();
-  document.documentElement.removeAttribute("data-ds-sidecar-list");
+  document.documentElement.removeAttribute("data-deck-shelves-column-list");
 });
+
+const DECK = { left: 348, width: 506, height: 454 };
+
+/** The room beside the panel, as the client would open and end it. */
+function fakeRoom(refusals: SpaceRefusal[] = [], widensLater = false) {
+  const listeners = new Set<() => void>();
+  const s = { state: "closed" as QuickAccessSpaceState, area: null as QuickAccessArea | null };
+  const undone: number[] = [];
+  const tell = () => {
+    for (const listener of Array.from(listeners)) listener();
+  };
+  const placed = (box: Omit<QuickAccessArea, "document">) => {
+    s.area = { document, ...box };
+    tell();
+  };
+  const widen = () => {
+    s.state = "open";
+    placed(DECK);
+  };
+  const begin = () => {
+    if (widensLater) s.state = "opening";
+    else widen();
+  };
+  const end = () => {
+    if (s.state === "closed") return;
+    s.state = "closed";
+    s.area = null;
+    tell();
+  };
+  const space: QuickAccessSpace = {
+    open() {
+      const reason = refusals.shift();
+      if (reason) return { ok: false, reason };
+      begin();
+      return {
+        ok: true,
+        undo: () => {
+          if (s.state !== "closed") undone.push(1);
+          end();
+        },
+      };
+    },
+    area: () => s.area,
+    state: () => s.state,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => void listeners.delete(listener);
+    },
+  };
+  return { space, s, undone, end, placed, widen, listeners };
+}
+
+type FakeRoom = ReturnType<typeof fakeRoom>;
 
 interface Menu {
   readonly content: ReactNode;
@@ -49,13 +110,10 @@ function fakeManager() {
   const listeners = new Set<() => void>();
   const made: Menu[] = [];
   const state: { active?: Menu } = {};
-  const tell = () => {
-    for (const listener of Array.from(listeners)) listener();
-  };
   const show = (menu: Menu | undefined) => {
     state.active = menu;
     layer.render(menu?.content ?? null);
-    tell();
+    for (const listener of Array.from(listeners)) listener();
   };
   const manager = {
     m_ActiveMenu: undefined,
@@ -95,18 +153,15 @@ function Keeper(props: { manager: unknown; children: ReactNode }) {
   return props.children;
 }
 
-const MEASURE = { shown: true, wide: false, narrow: 348, window: { width: 854, height: 454 } };
-
-function placesDouble(box = true) {
+function placesDouble() {
   const read = vi.fn(async () => ({}));
-  const quickAccessBox = { element: () => null, panelDocument: () => null, measure: () => MEASURE };
-  const places = { quickAccess: box ? quickAccessBox : null, read, subscribe: () => () => {} };
+  const places = { quickAccess: null, read, subscribe: () => () => {} };
   return { places: places as unknown as ClientPlaces, read };
 }
 
 interface Given {
   manager?: FakeManager;
-  box?: boolean;
+  room?: FakeRoom;
   settings?: Readonly<Record<string, unknown>>;
 }
 
@@ -127,107 +182,100 @@ function tabOf(navigation: ReturnType<typeof fakeNavigation>, id = "general"): S
 
 async function drawn(given: Given = {}) {
   const navigation = fakeNavigation();
-  const { places, read } = placesDouble(given.box !== false);
-  const Focusable = focusTarget(navigation);
+  const { places, read } = placesDouble();
+  const room = given.room ?? fakeRoom();
+  const warned: unknown[] = [];
+  const clientMenu = vi.fn();
+  const ui = { focus: { FocusTarget: focusTarget(navigation), buttonCodes: BUTTONS, moveTo } };
   const side = sidecar({
-    focus: () => Focusable,
+    ui: () => ui,
     codes: () => BUTTONS,
     places,
     shown: () => qa.shown(),
-    log: quietLog,
+    clientMenu: () => clientMenu,
+    log: { ...quietLog, warn: (_message: string, context?: unknown) => warned.push(context) },
+    space: room.space,
   });
   const qa = quickAccess(side.Beside);
   side.follow(() => given.settings);
   const heard: boolean[] = [];
   side.port.subscribeOpen((open) => heard.push(open));
-  side.port.tabs([tabOf(navigation)]);
+  side.port.tabs([tabOf(navigation)], { backLabel: "Back" });
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   const host = given.manager && { manager: given.manager.manager, children: qa.content };
-  const body = host ? createElement(PanelHost, host) : qa.content;
-  await act(async () => root.render(body));
-  return { side, qa, container, root, heard, read, navigation };
+  await act(async () => root.render(host ? createElement(PanelHost, host) : qa.content));
+  return { side, qa, container, root, heard, read, navigation, room, warned, clientMenu };
 }
 
 type Drawn = Awaited<ReturnType<typeof drawn>>;
 
-async function shownAndOpen(d: Drawn) {
+async function shownAndOpen(d: Drawn, tab?: string) {
   await act(async () => views[0]?.(true));
-  await act(async () => d.side.port.open?.());
+  await act(async () => d.side.port.open?.(tab));
 }
 
-const frameIn = (scope: ParentNode) =>
-  scope.querySelector<HTMLElement>(".deck-shelves-qam-sidecar");
+const columnBox = () => document.body.querySelector<HTMLElement>(".sh-sidecar-column");
+const row = () => columnBox()?.querySelector<HTMLElement>(".row") ?? null;
+const titles = () =>
+  Array.from(columnBox()?.querySelectorAll('[role="tab"]') ?? [], (tab) => tab.textContent);
 
 describe("the column beside the panel", () => {
-  it("opens as one menu of the panel's own manager, and closes it once", async () => {
-    const manager = fakeManager();
-    const d = await drawn({ manager });
+  it("opens the room beside the panel, draws inside the panel, gives it back once", async () => {
+    const d = await drawn();
     await shownAndOpen(d);
-    expect(manager.made).toHaveLength(1);
-    expect(manager.state.active).toBe(manager.made[0]);
-    expect(frameIn(d.container)).toBeNull();
-    expect(frameIn(document.body)?.textContent).toContain("a row");
-    expect(d.read).not.toHaveBeenCalled();
+    expect(d.room.s.state).toBe("open");
+    expect(columnBox()?.textContent).toContain("a row");
+    expect(d.container.querySelector(".sh-sidecar-column")).toBe(columnBox());
     await act(async () => d.side.port.close?.());
-    expect([manager.state.active, d.heard]).toEqual([undefined, [true, false]]);
+    await act(async () => d.side.port.close?.());
+    expect([d.room.undone, d.heard, columnBox()]).toEqual([[1], [true, false], null]);
     await act(async () => d.root.unmount());
   });
 
   it("opens only while the panel shows", async () => {
-    const manager = fakeManager();
-    const d = await drawn({ manager });
+    const d = await drawn();
     await act(async () => d.side.port.open?.());
-    expect([manager.made.length, d.heard]).toEqual([0, []]);
+    expect([d.room.s.state, d.heard]).toEqual(["closed", []]);
     await act(async () => d.root.unmount());
   });
 
-  it("is marked closed once when the client closes its menu", async () => {
-    vi.useFakeTimers();
-    const manager = fakeManager();
-    const d = await drawn({ manager });
-    await shownAndOpen(d);
-    await act(async () => manager.show(undefined));
-    await act(async () => vi.advanceTimersByTime(200));
-    expect(d.heard).toEqual([true, false]);
-    expect(manager.made).toHaveLength(1);
-    await act(async () => d.root.unmount());
-  });
-
-  it("waits under a list from inside the panel, and shows again once it closes", async () => {
-    vi.useFakeTimers();
-    const manager = fakeManager();
-    const d = await drawn({ manager });
-    await shownAndOpen(d);
-    const list = { content: createElement("ul"), Show() {}, Hide() {} };
-    await act(async () => manager.show(list));
-    expect(document.documentElement.getAttribute("data-ds-sidecar-list")).toBe("1");
-    await act(async () => manager.show(undefined));
-    expect(manager.state.active).toBe(manager.made[0]);
-    expect(document.documentElement.hasAttribute("data-ds-sidecar-list")).toBe(false);
-    expect(d.heard).toEqual([true]);
-    await act(async () => d.root.unmount());
-  });
-
-  it("is drawn inline, asking the client to widen, where the panel has no manager", async () => {
-    const opener = { postMessage: vi.fn() };
-    Object.defineProperty(window, "opener", { configurable: true, value: opener });
+  it("is marked closed when the client ends the room, and gives back nothing", async () => {
     const d = await drawn();
     await shownAndOpen(d);
-    expect(frameIn(d.container)?.textContent).toContain("a row");
-    await act(async () => d.side.port.close?.());
-    expect(frameIn(d.container)).toBeNull();
-    const messages = opener.postMessage.mock.calls.map(([data]) => data.message);
-    expect(messages).toEqual(["QamFriendsExpanded", "QamFriendsHidden"]);
+    await act(async () => d.room.end());
+    expect([d.heard, d.room.undone, columnBox()]).toEqual([[true, false], [], null]);
     await act(async () => d.root.unmount());
-    Reflect.deleteProperty(window, "opener");
+  });
+
+  it("closes when the panel leaves the screen", async () => {
+    const d = await drawn();
+    await shownAndOpen(d);
+    await act(async () => views[0]?.(false));
+    expect([d.heard, d.room.undone]).toEqual([[true, false], [1]]);
+    await act(async () => d.root.unmount());
+  });
+
+  it("stays closed and says why when the client keeps the room", async () => {
+    const d = await drawn({ room: fakeRoom(["taken"]) });
+    await shownAndOpen(d);
+    expect([d.heard, d.warned, columnBox()]).toEqual([[], [{ reason: "taken" }], null]);
+    await act(async () => d.root.unmount());
+  });
+
+  it("reads the panel's box once when it was not found, and asks again", async () => {
+    const d = await drawn({ room: fakeRoom(["not-found", "not-found"]) });
+    await shownAndOpen(d);
+    await act(async () => undefined);
+    expect([d.read.mock.calls.length, d.warned]).toEqual([1, [{ reason: "not-found" }]]);
+    await act(async () => d.side.port.open?.());
+    expect([d.read.mock.calls.length, d.heard]).toEqual([1, [true]]);
+    await act(async () => d.root.unmount());
   });
 
   it("draws the tabs put, those put next in their place, and none once taken out", async () => {
     const d = await drawn();
     await shownAndOpen(d);
-    const titles = () =>
-      Array.from(d.container.querySelectorAll('[role="tab"]'), (tab) => tab.textContent);
     expect(titles()).toEqual(["Settings"]);
     let remove = () => {};
     await act(async () => {
@@ -241,92 +289,189 @@ describe("the column beside the panel", () => {
 
   it("labels its back control with the text put with the tabs, and again when they are put again", async () => {
     const d = await drawn();
-    d.side.port.tabs([tabOf(d.navigation)], { backLabel: "Back" });
     await shownAndOpen(d);
-    const back = () => d.container.querySelector(".ds-sidecar-back")?.getAttribute("title");
-    expect(back()).toBe("Back");
+    expect(columnBox()?.querySelector('[aria-label="Back"]')).not.toBeNull();
     await act(async () => void d.side.port.tabs([tabOf(d.navigation)], { backLabel: "Voltar" }));
-    expect(back()).toBe("Voltar");
+    expect(columnBox()?.querySelector('[aria-label="Voltar"]')).not.toBeNull();
     await act(async () => d.root.unmount());
   });
 
-  it("opens on the tab asked for", async () => {
+  it("opens on the tab asked for, and moves to another without a second room", async () => {
     const d = await drawn();
     d.side.port.tabs([tabOf(d.navigation, "one"), tabOf(d.navigation, "two")]);
-    await act(async () => views[0]?.(true));
-    await act(async () => d.side.port.open?.("two"));
-    expect(d.container.querySelector('[data-active="1"]')?.textContent).toBe("two");
+    await shownAndOpen(d, "two");
+    const selected = () => columnBox()?.querySelector('[aria-selected="true"]')?.textContent;
+    expect(selected()).toBe("two");
+    await act(async () => d.side.port.open?.("one"));
+    expect([selected(), d.heard, d.room.undone]).toEqual(["one", [true], []]);
     await act(async () => d.root.unmount());
   });
 
-  it("reads where the client keeps the panel's box once, when it is not found yet", async () => {
-    const d = await drawn({ box: false });
+  it("puts the focus on the body's first control once it is drawn", async () => {
+    const d = await drawn();
     await shownAndOpen(d);
-    expect(d.read).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(row());
+    await act(async () => d.root.unmount());
+  });
+
+  it("lays the body's rows out top to bottom, so the D-pad moves between them", async () => {
+    const d = await drawn();
+    await shownAndOpen(d);
+    const group = row()?.parentElement?.closest("[tabindex]");
+    expect(group?.getAttribute("data-flow")).toBe("column");
+    await act(async () => d.root.unmount());
+  });
+
+  it("ends a vertical move at its edges, so the panel behind keeps its place", async () => {
+    const d = await drawn();
+    await shownAndOpen(d);
+    const frame = columnBox()?.querySelector("[data-edges]");
+    expect(frame?.contains(row())).toBe(true);
+    await act(async () => d.root.unmount());
+  });
+
+  it("sits in the room's box and follows it, whatever the screen", async () => {
+    const d = await drawn();
+    await shownAndOpen(d);
+    const boxOf = () => {
+      const style = columnBox()?.style;
+      return style && [style.left, style.top, style.width, style.height];
+    };
+    expect(boxOf()).toEqual(["348px", "0px", "506px", "454px"]);
+    await act(async () => d.room.placed({ left: 522, width: 759, height: 681 }));
+    expect(boxOf()).toEqual(["522px", "0px", "759px", "681px"]);
+    await act(async () => d.room.placed({ left: 348, width: 932, height: 640 }));
+    expect(boxOf()).toEqual(["348px", "0px", "932px", "640px"]);
     await act(async () => d.root.unmount());
   });
 });
 
 describe("closing the column from inside it", () => {
-  const row = (d: Drawn) => frameIn(d.container)?.querySelector<HTMLElement>(".row") ?? null;
-
   it("closes on B, which goes no further", async () => {
     const d = await drawn();
     await shownAndOpen(d);
-    const inner = pad(row(d) as HTMLElement, "vgp_onbuttondown", { button: BUTTONS.CANCEL });
+    const inner = pad(row() as HTMLElement, "vgp_onbuttondown", { button: BUTTONS.CANCEL });
     expect(inner.defaultPrevented).toBe(true);
     await act(async () => undefined);
-    expect(d.heard).toEqual([true, false]);
+    expect([d.heard, d.room.undone]).toEqual([[true, false], [1]]);
     await act(async () => d.root.unmount());
   });
 
   it("closes from its back control", async () => {
     const d = await drawn();
     await shownAndOpen(d);
-    const back = frameIn(d.container)?.querySelector<HTMLElement>(".ds-sidecar-back");
+    const back = columnBox()?.querySelector<HTMLElement>('[aria-label="Back"]');
     await act(async () => back?.click());
     expect(d.heard).toEqual([true, false]);
     await act(async () => d.root.unmount());
   });
 
-  it("closes on a left press that moves nothing, off a slider", async () => {
+  async function leftOut(d: Drawn) {
     vi.useFakeTimers();
-    const d = await drawn();
     await shownAndOpen(d);
-    const control = row(d) as HTMLElement;
-    control.focus();
-    pad(control, "vgp_onbuttondown", { button: BUTTONS.DIR_LEFT });
-    await act(async () => vi.advanceTimersByTime(100));
+    pad(row() as HTMLElement, "vgp_ondirection", { button: BUTTONS.DIR_LEFT });
+    d.container.appendChild(document.createElement("button")).focus();
+    await act(async () => vi.advanceTimersByTime(10));
+  }
+
+  it("closes when a left press takes the focus out of it", async () => {
+    const d = await drawn();
+    await leftOut(d);
     expect(d.heard).toEqual([true, false]);
     await act(async () => d.root.unmount());
   });
 
-  it("stays open when the left press moved the focus, or a slider took it", async () => {
-    vi.useFakeTimers();
+  it("takes the focus back where it was opened from when a left press leaves it", async () => {
     const d = await drawn();
-    await shownAndOpen(d);
-    // The column puts the focus on its first control once the client has drawn it.
-    await act(async () => vi.advanceTimersByTime(100));
-    expect(document.activeElement).toBe(row(d));
-    const slider = frameIn(d.container)?.querySelector('[role="slider"]') as HTMLElement;
-    slider.focus();
-    pad(slider, "vgp_onbuttondown", { button: BUTTONS.DIR_LEFT });
-    await act(async () => vi.advanceTimersByTime(100));
-    pad(slider, "vgp_onbuttondown", { button: BUTTONS.DIR_LEFT });
-    row(d)?.focus();
-    await act(async () => vi.advanceTimersByTime(100));
-    expect(d.heard).toEqual([true]);
+    const opener = d.container.appendChild(document.createElement("button"));
+    d.navigation.node(opener);
+    opener.focus();
+    await leftOut(d);
+    expect([d.heard, document.activeElement]).toEqual([[true, false], opener]);
     await act(async () => d.root.unmount());
   });
 
-  it("leaves the left press to the core when the user changed its combination", async () => {
-    vi.useFakeTimers();
+  it("keeps the focus in when the user changed the combination that closes it", async () => {
     const d = await drawn({ settings: { buttonBindings: { navSidecarClose: "L1" } } });
+    await leftOut(d);
+    expect([d.heard, document.activeElement]).toEqual([[true], row()]);
+    await act(async () => d.root.unmount());
+  });
+});
+
+describe("a list asked from the column", () => {
+  const list = () => createElement("ul", { className: "list" });
+
+  it("opens in the panel over the column, which stays open, and the focus comes back", async () => {
+    vi.useFakeTimers();
+    const manager = fakeManager();
+    const d = await drawn({ manager });
     await shownAndOpen(d);
-    row(d)?.focus();
-    pad(row(d) as HTMLElement, "vgp_onbuttondown", { button: BUTTONS.DIR_LEFT });
-    await act(async () => vi.advanceTimersByTime(100));
-    expect(d.heard).toEqual([true]);
+    const control = row() as HTMLElement;
+    await act(async () => void d.side.openMenu(list(), control));
+    expect(manager.state.active).toBe(manager.made[0]);
+    expect(document.documentElement.getAttribute("data-deck-shelves-column-list")).toBe("1");
+    (document.activeElement as HTMLElement | null)?.blur();
+    await act(async () => manager.show(undefined));
+    await act(async () => vi.advanceTimersByTime(10));
+    expect(document.documentElement.hasAttribute("data-deck-shelves-column-list")).toBe(false);
+    expect([document.activeElement, d.heard, d.clientMenu.mock.calls]).toEqual([
+      control,
+      [true],
+      [],
+    ]);
+    await act(async () => d.root.unmount());
+  });
+
+  it("asks for the room again when a list goes, and keeps the column", async () => {
+    vi.useFakeTimers();
+    const manager = fakeManager();
+    const d = await drawn({ manager, room: fakeRoom([], true) });
+    await shownAndOpen(d);
+    await act(async () => d.room.widen());
+    const control = row() as HTMLElement;
+    await act(async () => void d.side.openMenu(list(), control));
+    await act(async () => manager.show(undefined));
+    await act(async () => d.room.end());
+    await act(async () => vi.advanceTimersByTime(10));
+    expect([d.room.s.state, row(), document.activeElement, d.heard]).toEqual([
+      "opening",
+      control,
+      control,
+      [true],
+    ]);
+    await act(async () => d.room.widen());
+    await act(async () => vi.advanceTimersByTime(1000));
+    await act(async () => d.room.end());
+    expect([columnBox(), d.heard]).toEqual([null, [true, false]]);
+    await act(async () => d.root.unmount());
+  });
+
+  it("goes to the client's call outside the column or without the panel's manager", async () => {
+    const d = await drawn();
+    await shownAndOpen(d);
+    const outside = d.container.appendChild(document.createElement("button"));
+    const one = list();
+    d.side.openMenu(one, outside);
+    d.side.openMenu(one, row());
+    expect(d.clientMenu.mock.calls).toEqual([
+      [one, outside],
+      [one, row()],
+    ]);
+    await act(async () => d.root.unmount());
+  });
+
+  it("is hidden, and the room given back, when the bindings stop", async () => {
+    const manager = fakeManager();
+    const d = await drawn({ manager });
+    await shownAndOpen(d);
+    await act(async () => void d.side.openMenu(list(), row()));
+    await act(async () => d.side.stop());
+    expect([manager.state.active, d.room.undone, d.room.listeners.size]).toEqual([
+      undefined,
+      [1],
+      0,
+    ]);
     await act(async () => d.root.unmount());
   });
 });
@@ -387,50 +532,10 @@ describe("opening the column from the panel's right edge", () => {
   });
 });
 
-describe("where the column sits", () => {
-  function boxed(left: number, width: number) {
-    const element = document.body.appendChild(document.createElement("div"));
-    element.getBoundingClientRect = () => new DOMRect(left, 14, width, 400);
-    return element;
-  }
-
-  it("starts where the narrow panel ended and fills the window", () => {
-    expect(placeOf(boxed(48, 300), { width: 854, height: 454, narrow: 348 })).toEqual({
-      left: 348,
-      top: 14,
-      width: 506,
-      height: 440,
-    });
-  });
-
-  it("starts right of the main column before the narrow width is read", () => {
-    const content = boxed(48, 300);
-    content.id = "quickaccess_content_999";
-    const main = content.appendChild(document.createElement("div"));
-    main.getBoundingClientRect = () => new DOMRect(64, 30, 0, 0);
-    expect(placeOf(main, { width: 854, height: 454 })).toMatchObject({ left: 348, top: 14 });
-  });
-
-  it("keeps a least size", () => {
-    expect(placeOf(boxed(0, 300), { width: 400, height: 200 })).toMatchObject({
-      width: 280,
-      height: 320,
-    });
-  });
-});
-
 describe("the column's gestures and the panel's manager", () => {
-  it("read the pad's numbers from the loader's table", () => {
-    expect(padCodes(BUTTONS)).toEqual({ left: 11, right: 12, cancel: 2 });
+  it("read the pad's number from the loader's table", () => {
+    expect(padCodes(BUTTONS)).toEqual({ right: 12 });
     expect(padCodes(undefined)).toEqual({});
-  });
-
-  it("close the column on a left press that left it", () => {
-    const column = document.createElement("div");
-    const inside = column.appendChild(document.createElement("button"));
-    expect(leftPressCloses(column, inside, undefined)).toBe(true);
-    expect(leftPressCloses(column, inside, document.body)).toBe(true);
-    expect(leftPressCloses(column, inside, inside)).toBe(true);
   });
 
   it("find the manager below the panel's host, never beside it or outside a panel", async () => {

@@ -109,7 +109,7 @@ interface TargetProps {
 
 // What a focus target of the client's takes besides what an element does.
 const OWN_PROPS = ["ref", "focusClassName", "focusWithinClassName", "flow-children"];
-const OWN_HANDLER = /^on[A-Z].*(Button|Description|Direction|Activate)/;
+const OWN_HANDLER = /^on(Move[A-Z]|[A-Z].*(Button|Description|Direction|Activate))/;
 const isOwn = (name: string) =>
   OWN_PROPS.includes(name) || OWN_HANDLER.test(name) || name === "actionDescriptionMap";
 
@@ -137,7 +137,10 @@ export function focusTarget(navigation: FakeNavigation) {
       element.addEventListener("vgp_onok", () => latest.current.onActivate?.());
     }, []);
     const plain = Object.fromEntries(Object.entries(props).filter(([name]) => !isOwn(name)));
-    return createElement("div", { ...plain, ref: attach, onClick: props.onActivate });
+    const flow = props["flow-children"];
+    const edges = props.onMoveUp && props.onMoveDown ? "held" : undefined;
+    const own = { "data-flow": flow, "data-edges": edges, ref: attach, onClick: props.onActivate };
+    return createElement("div", { ...plain, ...own });
   };
 }
 

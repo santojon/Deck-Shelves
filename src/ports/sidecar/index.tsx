@@ -1,230 +1,146 @@
-// The core's tabs in a column beside the Quick Access panel. The client widens the panel for a
-// plugin's tab only while the panel's own menu manager shows a menu, so the column opens as one;
-// without that manager it is drawn inline, and the client is asked to widen as for the chat.
+// The core's tabs in a column beside the Quick Access panel, in the room the panel's window keeps
+// there: the room opens right after the user's press, and closing the column gives it back.
 import type { Logger, SidecarPort, SidecarTab } from "@deck-shelves/core";
 import { keepsDefaultButton } from "@deck-shelves/core/integrations";
-import type { ClientPlaces } from "@open-gaming-tools/steam";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
-import { isObject } from "../shape";
-import { shared } from "../shared";
 import {
-  type Column,
-  ColumnFrame,
-  type Edges,
-  type FocusProps,
-  type Frame,
-  remember,
-} from "./frame";
-import { openGesture, padCodes } from "./gestures";
-import { type PanelMenu, type PanelMenus, panelMenus } from "./menus";
+  type ClientPlaces,
+  type QuickAccessSpace,
+  type SpaceOpening,
+  createQuickAccessSpace,
+} from "@open-gaming-tools/steam";
+import type { HostUiPort, ShColumnArea, ShColumnSpace } from "@shelveslabs/ui";
+import { useEffect, useSyncExternalStore } from "react";
+import { focusedIn, take } from "../../client/focus";
+import { memberOf } from "../shape";
+import { shared } from "../shared";
+import { COLUMN_RULE, type Column, ColumnView, type Opened, ROOT, type View } from "./column";
+import { type Gesture, openGesture, padCodes } from "./gestures";
+import { LIST_RULE, listInPanel } from "./lists";
 
 type Settings = Readonly<Record<string, unknown>>;
+type MenuCall = (menu: unknown, target?: unknown) => unknown;
 
 export interface SidecarOptions {
-  /** The focus target the UI port holds now. */
-  readonly focus: () => unknown;
+  /** The UI port the column draws with, as it is now. */
+  readonly ui: () => HostUiPort;
   /** The table of the pad's buttons the UI port holds now. */
   readonly codes: () => unknown;
   readonly places: ClientPlaces;
   /** Whether the panel is on screen. */
   readonly shown: () => boolean;
+  /** The client's own menu call, for the lists asked outside the column. */
+  readonly clientMenu: () => MenuCall | undefined;
   readonly log: Logger;
+  /** The room beside the panel; by default the client's, over the places reader. */
+  readonly space?: QuickAccessSpace;
 }
 
-// A drop of the column's menu waits this long before it counts as a close: a list from inside the
-// panel takes the manager's one menu, dropping the column's first.
-const GRACE_MS = 150;
-// On the panel's page while such a list covers the column.
-const LIST_MARK = "data-ds-sidecar-list";
-const WIDE = { open: "QamFriendsExpanded", closed: "QamFriendsHidden" };
-const CLIENT_ORIGIN = "https://steamloopback.host";
+const RULES = `${COLUMN_RULE}\n${LIST_RULE}`;
 
-const RULES = `
-.deck-shelves-qam-sidecar { position: fixed; left: 348px; top: 14px; width: 503px; height: 440px;
-  background: transparent; border-left: 1px solid rgba(255, 255, 255, 0.06); padding: 0; z-index: 5;
-  box-sizing: border-box; }
-:has(> [data-ds-sidecar-menu]) { overflow: visible !important; transform: none !important; }
-.ModalOverlayBackground:has(~ .ModalOverlayContent [data-ds-sidecar-menu]),
-[${LIST_MARK}="1"] .ModalOverlayBackground { backdrop-filter: none !important;
-  background: transparent !important; }
-.ds-sidecar-title { position: absolute; top: 0; left: 0; right: 0; height: 40px;
-  padding: 4px 16px 4px 10px; display: flex; align-items: center; gap: 8px; font-weight: 700;
-  font-size: 18px; color: #ffffff; letter-spacing: 0.3px; background: transparent;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06); box-sizing: border-box; z-index: 2; }
-.ds-sidecar-tabs { display: flex; align-items: center; gap: 4px; flex: 1 1 auto; min-width: 0; }
-.ds-sidecar-tab { display: inline-flex; align-items: center; gap: 6px; height: 34px;
-  padding: 0 12px; border-radius: 17px; font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
-  text-transform: uppercase; color: #dcdedf; background: transparent; }
-.ds-sidecar-tab[data-active="1"] { color: #ffffff; background: rgba(255, 255, 255, 0.15); }
-.ds-sidecar-back { display: inline-flex; align-items: center; justify-content: center; width: 36px;
-  height: 32px; flex: 0 0 auto; border-radius: var(--ds-radius-sm, 4px);
-  background: rgba(255, 255, 255, 0.08); color: #ffffff; cursor: pointer; user-select: none; }
-.ds-sidecar-back.gpfocus, .ds-sidecar-back:focus, .ds-sidecar-back:focus-within {
-  background: rgba(255, 255, 255, 0.2); outline: 2px solid rgba(255, 255, 255, 0.45);
-  outline-offset: -2px; }
-.ds-sidecar-body { position: absolute; top: 40px; left: 0; right: 0; bottom: 16px; overflow-y: auto;
-  padding: 16px; box-sizing: border-box; }
-`;
+// How soon after a list goes the client turns the panel narrow again.
+const NARROWS_WITHIN_MS = 1000;
 
-// Where the port has no focus target, the column only draws.
-function PlainFocus(props: FocusProps) {
-  return (
-    <div className={props.className} title={props.title}>
-      {props.children}
-    </div>
-  );
-}
+// An element of the open column; not `instanceof`, the panel's page is another window's.
+const inColumn = (target: unknown): target is Element =>
+  typeof memberOf(target, "closest") === "function" &&
+  (target as Element).closest(`.${ROOT}`) !== null;
 
-// The port's component is a function or one of React's wrapper objects.
-const isComponent = (value: unknown): value is Frame["Focus"] => isObject(value);
-
-// The focus target is looked up at each draw: the port may find the client's after the column was
-// made.
-function focusOf(given: () => unknown): Frame["Focus"] {
-  return function ColumnFocus(props: FocusProps) {
-    const found = given();
-    const Focus = isComponent(found) ? found : PlainFocus;
-    return <Focus {...props} />;
-  };
-}
-
-// The panel's box as the client's tree holds it: its window's size, and the width the narrow
-// panel shows, kept from a read made before the column widened it.
-function boxOf(places: ClientPlaces) {
-  let narrow: number | undefined;
-  return {
-    read() {
-      if (!places.quickAccess) void places.read();
-    },
-    edges(): Edges | undefined {
-      const measure = places.quickAccess?.measure();
-      if (!measure) return undefined;
-      narrow = measure.narrow ?? narrow;
-      return { ...measure.window, narrow };
-    },
-    subscribe: (listener: () => void) => places.subscribe(listener),
-  };
-}
-
-// Asks the client to widen the panel, as the friends' chat does; the answer narrows it again.
-function widened(anchor: Element): () => void {
-  const tell = (message: string) => {
-    const opener = anchor.ownerDocument.defaultView?.opener;
-    try {
-      opener?.postMessage({ message }, CLIENT_ORIGIN);
-    } catch {
-      // A panel window without an opener that takes messages stays narrow.
-    }
-  };
-  tell(WIDE.open);
-  return () => tell(WIDE.closed);
-}
-
-function cover(anchor: Element, on: boolean): void {
-  const page = anchor.ownerDocument.documentElement;
-  if (on) page.setAttribute(LIST_MARK, "1");
-  else page.removeAttribute(LIST_MARK);
-}
-
-// The column's menu while it shows, and whether a list from inside the panel covers it.
-interface Shown {
-  readonly menus: PanelMenus;
-  readonly menu: PanelMenu;
-  readonly anchor: Element;
-  readonly column: Column;
-  covered: boolean;
-  /** A drop of the column's menu, waiting to count as a close. */
-  pending?: ReturnType<typeof setTimeout>;
-}
-
-function covering(s: Shown, on: boolean): void {
-  s.covered = on;
-  cover(s.anchor, on);
-}
-
-// The focus leaves the column with its menu, so it is kept at the first sign of either.
-function rememberOnce(s: Shown): void {
-  if (!s.pending) s.column.resume = remember(s.column.body);
-}
-
-function settle(s: Shown): void {
-  s.pending = undefined;
-  const active = s.menus.active();
-  if (active === s.menu.self) return;
-  if (active) covering(s, true);
-  else s.column.close();
-}
-
-function taken(s: Shown): void {
-  rememberOnce(s);
-  clearTimeout(s.pending);
-  s.pending = undefined;
-  covering(s, true);
-}
-
-function dropped(s: Shown): void {
-  rememberOnce(s);
-  s.pending ??= setTimeout(() => settle(s), GRACE_MS);
-}
-
-// Under a list the column waits; once the list is gone it shows again.
-function uncovered(s: Shown, active: unknown): void {
-  if (active) return;
-  covering(s, false);
-  s.menu.show();
-}
-
-function changed(s: Shown): void {
-  const active = s.menus.active();
-  if (active === s.menu.self) return;
-  if (s.covered) uncovered(s, active);
-  else if (active) taken(s);
-  else dropped(s);
-}
-
-/** Shows the column as a menu of the panel's manager; undefined when the manager makes none. */
-function asMenu(menus: PanelMenus, content: ReactNode, anchor: Element, column: Column) {
-  const menu = menus.create(content, anchor);
-  if (!menu) return undefined;
-  const s: Shown = { menus, menu, anchor, column, covered: false };
-  menu.show();
-  const stop = menus.onChange(() => changed(s));
-  return () => {
-    stop();
-    clearTimeout(s.pending);
-    if (s.covered) cover(anchor, false);
-    if (menus.active() === menu.self) menu.hide();
-  };
+// The client gives the focus back as a list closes; where it left the column, it goes back to the
+// control that asked for the list.
+function backTo(anchor: Element): void {
+  const column = anchor.closest(`.${ROOT}`);
+  const at = focusedIn(anchor.ownerDocument);
+  if (column && anchor.isConnected && !(at && column.contains(at))) take(anchor);
 }
 
 export function sidecar(o: SidecarOptions) {
+  const space = o.space ?? createQuickAccessSpace({ places: o.places });
   const column: Column = {
     tabs: shared<readonly SidecarTab[]>([]),
     backLabel: shared<string | undefined>(undefined),
-    opened: shared<{ readonly tab?: string } | undefined>(undefined),
-    close: () => column.opened.set(undefined),
-    resume: undefined,
-    body: undefined,
+    opened: shared<Opened | undefined>(undefined),
+    close() {
+      const now = column.opened.current();
+      column.opened.set(undefined);
+      now?.undo();
+    },
   };
-  const box = boxOf(o.places);
   // The settings, once the core has them: the gestures follow the user's combinations.
   let settings: () => Settings | undefined = () => undefined;
-  const frame: Frame = {
-    column,
-    Focus: focusOf(o.focus),
-    get codes() {
-      return padCodes(o.codes());
+  const allowed = (gesture: Gesture) => keepsDefaultButton(settings() ?? {}, gesture);
+  // The list shown from the column, if any.
+  let hideList: (() => void) | undefined;
+  // The client turns the panel narrow as a list of its menu goes, which ends the room: the room is
+  // asked for once more, and the column keeps its place, its scroll and the focus in between.
+  const held = { area: null as ShColumnArea | null, again: false, asking: false };
+  const room: ShColumnSpace = {
+    area() {
+      const now = space.area();
+      if (now) held.area = now;
+      return now ?? (held.asking ? held.area : null);
     },
-    box,
-    allowed: (gesture) => keepsDefaultButton(settings() ?? {}, gesture),
-    log: o.log,
+    subscribe: (listener) => space.subscribe(listener),
   };
-  // Read while the panel is still narrow: the column widens it.
-  function openOn(tab?: string): void {
+
+  function askAgain(now: Opened): void {
+    held.again = false;
+    held.asking = true;
+    const answer = space.open();
+    if (answer.ok) column.opened.set({ ...now, undo: answer.undo });
+    else column.close();
+  }
+
+  // The client ends the room on its own: the panel closed, turned narrow or shows another tab.
+  function ended(): void {
+    const now = column.opened.current();
+    if (held.again && now && o.shown()) askAgain(now);
+    else column.close();
+  }
+
+  const stopSpace = space.subscribe(() => {
+    if (space.area()) held.asking = false;
+    if (space.state() === "closed") ended();
+  });
+
+  function opened(tab: string | undefined, undo: () => void): void {
+    if (space.state() !== "closed") column.opened.set({ tab, undo });
+  }
+
+  // A panel whose box was not read yet is read once, and the room asked for again.
+  function refused(tab: string | undefined, reason: string, again: boolean): void {
+    if (reason === "not-found" && !again)
+      void o.places.read().then(() => openOn(tab, true), () => undefined);
+    else o.log.warn("the room beside the panel did not open", { reason });
+  }
+
+  function answered(tab: string | undefined, answer: SpaceOpening, again: boolean): void {
+    if (answer.ok) opened(tab, answer.undo);
+    else refused(tab, answer.reason, again);
+  }
+
+  function openOn(tab?: string, again = false): void {
     if (!o.shown()) return;
-    box.read();
-    box.edges();
-    column.opened.set({ tab });
+    const now = column.opened.current();
+    if (now) column.opened.set({ ...now, tab });
+    else answered(tab, space.open(), again);
+  }
+
+  function listed(anchor: Element) {
+    hideList = undefined;
+    held.again = true;
+    const page = anchor.ownerDocument.defaultView;
+    page?.setTimeout(() => backTo(anchor), 0);
+    page?.setTimeout(() => {
+      held.again = false;
+    }, NARROWS_WITHIN_MS);
+  }
+
+  function openMenu(menu: unknown, target?: unknown): unknown {
+    if (inColumn(target)) {
+      hideList = listInPanel(menu, target, () => listed(target));
+      if (hideList) return undefined;
+    }
+    return o.clientMenu()?.(menu, target);
   }
 
   const port: SidecarPort = {
@@ -235,7 +151,7 @@ export function sidecar(o: SidecarOptions) {
         if (column.tabs.current() === next) column.tabs.set([]);
       };
     },
-    open: openOn,
+    open: (tab) => openOn(tab),
     close: () => column.close(),
     subscribeOpen(listener) {
       let open = column.opened.current() !== undefined;
@@ -248,44 +164,31 @@ export function sidecar(o: SidecarOptions) {
     },
   };
 
-  function shownAt(anchor: HTMLElement): () => void {
-    return openGesture(anchor, frame.codes, openOn, () => frame.allowed("navSidecarOpen"));
-  }
+  const view: View = {
+    column,
+    space: room,
+    ui: o.ui,
+    leftCloses: () => allowed("navSidecarClose"),
+    log: o.log,
+  };
+  const isOpen = () => column.opened.current() !== undefined;
 
-  function openAt(anchor: Element, inline: (on: boolean) => void): () => void {
-    const content = (
-      <div data-ds-sidecar-menu="1">
-        <ColumnFrame frame={frame} main={anchor} />
-      </div>
-    );
-    const menus = panelMenus(anchor);
-    const shown = menus && asMenu(menus, content, anchor, column);
-    const stop = shown ?? inlineAt(anchor, inline);
-    return () => {
-      stop();
-      column.resume = undefined;
-    };
-  }
-
-  function inlineAt(anchor: Element, inline: (on: boolean) => void): () => void {
-    inline(true);
-    const narrow = widened(anchor);
-    return () => {
-      narrow();
-      inline(false);
-    };
-  }
-
-  /** Drawn after the panel in each body; only the body on screen opens the column. */
+  /** Drawn after the panel in each body; only the body on screen opens and draws the column. */
   function Beside({ anchor, shown }: { readonly anchor: HTMLElement; readonly shown: boolean }) {
-    const open = useSyncExternalStore(column.opened.subscribe, () => !!column.opened.current());
-    const [inline, setInline] = useState(false);
-    useEffect(() => (shown ? shownAt(anchor) : undefined), [anchor, shown]);
-    useEffect(() => (shown && open ? openAt(anchor, setInline) : undefined), [anchor, shown, open]);
+    const open = useSyncExternalStore(column.opened.subscribe, isOpen);
+    useEffect(
+      () =>
+        shown
+          ? openGesture(anchor, padCodes(o.codes()), openOn, () => allowed("navSidecarOpen"))
+          : undefined,
+      [anchor, shown],
+    );
+    // The panel leaving the screen takes the column with it.
+    useEffect(() => (shown && open ? () => column.close() : undefined), [shown, open]);
     return (
       <>
         <style>{RULES}</style>
-        {inline ? <ColumnFrame frame={frame} main={anchor} /> : null}
+        {shown && open ? <ColumnView view={view} page={anchor.ownerDocument} /> : null}
       </>
     );
   }
@@ -293,11 +196,15 @@ export function sidecar(o: SidecarOptions) {
   return {
     port,
     Beside,
+    /** The menu call of the UI port: a list asked from the column opens in the panel. */
+    openMenu,
     /** Reads the settings from now on, for the gestures. */
     follow(read: () => Settings | undefined) {
       settings = read;
     },
     stop() {
+      stopSpace();
+      hideList?.();
       column.close();
     },
   };

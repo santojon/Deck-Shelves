@@ -51,7 +51,6 @@ const DESKTOP = new Set(["windows", "macos"]);
 // Not `instanceof`: the Home's elements belong to another window.
 const isNode = (value: unknown): value is Node =>
   typeof value === "object" && value !== null && "nodeType" in value;
-const OWN: HostUiPort = { focus: { moveTo } };
 
 /** `scope` is the client's global object, and `record` its record of the plugin's copies. */
 export function bindings(
@@ -68,20 +67,22 @@ export function bindings(
   const focusMember = (name: string) => memberOf(memberOf(ui.port.components, "focus"), name);
   const codes = () => focusMember("buttonCodes");
   const column = sidecar({
-    focus: () => focusMember("FocusTarget"),
+    ui: () => ui.port.components as HostUiPort,
     codes,
     places,
     shown: () => panel.shown(),
+    clientMenu: () => lentComponents.choice?.openMenu,
     log,
   });
   const panel = quickAccess(column.Beside);
   const mounted = createClientUi({ react: React, pluginRoot: isShRoot });
   const lentComponents = libraryComponents(lent.library);
-  // The first source that has a member gives it: the edition's own focus move, through the
-  // client's navigation, then what the client has mounted, then the loader's library, which alone
-  // holds the client's menu and a modal stack.
+  // The first source that has a member gives it: the edition's own focus move and menu call (a
+  // list asked from the column opens in the panel), then what the client has mounted, then the
+  // loader's library, which alone holds the client's menu and a modal stack.
+  const own: HostUiPort = { focus: { moveTo }, choice: { openMenu: column.openMenu } };
   const sources: ComponentSource[] = [
-    { current: () => OWN },
+    { current: () => own },
     { current: () => mounted.map, subscribe: (listener) => mounted.subscribe(listener) },
     { current: () => lentComponents },
   ];
