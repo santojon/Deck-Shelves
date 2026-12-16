@@ -15,6 +15,8 @@ const FULL_LIBRARY = {
   showContextMenu: () => {},
   Menu: Row,
   MenuItem: Row,
+  MenuGroup: Row,
+  MenuSeparator: Row,
   showModal: () => ({ Close() {} }),
   ConfirmModal: Row,
   ToggleField: Row,
@@ -25,7 +27,13 @@ describe("the loader's library as a source", () => {
     const port = libraryComponents(FULL_LIBRARY);
     expect(port.focus).toEqual({ FocusTarget: Row, buttonCodes: { OK: 1 } });
     expect(Object.keys(port)).toEqual(["focus", "choice", "dialogs"]);
-    expect(port.choice).toEqual({ openMenu: expect.any(Function), ActionMenu: Row, ActionMenuItem: Row });
+    expect(port.choice).toEqual({
+      openMenu: expect.any(Function),
+      ActionMenu: Row,
+      ActionMenuItem: Row,
+      ActionMenuBranch: Row,
+      ActionMenuLine: Row,
+    });
     expect(Object.keys(port.dialogs ?? {})).toEqual(["open"]);
   });
 
@@ -75,12 +83,24 @@ describe("the UI port", () => {
     const source = fixed({
       focus: { FocusTarget: Row },
       dialogs: { open, ConfirmPrompt: Row },
-      choice: { openMenu, ActionMenu: Row, ActionMenuItem: Other, PickerRow: Row },
+      choice: {
+        openMenu,
+        ActionMenu: Row,
+        ActionMenuItem: Other,
+        ActionMenuLine: Row,
+        PickerRow: Row,
+      },
       controls: { ToggleRow: Row },
     });
     const components = componentsOf(uiPort({}, [source], quietLog).port);
     expect(components.dialogs).toEqual({ open });
-    expect(components.choice).toEqual({ openMenu, ActionMenu: Row, ActionMenuItem: Other });
+    expect(components.choice).toEqual({
+      openMenu,
+      ActionMenu: Row,
+      ActionMenuItem: Other,
+      ActionMenuBranch: undefined,
+      ActionMenuLine: Row,
+    });
     expect(components.controls).toBeUndefined();
     expect(components.focus).toEqual({ FocusTarget: Row, moveTo: undefined, buttonCodes: undefined });
   });

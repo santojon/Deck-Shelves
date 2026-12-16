@@ -15,7 +15,7 @@ export interface ComponentSource {
 // menu opens the client's own menu at its control, as the client's dropdowns do.
 const MEMBERS = {
   focus: ["FocusTarget", "moveTo", "buttonCodes"],
-  choice: ["openMenu", "ActionMenu", "ActionMenuItem"],
+  choice: ["openMenu", "ActionMenu", "ActionMenuItem", "ActionMenuBranch", "ActionMenuLine"],
   dialogs: ["open"],
 } as const;
 
@@ -36,6 +36,8 @@ export function libraryComponents(library: unknown): HostUiPort {
       openMenu: methodOf(library, "showContextMenu"),
       ActionMenu: take("Menu"),
       ActionMenuItem: take("MenuItem"),
+      ActionMenuBranch: take("MenuGroup"),
+      ActionMenuLine: take("MenuSeparator"),
     },
     dialogs: { open: methodOf(library, "showModal") },
   };
