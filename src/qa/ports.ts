@@ -192,10 +192,10 @@ export function failingRecents(port: RecentsPort): RecentsPort {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-// The Rewind's release day of the current year: 22, 23 or 24 December.
+// The Rewind's release day of the current year: 15 to 23 December.
 function releaseDay(now: number): number {
   const year = new Date(now).getUTCFullYear();
-  return Date.UTC(year, 11, 22 + (year % 3), 12);
+  return Date.UTC(year, 11, 15 + ((5 * year + 7) % 9), 12);
 }
 
 const dayOf = (value: string, now: number) =>

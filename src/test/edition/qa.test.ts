@@ -192,7 +192,7 @@ describe("the bindings of a QA build", () => {
     const at = Date.UTC(2026, 11, 12, 9);
     const environment = { clock: { now: () => at } } as unknown as EnvironmentPort;
     const day = (value: string) => new Date(movedClock(environment, value).clock.now()).toISOString().slice(0, 10);
-    expect(day("1")).toBe("2026-12-23");
+    expect(day("1")).toBe("2026-12-18");
     expect(day("2027-01-10")).toBe("2027-01-10");
   });
 
