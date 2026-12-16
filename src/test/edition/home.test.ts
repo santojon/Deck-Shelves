@@ -478,14 +478,52 @@ describe("the block above the recents", () => {
     expect(b.block()?.style.marginTop).toBe("56px");
   });
 
-  it("tells the area its height while it draws something, and nothing once removed", async () => {
+  it("lies over a recents row that reaches the window's foot, pushing nothing", async () => {
     const b = await topped();
-    expect(b.home.root()?.style.getPropertyValue("--ds-home-top")).toBe("");
+    Object.assign(b.home.view, { innerHeight: 534 });
+    sized(b.home.recents, { width: 800, height: 534 });
     await drawing(b);
-    expect(b.home.root()?.style.getPropertyValue("--ds-home-top")).toBe("120px");
-    await act(async () => b.top?.remove());
+    const block = b.block() as HTMLElement;
+    expect(block.style.zIndex).toBe("1");
+    expect(block.style.top).toBe("56px");
+    expect(block.style.marginBottom).toBe("-120px");
+    expect(block.style.marginTop).toBe("");
+  });
+
+  it("pushes down a recents row that ends above the window's foot", async () => {
+    const b = await topped();
+    Object.assign(b.home.view, { innerHeight: 534 });
+    sized(b.home.recents, { width: 800, height: 300 });
+    await drawing(b);
+    const block = b.block() as HTMLElement;
+    expect(block.style.top).toBe("");
+    expect(block.style.marginBottom).toBe("");
+    expect(block.style.marginTop).toBe("56px");
+  });
+
+  it("lies over the area's first row while the recents are hidden", async () => {
+    const b = await topped();
+    Object.assign(b.home.view, { innerHeight: 534 });
+    const row = b.home.page.createElement("div");
+    row.setAttribute("data-shelfid", "s1");
+    b.home.root()?.append(sized(row, { width: 800, height: 534 }));
+    b.port.hideNative?.("recents");
+    await drawing(b);
+    expect(b.block()?.style.marginBottom).toBe("-120px");
+    expect(b.home.root()?.style.marginTop).toBe("56px");
+  });
+
+  it("measures again once the window changes size", async () => {
+    const b = await topped();
+    Object.assign(b.home.view, { innerHeight: 534 });
+    sized(b.home.recents, { width: 800, height: 534 });
+    await drawing(b);
+    expect(b.block()?.style.marginBottom).toBe("-120px");
+    Object.assign(b.home.view, { innerHeight: 800 });
+    b.home.view.dispatchEvent(new Event("resize"));
     await b.home.frame();
-    expect(b.home.root()?.style.getPropertyValue("--ds-home-top")).toBe("");
+    expect(b.block()?.style.marginBottom).toBe("");
+    expect(b.block()?.style.marginTop).toBe("56px");
   });
 
   it("leaves no room while it draws nothing and the recents show", async () => {

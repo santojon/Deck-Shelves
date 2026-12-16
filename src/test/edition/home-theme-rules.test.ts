@@ -280,14 +280,6 @@ describe("the plugin's rules for the themes that style the Home", () => {
     await stop();
   });
 
-  it("in the client's large-art layout leave the block above out of the box", async () => {
-    const { stop } = await started();
-    const sheet = home.page.querySelector(SHEET)?.textContent ?? "";
-    expect(sheet).toContain("height: calc(100vh - 120px - var(--ds-home-top, 0px)) !important;");
-    expect(sheet).toContain("top: calc(-56px - var(--ds-home-top, 0px)) !important;");
-    await stop();
-  });
-
   it("give the new badge the fill and the letters a theme gives the client's toggles", async () => {
     const { stop } = await started();
     const sheet = home.page.querySelector(SHEET)?.textContent ?? "";

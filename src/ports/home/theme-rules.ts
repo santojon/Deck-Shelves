@@ -12,8 +12,6 @@ const ART = '[data-ds-part="card-art"]';
 const NAME = '[data-ds-part="card-text"]';
 const COMPAT = '[data-ds-part="compat"]';
 const NO_ART = '[data-ds-no-art="true"]';
-// The height of the plugin's block above the area, which the rows that fill the window leave out.
-const TOP = "var(--ds-home-top, 0px)";
 // An end card's art has no hook of its own, so its class stands in beside the hook.
 const END_ART = `:is(${ART}, .ds-end-card-art)`;
 
@@ -32,9 +30,9 @@ const ring = (name: string | undefined, mark: string, body: string) =>
 function lifted(): string {
   const on = `${ROOT}[data-ds-slh="1"]`;
   return `
-${on} { height: calc(100vh - 56px - ${TOP}); overflow: visible; }
+${on} { height: calc(100vh - 56px); overflow: visible; }
 ${on} [data-sh-plugin], ${on} [data-ds-client-recents] { height: 100%; position: relative; }
-${on} [data-ds-recents="true"] + [data-shelfid] { margin-top: calc(100vh - 56px - ${TOP}); }
+${on} [data-ds-recents="true"] + [data-shelfid] { margin-top: calc(100vh - 56px); }
 ${on} [data-ds-recents="true"] { position: absolute !important; bottom: 0 !important; left: 0 !important; right: 0 !important; height: auto !important; padding-top: calc(var(--SLH-lift-hero-px, 0px) + 6px); }
 ${on} [data-ds-recents="true"] [data-ds-part="hero"] { top: auto !important; bottom: 0 !important; height: calc(100vh + 56px) !important; }
 `;
@@ -118,8 +116,8 @@ ${skew} [data-ds-card] ${COMPAT} { transform: skew(calc(-1 * ${TILT})); }
 function largeArt(): string {
   const on = `${ROOT}[data-ds-theme-big-art="true"]`;
   return `
-${on} [data-ds-recents="true"] { height: calc(100vh - 120px - ${TOP}) !important; padding-top: 0 !important; display: flex !important; flex-direction: column; justify-content: flex-end; }
-${on} [data-ds-recents="true"] [data-ds-part="hero"] { top: calc(-56px - ${TOP}) !important; bottom: auto !important; height: 100vh !important; }
+${on} [data-ds-recents="true"] { height: calc(100vh - 120px) !important; padding-top: 0 !important; display: flex !important; flex-direction: column; justify-content: flex-end; }
+${on} [data-ds-recents="true"] [data-ds-part="hero"] { top: -56px !important; bottom: auto !important; height: 100vh !important; }
 `;
 }
 

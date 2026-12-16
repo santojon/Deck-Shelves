@@ -60,6 +60,7 @@ Steam's live UI and has to be checked by hand.
 | 3.6 | `hideHomeTabs=false` + navigate DOWN from recents into shelves → correct | Bridge still works for top siblings |
 | 3.7 | Full-page shelf, hero and background off, D-pad LEFT/RIGHT across a shelf (`DS_QA_FULL_PAGE`) | The row keeps its vertical place |
 | 3.8 | Rewind card on the Home (`DS_QA_REWIND_DAY`): D-pad DOWN from the search field, DOWN again, then UP twice | Card's first button, then the first recents tile (first shelf card with recents hidden), then back |
+| 3.9 | Rewind card (`DS_QA_REWIND_DAY`) over each first row: the client's large art, recents shown and hidden, a full-page shelf, a logo shelf, the normal layout | Right below the search field, above the row's art; a row that reaches the screen's foot stays in place, any other is pushed down; nothing is cut |
 
 ---
 

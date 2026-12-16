@@ -1,16 +1,18 @@
-// The plugin's block at the top of the Home: a root of its own right before the block of the
-// client's recents row, beside it and never inside, so it stays when the recents are hidden. It
-// follows the area: it is on the Home while the area is, and goes back to its place with it.
+// The plugin's block at the top of the Home: a root of its own right before the client's recents
+// row, never inside, so it stays when the recents are hidden. It is on the Home while the area is,
+// on a layer above the art of the rows under it, which reaches up past their own tops.
 import type { Logger } from "@deck-shelves/core";
 import { guarded } from "../shape";
 import { drawer } from "./area";
-import { headerRoom, OWN_BLOCK } from "./blocks";
+import { OWN_BLOCK } from "./blocks";
 import { ownRootIn, portalIn } from "./reserve";
 import { alone, homeRoot } from "./roots";
+import { type Lying, lie, lying, type Placing, stale } from "./top-over";
 import { type TopWayFrom, topWay } from "./top-way";
 
 const TOP_ID = "deck-shelves-home-top";
 const REFUSED = "The Home did not take the plugin's block.";
+const LAYER = "1";
 
 export interface TopOptions {
   /** The loader's router hook, which draws a component in the client's own tree. */
@@ -34,27 +36,43 @@ interface Top {
   shown: boolean;
   ended: boolean;
   placed: boolean;
-  /** Hears the block's size change, on the window of the page it lies in. */
+  lying: Lying;
+  /** Hears the sizes of the block and of the row under it, on the window of their page. */
   sizes: ResizeObserver | undefined;
   heardIn: Document | undefined;
+  heardRow: Element | undefined;
 }
 
 function rootFor(page: Document): HTMLElement {
   const root = homeRoot(page, TOP_ID);
   root.setAttribute(OWN_BLOCK, "top");
+  root.style.zIndex = LAYER;
   return root;
 }
 
-// The block's content comes and goes on its own, as the core draws it: a change of its size asks
-// for the header's room again.
+// The block's content comes and goes on its own, as the core draws it, and the row under it
+// changes size with the client's layout: either asks to place the block again.
 function hearSizes(t: Top, root: HTMLElement): void {
   const page = root.ownerDocument;
   if (t.heardIn === page) return;
   t.sizes?.disconnect();
   const Sizes = page.defaultView?.ResizeObserver;
-  t.sizes = Sizes ? new Sizes(() => t.o.changed()) : undefined;
+  t.sizes = Sizes ? new Sizes(() => resized(t)) : undefined;
   t.sizes?.observe(root);
   t.heardIn = page;
+  t.heardRow = undefined;
+}
+
+function resized(t: Top): void {
+  stale(t.lying);
+  t.o.changed();
+}
+
+function hearRow(t: Top, row: Element | undefined): void {
+  if (row === t.heardRow) return;
+  if (t.heardRow) t.sizes?.unobserve(t.heardRow);
+  if (row) t.sizes?.observe(row);
+  t.heardRow = row;
 }
 
 const sitsBefore = (root: HTMLElement, next: HTMLElement) =>
@@ -69,14 +87,18 @@ function put(t: Top, root: HTMLElement, next: HTMLElement): void {
   if (!done) t.draws.fail(REFUSED);
 }
 
-function place(t: Top, next: HTMLElement, drawn: boolean): void {
-  if (!t.shown || t.ended) return;
+function place(t: Top, next: HTMLElement, p: Placing): void {
+  if (!t.shown || t.ended) {
+    p.room(false);
+    return;
+  }
   const root = t.root ?? rootFor(next.ownerDocument);
   t.root = root;
   alone(next.ownerDocument, root);
   put(t, root, next);
-  headerRoom(root, drawn);
   hearSizes(t, root);
+  lie(t.lying, root, p);
+  hearRow(t, t.lying.row);
   t.way.follow(root.ownerDocument);
   if (!t.placed) t.draws.into(root);
   t.placed = true;
@@ -84,6 +106,8 @@ function place(t: Top, next: HTMLElement, drawn: boolean): void {
 
 function leave(t: Top): void {
   t.placed = false;
+  t.lying = lying();
+  hearRow(t, undefined);
   t.way.stop();
   t.draws.into(undefined);
   t.root?.remove();
@@ -125,8 +149,10 @@ export function topBlock(o: TopOptions, log: Logger) {
     shown: false,
     ended: false,
     placed: false,
+    lying: lying(),
     sizes: undefined,
     heardIn: undefined,
+    heardRow: undefined,
   };
 
   return {
@@ -138,8 +164,8 @@ export function topBlock(o: TopOptions, log: Logger) {
     /** The height of what the block draws now, 0 for nothing: read before the area writes to the
      *  Home, so the read lays nothing out again. */
     height: () => (t.root?.isConnected ? t.root.offsetHeight : 0),
-    /** Puts the block right before `next`, leaving the header's room above it while it is drawn. */
-    place: (next: HTMLElement, drawn: boolean) => place(t, next, drawn),
+    /** Puts the block right before `next`, over the row under it or pushing it down. */
+    place: (next: HTMLElement, p: Placing) => place(t, next, p),
     /** Takes the block off the Home, with the area. */
     leave: () => leave(t),
     remove: () => remove(t),

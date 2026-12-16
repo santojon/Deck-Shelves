@@ -1,5 +1,5 @@
 // The plugin's roots on the client's Home, the area's and the block's above the recents: each a row
-// of its own, as wide as the Home, above nothing of the client's, and one of each in a page.
+// of its own, as wide as the Home, and one of each in a page.
 const ROOT_STYLE = "width:100%;display:block;position:relative;z-index:0;margin:0;padding:0;";
 
 /** A root of the plugin's, with its id, made in the page. */
