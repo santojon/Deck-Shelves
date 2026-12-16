@@ -213,16 +213,18 @@ client's recents row and never inside it, so it stays when that row is hidden.
 On a Home without the row it goes right before the area. It is on the Home
 while the area is and goes back with it, and lies on a layer above the art of
 the rows under it. Once drawn, it is measured against the row right under it,
-the recents row while it shows, else the area's first: a row the block would
-push past the window's foot keeps its place, and the block lies over the top of
-its art, reaching up to the window's top behind the client's header: the root
-carries how far its top lies above the header's foot (`--ds-home-top-reach`),
-where the content starts. Any other row is pushed down by the block, which then
-leaves the room for the client's header that the hidden row leaves otherwise.
+the recents row while it shows, else the area's first: in the client's large-art
+layout, a row the block would push past the window's foot keeps its place, and
+the block lies over the top of its art, reaching up to the window's top behind
+the client's header: the root carries how far its top lies above the header's
+foot (`--ds-home-top-reach`), where the content starts. Any other row is pushed
+down by the block, which then leaves the room for the client's header that the
+hidden row leaves otherwise.
 The measure is taken again when the window, the block or that row changes size,
-or another row comes under it. The block is outside the client's navigation, so
-the edition takes the D-pad there: down from the header and up from the first
-row under the block land on it, and from it up and down go back to those.
+the large art is turned on or off, or another row comes under it. The block is
+outside the client's navigation, so the edition takes the D-pad there: down from
+the header and up from the first row under the block land on it, and from it up
+and down go back to those; on it, the page is scrolled back to its top.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first
 shelf's games in the client's own recents row instead.

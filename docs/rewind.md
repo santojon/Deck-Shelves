@@ -14,8 +14,9 @@ Each year's Rewind comes out on one day between 15 and 23 December, the same
 day everywhere. The first start on or after that day builds it, and a
 notification says it is ready. From that day until 6 January the panel has a
 row to open it, and a card at the top of the Home, right below the search field,
-leads to it until you put it away. When pushing the row under it would take
-that row past the screen's foot, the card lies over the top of the row's art.
+leads to it until you put it away. With the Home's large art on, when pushing
+the row under it would take that row past the screen's foot, the card lies over
+the top of the row's art.
 
 It needs the play history, which you turn on in Settings → Data & Backup →
 Privacy and history. A year with only part of the history says which days it

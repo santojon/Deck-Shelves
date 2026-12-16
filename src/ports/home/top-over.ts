@@ -1,7 +1,7 @@
-// How the plugin's block at the top of the Home lies on the row right under it. A row the block
-// would push past the window's foot keeps its place, the block lying over the top of its art and
-// reaching up behind the header; any other row is pushed down, as by a block of the client's own.
-import { headerRoom } from "./blocks";
+// How the plugin's block at the top of the Home lies on the row right under it. In the client's
+// large-art layout, a row the block would push past the window's foot keeps its place, the block
+// lying over the top of its art and reaching up behind the header; any other row is pushed down.
+import { headerRoom, largeArt } from "./blocks";
 import { nearestAbove, REACH } from "./top-edge";
 
 export interface Placing {
@@ -31,9 +31,10 @@ export function stale(l: Lying): void {
   l.seen = "";
 }
 
+// The layout counts too: the client lays the Home out anew when its large art is turned on or off.
 const sizesOf = (root: HTMLElement, height: number) => {
   const view = root.ownerDocument.defaultView;
-  return `${view?.innerWidth}x${view?.innerHeight}:${height}`;
+  return `${view?.innerWidth}x${view?.innerHeight}:${height}:${largeArt(root.ownerDocument)}`;
 };
 
 // Where an edge of the element lies with every box that holds it scrolled back to its top.
@@ -83,7 +84,7 @@ function measure(l: Lying, root: HTMLElement, p: Placing, row: Element | undefin
   lay(root, p, l);
   const pushing = root.getBoundingClientRect().top;
   const top = Math.round(atRest(root, "top"));
-  if (p.height === 0 || !pushedPast(row)) return;
+  if (p.height === 0 || !largeArt(root.ownerDocument) || !pushedPast(row)) return;
   l.reach = headerFoot(root, top);
   l.over = true;
   l.shift = 0;

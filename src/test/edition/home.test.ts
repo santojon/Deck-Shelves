@@ -480,6 +480,7 @@ describe("the block above the recents", () => {
 
   it("lies over a recents row it would push past the window's foot, pushing nothing", async () => {
     const b = await topped();
+    b.home.box.classList.add("BigArtMode");
     Object.assign(b.home.view, { innerHeight: 534 });
     sized(b.home.recents, { width: 800, height: 600 });
     const header = sized(b.home.page.createElement("div"), { width: 600, height: 40 });
@@ -514,6 +515,7 @@ describe("the block above the recents", () => {
 
   it("lies over the area's first row while the recents are hidden", async () => {
     const b = await topped();
+    b.home.box.classList.add("BigArtMode");
     Object.assign(b.home.view, { innerHeight: 534 });
     const row = b.home.page.createElement("div");
     row.setAttribute("data-shelfid", "s1");
@@ -526,11 +528,26 @@ describe("the block above the recents", () => {
 
   it("measures again once the window changes size", async () => {
     const b = await topped();
+    b.home.box.classList.add("BigArtMode");
     Object.assign(b.home.view, { innerHeight: 534 });
     sized(b.home.recents, { width: 800, height: 600 });
     await drawing(b);
     expect(b.block()?.style.marginBottom).toBe("-120px");
     Object.assign(b.home.view, { innerHeight: 800 });
+    b.home.view.dispatchEvent(new Event("resize"));
+    await b.home.frame();
+    expect(b.block()?.style.marginBottom).toBe("");
+    expect(b.block()?.style.marginTop).toBe("56px");
+  });
+
+  it("pushes down any row once the client's large art is off", async () => {
+    const b = await topped();
+    b.home.box.classList.add("BigArtMode");
+    Object.assign(b.home.view, { innerHeight: 534 });
+    sized(b.home.recents, { width: 800, height: 600 });
+    await drawing(b);
+    expect(b.block()?.style.marginBottom).toBe("-120px");
+    b.home.box.classList.remove("BigArtMode");
     b.home.view.dispatchEvent(new Event("resize"));
     await b.home.frame();
     expect(b.block()?.style.marginBottom).toBe("");
