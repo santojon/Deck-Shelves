@@ -433,7 +433,20 @@ export function homePort(from: HomeSources, log: Logger) {
     mountTop(content, failed) {
       kept.top?.remove();
       const made = topBlock(
-        { routerHook: from.routerHook, library: from.library, content, failed, changed: again },
+        {
+          routerHook: from.routerHook,
+          library: from.library,
+          content,
+          failed,
+          changed: again,
+          way: {
+            codes: from.codes,
+            free: reach.free,
+            recents: reach.recents,
+            tile: () => reach.tile(),
+            area: reach.root,
+          },
+        },
         log,
       );
       kept.top = made;

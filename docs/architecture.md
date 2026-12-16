@@ -212,7 +212,10 @@ into a second root, `#deck-shelves-home-top`, right before the block of the
 client's recents row and never inside it, so it stays when that row is hidden.
 On a Home without the row it goes right before the area. It is on the Home
 while the area is and goes back with it. While it draws something, it leaves
-the room for the client's header that the hidden row leaves otherwise.
+the room for the client's header that the hidden row leaves otherwise. The
+block is outside the client's navigation, so the edition takes the D-pad there:
+down from the header and up from the first row under the block land on it, and
+from it up and down go back to those.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first
 shelf's games in the client's own recents row instead.

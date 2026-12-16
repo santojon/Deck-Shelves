@@ -63,8 +63,10 @@ const HELD_MS = 5_000;
 const RETAKES = 5;
 // What tells that the user is the one moving.
 const USER = ["vgp_ondirection", "vgp_onbuttondown", "pointerdown", "keydown"];
-const ROW = "[data-shelfid]";
-const CARD = "[data-ds-card]";
+/** A row of the plugin's on the Home. */
+export const ROW = "[data-shelfid]";
+/** A card of the plugin's rows. */
+export const CARD = "[data-ds-card]";
 const TITLE = "[data-ds-title-position]";
 const CENTRED = { block: "center", inline: "center", behavior: "instant" };
 

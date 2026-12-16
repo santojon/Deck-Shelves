@@ -118,8 +118,8 @@ function isBack(l: Layer, event: Event): boolean {
   return event.type === DOWN && cancel !== undefined && buttonOf(event) === cancel;
 }
 
-// The event and the one the client wraps in it: neither goes on to anything else.
-function swallow(event: Event): void {
+/** The event and the one the client wraps in it: neither goes on to anything else. */
+export function swallow(event: Event): void {
   event.preventDefault();
   event.stopImmediatePropagation();
   const inner = memberOf(detailOf(event), "event");

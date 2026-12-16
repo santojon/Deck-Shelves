@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homePort } from "../../ports/home";
 import { bindDom, type ClientDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
-import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, TEXTS } from "./fake-home";
+import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
 import { fakeLoader, quietLog } from "./fake-loader";
 import { BUTTONS, CLIENT_MENU_BUTTON, fakeNavigation, focusTarget, pad } from "./fake-navigation";
 
@@ -836,5 +836,28 @@ describe("what an overlay leaves behind", () => {
     expect(removed).toHaveBeenCalledTimes(added.mock.calls.length);
     expect(home.page.querySelector(HOST)).toBeNull();
     expect(h.closed.mock.calls).toEqual([["input"]]);
+  });
+});
+
+describe("the block at the top of the Home", () => {
+  it("is reached up from the area's first row and left down to it", async () => {
+    const h = await shown();
+    const top = h.port.mountTop?.(
+      () => createElement(h.Target, { className: "sh-focusable" }, "open"),
+      vi.fn(),
+    );
+    await h.tree?.draw();
+    await act(async () => top?.ready());
+    const block = h.home.page.getElementById("deck-shelves-home-top") as HTMLElement;
+    sized(block, { width: 800, height: 120 });
+    const stop = block.querySelector(".sh-focusable") as HTMLElement;
+    const up = pad(h.cards()[0], "vgp_ondirection", { button: BUTTONS.DIR_UP });
+    expect(up.defaultPrevented).toBe(true);
+    expect(h.active()).toBe(stop);
+    pad(stop, "vgp_ondirection", { button: BUTTONS.DIR_DOWN });
+    expect(h.active()).toBe(h.cards()[0]);
+    await act(async () => top?.remove());
+    pad(h.cards()[0], "vgp_ondirection", { button: BUTTONS.DIR_UP });
+    expect(h.active()).toBe(h.cards()[0]);
   });
 });

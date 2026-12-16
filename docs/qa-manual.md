@@ -59,6 +59,7 @@ Steam's live UI and has to be checked by hand.
 | 3.5 | `hideHomeTabs=false` + at last item of native tab content + D-pad DOWN → focus stops | No wrap-around |
 | 3.6 | `hideHomeTabs=false` + navigate DOWN from recents into shelves → correct | Bridge still works for top siblings |
 | 3.7 | Full-page shelf, hero and background off, D-pad LEFT/RIGHT across a shelf (`DS_QA_FULL_PAGE`) | The row keeps its vertical place |
+| 3.8 | Rewind card on the Home (`DS_QA_REWIND_DAY`): D-pad DOWN from the search field, DOWN again, then UP twice | Card's first button, then the first recents tile (first shelf card with recents hidden), then back |
 
 ---
 

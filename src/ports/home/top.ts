@@ -7,6 +7,7 @@ import { drawer } from "./area";
 import { headerRoom, OWN_BLOCK } from "./blocks";
 import { ownRootIn, portalIn } from "./reserve";
 import { alone, homeRoot } from "./roots";
+import { type TopWayFrom, topWay } from "./top-way";
 
 const TOP_ID = "deck-shelves-home-top";
 const REFUSED = "The Home did not take the plugin's block.";
@@ -20,12 +21,15 @@ export interface TopOptions {
   readonly failed: (detail: string) => void;
   /** Asks the area to look at the Home again: the block was marked ready or changed its size. */
   readonly changed: () => void;
+  /** What the pad's way to the block and back goes by. */
+  readonly way: TopWayFrom;
 }
 
 interface Top {
   readonly o: TopOptions;
   readonly log: Logger;
   readonly draws: ReturnType<typeof drawer>;
+  readonly way: ReturnType<typeof topWay>;
   root: HTMLElement | undefined;
   shown: boolean;
   ended: boolean;
@@ -73,12 +77,14 @@ function place(t: Top, next: HTMLElement, drawn: boolean): void {
   put(t, root, next);
   headerRoom(root, drawn);
   hearSizes(t, root);
+  t.way.follow(root.ownerDocument);
   if (!t.placed) t.draws.into(root);
   t.placed = true;
 }
 
 function leave(t: Top): void {
   t.placed = false;
+  t.way.stop();
   t.draws.into(undefined);
   t.root?.remove();
 }
@@ -87,6 +93,7 @@ function remove(t: Top): void {
   if (t.ended) return;
   t.ended = true;
   t.sizes?.disconnect();
+  t.way.stop();
   t.draws.stop();
   t.root?.remove();
 }
@@ -113,6 +120,7 @@ export function topBlock(o: TopOptions, log: Logger) {
       },
       log,
     ),
+    way: topWay(o.way, () => t.root, log),
     root: undefined,
     shown: false,
     ended: false,
