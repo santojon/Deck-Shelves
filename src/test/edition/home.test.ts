@@ -478,19 +478,25 @@ describe("the block above the recents", () => {
     expect(b.block()?.style.marginTop).toBe("56px");
   });
 
-  it("lies over a recents row that reaches the window's foot, pushing nothing", async () => {
+  it("lies over a recents row it would push past the window's foot, pushing nothing", async () => {
     const b = await topped();
     Object.assign(b.home.view, { innerHeight: 534 });
-    sized(b.home.recents, { width: 800, height: 534 });
+    sized(b.home.recents, { width: 800, height: 600 });
     await drawing(b);
     const block = b.block() as HTMLElement;
+    // Where the block stands follows its margin, as a layout would: 56px lower while it pushes.
+    const margin = () => parseFloat(block.style.marginTop || "0");
+    block.getBoundingClientRect = () => new DOMRect(0, 16 + margin(), 800, 120);
+    Object.assign(b.home.view, { innerWidth: 900 });
+    b.home.view.dispatchEvent(new Event("resize"));
+    await b.home.frame();
     expect(block.style.zIndex).toBe("1");
     expect(block.style.top).toBe("56px");
     expect(block.style.marginBottom).toBe("-120px");
     expect(block.style.marginTop).toBe("");
   });
 
-  it("pushes down a recents row that ends above the window's foot", async () => {
+  it("pushes down a recents row that still ends above the window's foot", async () => {
     const b = await topped();
     Object.assign(b.home.view, { innerHeight: 534 });
     sized(b.home.recents, { width: 800, height: 300 });
@@ -506,7 +512,7 @@ describe("the block above the recents", () => {
     Object.assign(b.home.view, { innerHeight: 534 });
     const row = b.home.page.createElement("div");
     row.setAttribute("data-shelfid", "s1");
-    b.home.root()?.append(sized(row, { width: 800, height: 534 }));
+    b.home.root()?.append(sized(row, { width: 800, height: 600 }));
     b.port.hideNative?.("recents");
     await drawing(b);
     expect(b.block()?.style.marginBottom).toBe("-120px");
@@ -516,7 +522,7 @@ describe("the block above the recents", () => {
   it("measures again once the window changes size", async () => {
     const b = await topped();
     Object.assign(b.home.view, { innerHeight: 534 });
-    sized(b.home.recents, { width: 800, height: 534 });
+    sized(b.home.recents, { width: 800, height: 600 });
     await drawing(b);
     expect(b.block()?.style.marginBottom).toBe("-120px");
     Object.assign(b.home.view, { innerHeight: 800 });

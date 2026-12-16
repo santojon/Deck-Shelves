@@ -11,7 +11,7 @@ export const OWN_BLOCK = "data-ds-own";
 // The recents block clears the client's header. The block the plugin draws above it leaves that
 // room itself, and so does the area while nothing of the plugin's is above it and the recents
 // block is gone.
-export const HEADER_ROOM = "56px";
+const HEADER_ROOM = "56px";
 const STYLE = { attributes: true, attributeFilter: ["style"] };
 const MARKS = {
   attributes: true,
