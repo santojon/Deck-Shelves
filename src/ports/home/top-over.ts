@@ -1,7 +1,8 @@
 // How the plugin's block at the top of the Home lies on the row right under it. A row the block
-// would push past the window's foot keeps its place, and the block lies over the top of its art;
-// any other row is pushed down by the block, as by a block of the client's own.
+// would push past the window's foot keeps its place, the block lying over the top of its art and
+// reaching up behind the header; any other row is pushed down, as by a block of the client's own.
 import { headerRoom } from "./blocks";
+import { nearestAbove, REACH } from "./top-edge";
 
 export interface Placing {
   /** The height of what the block draws now, 0 for nothing. */
@@ -14,14 +15,16 @@ export interface Placing {
 
 export interface Lying {
   over: boolean;
-  /** How far down the block is moved over the row, to stand where it stands pushing it. */
+  /** How far down the block is moved over the row, from where it starts over it. */
   shift: number;
+  /** How far the block's top lies above its content: the header's height, over the row. */
+  reach: number;
   /** The row and the sizes the last measure went by; any change asks for a new one. */
   row: Element | undefined;
   seen: string;
 }
 
-export const lying = (): Lying => ({ over: false, shift: 0, row: undefined, seen: "" });
+export const lying = (): Lying => ({ over: false, shift: 0, reach: 0, row: undefined, seen: "" });
 
 /** Asks for a new measure the next time the block is placed. */
 export function stale(l: Lying): void {
@@ -33,54 +36,67 @@ const sizesOf = (root: HTMLElement, height: number) => {
   return `${view?.innerWidth}x${view?.innerHeight}:${height}`;
 };
 
-// Where the element's foot lies with every box that holds it scrolled back to its top.
-function footAtRest(el: Element): number {
-  let foot = el.getBoundingClientRect().bottom;
-  for (let box = el.parentElement; box; box = box.parentElement) foot += box.scrollTop;
-  return foot;
+// Where an edge of the element lies with every box that holds it scrolled back to its top.
+function atRest(el: Element, edge: "top" | "bottom"): number {
+  let at = el.getBoundingClientRect()[edge];
+  for (let box = el.parentElement; box; box = box.parentElement) at += box.scrollTop;
+  return at;
 }
 
 function pushedPast(row: Element | undefined): boolean {
   const view = row?.ownerDocument.defaultView;
-  return !!row && !!view && Math.floor(footAtRest(row)) > view.innerHeight;
+  return !!row && !!view && Math.floor(atRest(row, "bottom")) > view.innerHeight;
 }
 
-function overRow(style: CSSStyleDeclaration, height: number, shift: number): void {
-  style.setProperty("top", `${shift}px`);
+function overRow(style: CSSStyleDeclaration, height: number, l: Lying): void {
+  style.setProperty("top", `${l.shift}px`);
   style.setProperty("margin-bottom", `${-height}px`);
+  style.setProperty(REACH, `${l.reach}px`);
 }
 
 function beforeRow(style: CSSStyleDeclaration): void {
   style.removeProperty("top");
   style.removeProperty("margin-bottom");
+  style.removeProperty(REACH);
 }
 
 // Over the row the block takes no room of its own: the area leaves the header's room as if the
-// block were not there, and the block is moved down to where it stands when it pushes the row.
+// block were not there.
 function lay(root: HTMLElement, p: Placing, l: Lying): void {
   const drawn = p.height > 0;
-  if (l.over) overRow(root.style, p.height, l.shift);
+  if (l.over) overRow(root.style, p.height, l);
   else beforeRow(root.style);
   headerRoom(root, drawn && !l.over);
   p.room(drawn && !l.over);
 }
 
+// The header's foot: the lowest of the client's stops above the block, else the block's own top.
+function headerFoot(root: HTMLElement, top: number): number {
+  const stop = nearestAbove(root);
+  return stop ? Math.min(top, Math.round(atRest(stop, "bottom"))) : top;
+}
+
+// Pushing the row, the block stands right under the header's room; over it, the block is moved up
+// to the window's top and its content starts at the header's foot.
 function measure(l: Lying, root: HTMLElement, p: Placing, row: Element | undefined): void {
   l.over = false;
   lay(root, p, l);
   const pushing = root.getBoundingClientRect().top;
+  const top = Math.round(atRest(root, "top"));
   if (p.height === 0 || !pushedPast(row)) return;
+  l.reach = headerFoot(root, top);
   l.over = true;
   l.shift = 0;
   lay(root, p, l);
-  l.shift = Math.round(pushing - root.getBoundingClientRect().top);
+  l.shift = Math.round(pushing - top - root.getBoundingClientRect().top);
 }
 
 /** Lays the block on the row under it, measured again once the row or a size changed. */
 export function lie(l: Lying, root: HTMLElement, p: Placing): void {
   lay(root, p, l);
   const row = p.row();
-  const seen = sizesOf(root, p.height);
+  // The content's room above it makes the block taller; the measure goes by the block without it.
+  const seen = sizesOf(root, p.height - (l.over ? l.reach : 0));
   if (row === l.row && seen === l.seen) return;
   l.row = row;
   l.seen = seen;

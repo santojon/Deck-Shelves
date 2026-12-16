@@ -7,11 +7,11 @@ import { numberOf } from "../../client/values";
 import { guarded, isElement, memberOf } from "../shape";
 import { CARD, ROW } from "./focus";
 import { swallow } from "./overlay";
+import { above, nearestAbove } from "./top-edge";
 
 const DIRECTION = "vgp_ondirection";
-// A stop of the plugin's own, and one of the client's.
+// A stop of the plugin's own.
 const OWN_STOP = ".sh-focusable";
-const CLIENT_STOP = ".Focusable";
 
 export interface TopWayFrom {
   /** The table of button codes. */
@@ -43,18 +43,6 @@ function sideOf(codes: unknown, event: Event): Side | undefined {
   if (button === undefined) return undefined;
   if (button === numberOf(memberOf(codes, "DIR_UP"))) return "up";
   return button === numberOf(memberOf(codes, "DIR_DOWN")) ? "down" : undefined;
-}
-
-const above = (at: Element, block: HTMLElement) =>
-  !block.contains(at) && at.getBoundingClientRect().bottom <= block.getBoundingClientRect().top;
-
-// The client's stop right above the block: the lowest of those wholly above it.
-function nearestAbove(block: HTMLElement): Element | undefined {
-  const stops = Array.from(block.ownerDocument.querySelectorAll(CLIENT_STOP));
-  const bottom = (stop: Element) => stop.getBoundingClientRect().bottom;
-  const lower = (low: Element | undefined, stop: Element) =>
-    low && bottom(low) >= bottom(stop) ? low : stop;
-  return stops.filter((stop) => above(stop, block)).reduce(lower, undefined);
 }
 
 // The first row under the block: the client's recents row while it shows, else the area's first.

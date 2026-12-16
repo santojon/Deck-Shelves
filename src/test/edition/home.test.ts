@@ -482,16 +482,21 @@ describe("the block above the recents", () => {
     const b = await topped();
     Object.assign(b.home.view, { innerHeight: 534 });
     sized(b.home.recents, { width: 800, height: 600 });
+    const header = sized(b.home.page.createElement("div"), { width: 600, height: 40 });
+    header.className = "Focusable";
+    b.home.page.body.prepend(header);
     await drawing(b);
     const block = b.block() as HTMLElement;
-    // Where the block stands follows its margin, as a layout would: 56px lower while it pushes.
-    const margin = () => parseFloat(block.style.marginTop || "0");
-    block.getBoundingClientRect = () => new DOMRect(0, 16 + margin(), 800, 120);
+    // Where the block stands follows its margin and its offset, as a layout would.
+    const px = (value: string) => Number.parseFloat(value || "0");
+    const stands = () => 16 + px(block.style.marginTop) + px(block.style.top);
+    block.getBoundingClientRect = () => new DOMRect(0, stands(), 800, 120);
     Object.assign(b.home.view, { innerWidth: 900 });
     b.home.view.dispatchEvent(new Event("resize"));
     await b.home.frame();
     expect(block.style.zIndex).toBe("1");
-    expect(block.style.top).toBe("56px");
+    expect(block.getBoundingClientRect().top).toBe(0);
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
     expect(block.style.marginBottom).toBe("-120px");
     expect(block.style.marginTop).toBe("");
   });
