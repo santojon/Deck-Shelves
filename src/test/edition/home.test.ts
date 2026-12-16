@@ -927,6 +927,44 @@ describe("the look of the client's cards, read where the area is put", () => {
   });
 });
 
+describe("what of the client's lies over the Home", () => {
+  it("is a side menu or another window with the input, told as it comes and goes", async () => {
+    const home = fakeHome();
+    const menus = { m_eOpenSideMenu: 0 };
+    Object.assign(home.store.WindowStore.GamepadUIMainWindowInstance, { m_MenuStore: menus });
+    const input = vi.spyOn(home.page, "hasFocus").mockReturnValue(true);
+    const b = await shown({ home });
+    const heard = vi.fn();
+    b.port.covered?.subscribe(heard);
+    expect(b.port.covered?.current()).toBe(false);
+    input.mockReturnValue(false);
+    home.view.dispatchEvent(new FocusEvent("blur"));
+    expect(b.port.covered?.current()).toBe(true);
+    expect(heard).toHaveBeenCalledTimes(1);
+    // The input comes back a moment before the client marks its menu closed.
+    input.mockReturnValue(true);
+    menus.m_eOpenSideMenu = 2;
+    home.view.dispatchEvent(new FocusEvent("focus"));
+    expect(heard).toHaveBeenCalledTimes(1);
+    menus.m_eOpenSideMenu = 0;
+    await home.frame();
+    expect(b.port.covered?.current()).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("is nothing once the area is off the Home", async () => {
+    const home = fakeHome();
+    vi.spyOn(home.page, "hasFocus").mockReturnValue(false);
+    const b = await shown({ home });
+    const heard = vi.fn();
+    b.port.covered?.subscribe(heard);
+    expect(b.port.covered?.current()).toBe(true);
+    await act(async () => b.handle.remove());
+    expect(b.port.covered?.current()).toBe(false);
+    expect(heard).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("the layer over the client's focus ring", () => {
   const LAYER_ID = "deck-shelves-home-above-focus";
   const badge = () => createElement("div", { className: "badge" }, "badge");

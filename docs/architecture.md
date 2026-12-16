@@ -210,7 +210,10 @@ its Home again. From that area the plugin:
 - holds the layer over the Home where the core's search and shelf list open;
 - puts a layer beside the client's own over the Home, one level above it and
   taking no input, where the core draws what has to show over the client's
-  focus ring.
+  focus ring;
+- tells the core when a side menu, the Quick Access menu or another of the
+  client's windows takes the input while the Home keeps its focus, from the
+  window's own focus events.
 
 The core's block for the top of the Home, the Rewind card in its season, goes
 into a second root, `#deck-shelves-home-top`, right before the block of the

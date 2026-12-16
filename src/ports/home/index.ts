@@ -1,6 +1,6 @@
 // The plugin's area on the client's Home, after the recents row once the core marks it ready and
-// kept there as the client builds its Home again; with it, the core's block above the recents and
-// layer over the focus ring, the blocks it hides, the client's cards' look and the themes' marks.
+// kept there as the client builds its Home again; with it, the block above the recents, the layer
+// over the focus ring, the hidden blocks, the cards' look, the themes' marks and what covers it.
 import type { HomePort, Logger } from "@deck-shelves/core";
 import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
@@ -9,6 +9,7 @@ import { atHome, menuOpen, pageOf } from "../../client/windows";
 import { guarded } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
+import { coveredNow, type HomeCover, homeCover } from "./covered";
 import { type HiddenBlocks, hiddenBlocks, hiddenHere, recentsBeside } from "./blocks";
 import { CARD, type HomeFocus, homeFocus, ROW, type Reach } from "./focus";
 import { buttonsOf, type HomeOverlays, homeOverlays, type Stage } from "./overlay";
@@ -50,6 +51,7 @@ interface Parts {
   readonly marks: ThemeMarks;
   readonly focus: HomeFocus;
   readonly overlays: HomeOverlays;
+  readonly cover: HomeCover;
   /** The block above the recents, while the core has one mounted. */
   top: TopBlock | undefined;
   /** The layer over the client's focus ring, while the core has one mounted. */
@@ -162,6 +164,13 @@ function inputBack(a: Area): void {
   a.port.focus.ask({ recents: true });
 }
 
+// The client tells its side menus apart a moment after its windows trade the input, so the Home is
+// looked at again at its next frame too.
+function inputMoved(a: Area): void {
+  a.port.cover.look();
+  soon(a);
+}
+
 function resized(a: Area): void {
   a.unread = true;
   soon(a);
@@ -178,7 +187,11 @@ function follow(a: Area, view: Window | undefined, routed: boolean): void {
     a.port.main.subscribe(() => moved(a)),
     listen(view, "pagehide", () => unloaded(a)),
     listen(view, "resize", () => resized(a)),
-    listen(view, "focus", () => inputBack(a)),
+    listen(view, "focus", () => {
+      inputBack(a);
+      inputMoved(a);
+    }),
+    listen(view, "blur", () => inputMoved(a)),
   ];
 }
 
@@ -339,6 +352,7 @@ function pass(a: Area): void {
 // Nothing the client's page does may throw into the client or the core.
 function check(a: Area): void {
   guarded(a.port.log, "the Home was not looked at", () => pass(a));
+  a.port.cover.look();
 }
 
 function ready(a: Area): void {
@@ -361,6 +375,7 @@ function remove(a: Area): void {
   a.port.blocks.release(a.root);
   a.draws.stop();
   a.root?.remove();
+  a.port.cover.look();
 }
 
 function areaOf(port: Parts, content: () => unknown, failed: (detail: string) => void): Area {
@@ -446,6 +461,7 @@ export function homePort(from: HomeSources, log: Logger) {
     focus,
   };
   const overlays = homeOverlays(stage, log);
+  const cover = homeCover(() => coveredNow(main, placed()?.root), log);
   const kept: Parts = {
     from,
     main,
@@ -455,6 +471,7 @@ export function homePort(from: HomeSources, log: Logger) {
     marks: themeMarks(from.library, log),
     focus,
     overlays,
+    cover,
     top: undefined,
     above: undefined,
     rebuilt: () => rebuilt.tell(),
@@ -525,6 +542,7 @@ export function homePort(from: HomeSources, log: Logger) {
         again();
       };
     },
+    covered: cover.reading,
     subscribeRebuilt: (listener) => rebuilt.add(listener),
     overlay: (options) => overlays.open(options),
     recentsRow: () => appsIn(cards, placed()?.recents),
