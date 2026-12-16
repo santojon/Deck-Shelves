@@ -37,6 +37,13 @@ export const labelsOf = (texts: ClientTexts): Labels => ({
 const styleOf = (el: Element) => el.ownerDocument.defaultView?.getComputedStyle(el);
 
 /** Whether nothing from the element up to the body is out of the layout. */
+/** Scrolls every box that holds the element back to its top. */
+export function toTop(el: Element): void {
+  for (let at = el.parentElement; at; at = at.parentElement) {
+    if (at.scrollTop > 0) at.scrollTop = 0;
+  }
+}
+
 export function displayed(el: HTMLElement): boolean {
   for (let at: HTMLElement | null = el; at && at !== el.ownerDocument.body; at = at.parentElement)
     if (styleOf(at)?.display === "none") return false;

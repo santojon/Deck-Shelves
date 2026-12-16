@@ -6,13 +6,13 @@ import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
 import { listeners } from "../../client/notices";
 import { atHome, menuOpen, pageOf } from "../../client/windows";
-import { guarded } from "../shape";
+import { guarded, isElement } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
 import { type HiddenBlocks, hiddenBlocks, hiddenHere, recentsBeside } from "./blocks";
 import { type HomeFocus, homeFocus, ROW, type Reach } from "./focus";
 import { buttonsOf, type HomeOverlays, homeOverlays, type Stage } from "./overlay";
-import { type Labels, labelsOf, sitsAt, type Spot, spotIn } from "./place";
+import { type Labels, labelsOf, sitsAt, type Spot, spotIn, toTop } from "./place";
 import { ownRootIn, portalIn } from "./reserve";
 import { alone, homeRoot } from "./roots";
 import { type ThemeMarks, themeMarks } from "./themes";
@@ -65,6 +65,8 @@ interface Area {
   root: HTMLElement | undefined;
   /** The block of the client's recents row, as last found beside the root. */
   recents: HTMLElement | undefined;
+  /** The recents row was hidden and is shown again, and the focus has not moved since. */
+  back: boolean;
   placed: boolean;
   placedBefore: boolean;
   /** A Home without the area's place was told once in this mount. */
@@ -90,9 +92,9 @@ const KEPT_MS = 600;
 const FIRST_TRY = { left: 7, ms: 500 };
 const REFUSED = "The Home did not take the plugin's area.";
 
-function listen(view: Window, name: string, run: () => void): () => void {
-  view.addEventListener(name, run);
-  return () => view.removeEventListener(name, run);
+function listen(view: Window, name: string, heard: (event: Event) => void): () => void {
+  view.addEventListener(name, heard);
+  return () => view.removeEventListener(name, heard);
 }
 
 // The client has its texts a moment after it starts; the names are kept once it gives them.
@@ -149,6 +151,16 @@ function moved(a: Area): void {
   lookForMark(a);
 }
 
+// Shown again, the recents row pushes the rest down and the client scrolls to hold the card that
+// had the focus, then gives the focus back to the row: the row is the top of the Home, so the page
+// shows from there.
+function focusMoved(a: Area, event: Event): void {
+  if (!a.back) return;
+  a.back = false;
+  const at = event.target;
+  if (a.recents && isElement(at) && a.recents.contains(at)) toTop(a.recents);
+}
+
 function resized(a: Area): void {
   a.unread = true;
   soon(a);
@@ -165,6 +177,7 @@ function follow(a: Area, view: Window | undefined, routed: boolean): void {
     a.port.main.subscribe(() => moved(a)),
     listen(view, "pagehide", () => unloaded(a)),
     listen(view, "resize", () => resized(a)),
+    listen(view, "focusin", (event) => focusMoved(a, event)),
   ];
 }
 
@@ -203,6 +216,12 @@ const above = (root: HTMLElement, recents: HTMLElement | undefined) =>
 const under = (root: HTMLElement, next: HTMLElement) => () =>
   next !== root && !hiddenHere(next) ? next : (root.querySelector(ROW) ?? undefined);
 
+function showing(a: Area, recents: HTMLElement | undefined, write: () => void): void {
+  const hidden = recents !== undefined && hiddenHere(recents);
+  write();
+  if (hidden && !hiddenHere(recents)) a.back = true;
+}
+
 // The cards are read with the row in the layout: before it is hidden, the first time. So is the
 // block above, before anything is written.
 function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
@@ -211,7 +230,8 @@ function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   const recents = recentsBeside(root, spot, a.recents);
   a.recents = recents;
   if (a.unread) a.unread = !blocks.laidOut(recents, () => cards.read(recents));
-  const room = (beneath: boolean) => blocks.apply(root, recents, beneath);
+  const room = (beneath: boolean) =>
+    showing(a, recents, () => blocks.apply(root, recents, beneath));
   const next = above(root, recents);
   if (top) top.place(next, { height, room, row: under(root, next) });
   else room(false);
@@ -355,6 +375,7 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
     ended: false,
     root: undefined,
     recents: undefined,
+    back: false,
     placed: false,
     placedBefore: false,
     toldNoPlace: false,

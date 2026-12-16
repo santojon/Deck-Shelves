@@ -200,7 +200,9 @@ the user's language, and the page's layout; no class name of the client is
 kept in the plugin. The area goes back into place each time the client builds
 its Home again. From that area the plugin:
 
-- hides the client's recents row and Home tabs when the settings say so;
+- hides the client's recents row and Home tabs when the settings say so; once
+  the row is shown again and the focus comes back to it, the page is scrolled
+  back to its top;
 - reads the size and corner of the client's own cards, so the plugin's match;
 - marks which themes style the Home, as attributes of the area's root, and
   adds one stylesheet that carries each theme's look over to the core's rows
@@ -213,18 +215,20 @@ client's recents row and never inside it, so it stays when that row is hidden.
 On a Home without the row it goes right before the area. It is on the Home
 while the area is and goes back with it, and lies on a layer above the art of
 the rows under it. Once drawn, it is measured against the row right under it,
-the recents row while it shows, else the area's first: in the client's large-art
-layout, a row the block would push past the window's foot keeps its place, and
-the block lies over the top of its art, reaching up to the window's top behind
-the client's header: the root carries how far its top lies above the header's
-foot (`--ds-home-top-reach`), where the content starts. Any other row is pushed
-down by the block, which then leaves the room for the client's header that the
-hidden row leaves otherwise.
-The measure is taken again when the window, the block or that row changes size,
-the large art is turned on or off, or another row comes under it. The block is
-outside the client's navigation, so the edition takes the D-pad there: down from
-the header and up from the first row under the block land on it, and from it up
-and down go back to those; on it, the page is scrolled back to its top.
+the recents row while it shows, else the area's first. A row as tall as the
+client's large art (the recents row in that layout, a shelf drawn full page, or
+the shelf in the recents' place while the Home is laid out with large art, the
+client's or a theme's) that the block would push past the window's foot keeps
+its place, and the block lies over the top of its art, reaching up to the
+window's top behind the client's header: the root carries how far its top lies
+above the header's foot (`--ds-home-top-reach`), where the content starts. Any
+other row is pushed down by the block, which then leaves the room for the
+client's header that the hidden row leaves otherwise. The measure is taken again
+when the window, the block or that row changes size, the row's kind changes, or
+another row comes under it. The block is outside the client's navigation, so the
+edition takes the D-pad there: down from the header and up from the first row
+under the block land on it, and from it up and down go back to those; on it, the
+page is scrolled back to its top.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first
 shelf's games in the client's own recents row instead.

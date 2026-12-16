@@ -340,6 +340,18 @@ describe("the client's blocks the core hides", () => {
     expect(root.style.marginTop).toBe("");
   });
 
+  it("bring the page to its top when the focus returns to the recents shown again", async () => {
+    const b = await shown();
+    const show = b.port.hideNative?.("recents");
+    show?.();
+    b.home.box.scrollTop = 300;
+    b.home.grid.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(b.home.box.scrollTop).toBe(0);
+    b.home.box.scrollTop = 300;
+    b.home.grid.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(b.home.box.scrollTop).toBe(300);
+  });
+
   it("are hidden as soon as the area is put, when the core asked before", async () => {
     const b = bound({ routerHook: {} });
     b.port.hideNative?.("tabs");
@@ -513,17 +525,47 @@ describe("the block above the recents", () => {
     expect(block.style.marginTop).toBe("56px");
   });
 
-  it("lies over the area's first row while the recents are hidden", async () => {
+  it("lies over the area's first shelf drawn full page while the recents are hidden", async () => {
     const b = await topped();
-    b.home.box.classList.add("BigArtMode");
     Object.assign(b.home.view, { innerHeight: 534 });
     const row = b.home.page.createElement("div");
     row.setAttribute("data-shelfid", "s1");
+    row.setAttribute("data-ds-full-page", "true");
     b.home.root()?.append(sized(row, { width: 800, height: 600 }));
     b.port.hideNative?.("recents");
     await drawing(b);
     expect(b.block()?.style.marginBottom).toBe("-120px");
     expect(b.home.root()?.style.marginTop).toBe("56px");
+  });
+
+  it("lies over the shelf in the recents' place while the Home is laid out large", async () => {
+    const b = await topped();
+    Object.assign(b.home.view, { innerHeight: 534 });
+    const row = b.home.page.createElement("div");
+    row.setAttribute("data-shelfid", "s1");
+    row.setAttribute("data-ds-recents", "true");
+    b.home.root()?.setAttribute("data-ds-slh", "1");
+    b.home.root()?.append(sized(row, { width: 800, height: 600 }));
+    b.port.hideNative?.("recents");
+    await drawing(b);
+    expect(b.block()?.style.marginBottom).toBe("-120px");
+  });
+
+  it("pushes down a first shelf with its hero art alone, or of plain cards", async () => {
+    const b = await topped();
+    Object.assign(b.home.view, { innerHeight: 534 });
+    const row = b.home.page.createElement("div");
+    row.setAttribute("data-shelfid", "s1");
+    row.setAttribute("data-ds-hero", "true");
+    b.home.root()?.append(sized(row, { width: 800, height: 600 }));
+    b.port.hideNative?.("recents");
+    await drawing(b);
+    expect(b.block()?.style.marginBottom).toBe("");
+    row.removeAttribute("data-ds-hero");
+    b.home.box.classList.add("BigArtMode");
+    b.home.view.dispatchEvent(new Event("resize"));
+    await b.home.frame();
+    expect(b.block()?.style.marginBottom).toBe("");
   });
 
   it("measures again once the window changes size", async () => {

@@ -1,7 +1,8 @@
-// How the plugin's block at the top of the Home lies on the row right under it. In the client's
-// large-art layout, a row the block would push past the window's foot keeps its place, the block
-// lying over the top of its art and reaching up behind the header; any other row is pushed down.
+// How the plugin's block at the top of the Home lies on the row right under it. A row as tall as
+// the client's large art that the block would push past the window's foot keeps its place, the
+// block lying over the top of its art and reaching up behind the header; any other is pushed down.
 import { headerRoom, largeArt } from "./blocks";
+import { ROW } from "./focus";
 import { nearestAbove, REACH } from "./top-edge";
 
 export interface Placing {
@@ -31,10 +32,25 @@ export function stale(l: Lying): void {
   l.seen = "";
 }
 
-// The layout counts too: the client lays the Home out anew when its large art is turned on or off.
-const sizesOf = (root: HTMLElement, height: number) => {
+// A shelf of the plugin's as tall as the client's large art: one drawn full page, or the one in the
+// recents' place while the Home is laid out with large art, the client's or a theme's.
+const LARGE_SHELF = [
+  '[data-ds-full-page="true"]',
+  '[data-ds-theme-big-art="true"] [data-ds-recents="true"]',
+  '[data-ds-slh="1"] [data-ds-recents="true"]',
+].join(", ");
+
+// The client's recents row in its large-art layout, or a shelf of the plugin's as tall as it.
+function opensWithArt(row: Element | undefined): boolean {
+  if (!row) return false;
+  return row.matches(LARGE_SHELF) || (!row.matches(ROW) && largeArt(row.ownerDocument));
+}
+
+// The row's kind counts too: the client lays the Home out anew when its large art is turned on or
+// off, and a shelf can come to be drawn full page.
+const sizesOf = (root: HTMLElement, row: Element | undefined, height: number) => {
   const view = root.ownerDocument.defaultView;
-  return `${view?.innerWidth}x${view?.innerHeight}:${height}:${largeArt(root.ownerDocument)}`;
+  return `${view?.innerWidth}x${view?.innerHeight}:${height}:${opensWithArt(row)}`;
 };
 
 // Where an edge of the element lies with every box that holds it scrolled back to its top.
@@ -84,7 +100,7 @@ function measure(l: Lying, root: HTMLElement, p: Placing, row: Element | undefin
   lay(root, p, l);
   const pushing = root.getBoundingClientRect().top;
   const top = Math.round(atRest(root, "top"));
-  if (p.height === 0 || !largeArt(root.ownerDocument) || !pushedPast(row)) return;
+  if (p.height === 0 || !opensWithArt(row) || !pushedPast(row)) return;
   l.reach = headerFoot(root, top);
   l.over = true;
   l.shift = 0;
@@ -97,7 +113,7 @@ export function lie(l: Lying, root: HTMLElement, p: Placing): void {
   lay(root, p, l);
   const row = p.row();
   // The content's room above it makes the block taller; the measure goes by the block without it.
-  const seen = sizesOf(root, p.height - (l.over ? l.reach : 0));
+  const seen = sizesOf(root, row, p.height - (l.over ? l.reach : 0));
   if (row === l.row && seen === l.seen) return;
   l.row = row;
   l.seen = seen;
