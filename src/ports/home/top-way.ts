@@ -1,7 +1,6 @@
-// The pad's way to the block at the top of the Home and back. The block sits beside the client's
-// Home, outside its navigation, so the client's own moves pass over it: up from the first row under
-// the block and down from what lies above it land on it; from it, up goes back above and down to
-// the first row under it.
+// The pad's way to the block at the top of the Home and back. The block is outside the client's
+// navigation, which passes over it: up from the first row under it and down from above land on it,
+// and from it up and down go back.
 import type { Logger } from "@deck-shelves/core";
 import { take } from "../../client/focus";
 import { numberOf } from "../../client/values";

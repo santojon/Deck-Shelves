@@ -478,6 +478,16 @@ describe("the block above the recents", () => {
     expect(b.block()?.style.marginTop).toBe("56px");
   });
 
+  it("tells the area its height while it draws something, and nothing once removed", async () => {
+    const b = await topped();
+    expect(b.home.root()?.style.getPropertyValue("--ds-home-top")).toBe("");
+    await drawing(b);
+    expect(b.home.root()?.style.getPropertyValue("--ds-home-top")).toBe("120px");
+    await act(async () => b.top?.remove());
+    await b.home.frame();
+    expect(b.home.root()?.style.getPropertyValue("--ds-home-top")).toBe("");
+  });
+
   it("leaves no room while it draws nothing and the recents show", async () => {
     const b = await topped();
     expect(b.block()?.style.marginTop).toBe("");

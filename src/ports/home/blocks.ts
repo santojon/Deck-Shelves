@@ -12,6 +12,9 @@ export const OWN_BLOCK = "data-ds-own";
 // room itself, and so does the area while nothing of the plugin's is above it and the recents
 // block is gone.
 const HEADER_ROOM = "56px";
+// The height of the plugin's block above, on the area's root: the rows that fill the window's
+// height leave it out, so none of them goes past the window's foot.
+const TOP_ROOM = "--ds-home-top";
 const STYLE = { attributes: true, attributeFilter: ["style"] };
 const MARKS = {
   attributes: true,
@@ -79,6 +82,12 @@ function cover(block: HTMLElement): void {
 export function headerRoom(root: HTMLElement, clear: boolean): void {
   if (clear) root.style.setProperty("margin-top", HEADER_ROOM, "important");
   else root.style.removeProperty("margin-top");
+}
+
+/** Tells the area how tall the plugin's block above it is; 0 while it draws nothing. */
+export function topRoom(root: HTMLElement, height: number): void {
+  if (height > 0) root.style.setProperty(TOP_ROOM, `${height}px`);
+  else root.style.removeProperty(TOP_ROOM);
 }
 
 // What is wanted, of what the Home shows beside the root.
@@ -173,7 +182,9 @@ export function hiddenBlocks(entered: () => void = () => {}) {
     release(root: HTMLElement | undefined): void {
       for (const block of Array.from(hidden.keys())) show(hidden, block);
       follow();
-      if (root) headerRoom(root, false);
+      if (!root) return;
+      headerRoom(root, false);
+      topRoom(root, 0);
     },
 
     /** Shows the blocks a copy that ended without showing them left hidden. */

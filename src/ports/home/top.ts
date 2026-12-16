@@ -135,9 +135,9 @@ export function topBlock(o: TopOptions, log: Logger) {
       t.shown = true;
       o.changed();
     },
-    /** Whether the block has something drawn now: its height, read before the area writes to the
+    /** The height of what the block draws now, 0 for nothing: read before the area writes to the
      *  Home, so the read lays nothing out again. */
-    drawn: () => !!t.root?.isConnected && t.root.offsetHeight > 0,
+    height: () => (t.root?.isConnected ? t.root.offsetHeight : 0),
     /** Puts the block right before `next`, leaving the header's room above it while it is drawn. */
     place: (next: HTMLElement, drawn: boolean) => place(t, next, drawn),
     /** Takes the block off the Home, with the area. */

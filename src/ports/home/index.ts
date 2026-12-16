@@ -9,7 +9,7 @@ import { atHome, menuOpen, pageOf } from "../../client/windows";
 import { guarded } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
-import { type HiddenBlocks, hiddenBlocks, recentsBeside } from "./blocks";
+import { type HiddenBlocks, hiddenBlocks, recentsBeside, topRoom } from "./blocks";
 import { type HomeFocus, homeFocus, type Reach } from "./focus";
 import { buttonsOf, type HomeOverlays, homeOverlays, type Stage } from "./overlay";
 import { type Labels, labelsOf, sitsAt, type Spot, spotIn } from "./place";
@@ -203,11 +203,13 @@ const above = (root: HTMLElement, recents: HTMLElement | undefined) =>
 // block above, before anything is written.
 function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   const { blocks, cards, top } = a.port;
-  const drawn = top?.drawn() ?? false;
+  const height = top?.height() ?? 0;
+  const drawn = height > 0;
   const recents = recentsBeside(root, spot, a.recents);
   a.recents = recents;
   if (a.unread) a.unread = !blocks.laidOut(recents, () => cards.read(recents));
   blocks.apply(root, recents, drawn);
+  topRoom(root, height);
   top?.place(above(root, recents), drawn);
   observe(a, root, a.unread ? recents : undefined);
 }

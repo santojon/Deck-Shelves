@@ -36,31 +36,14 @@ describe("the notifications", () => {
     expect(toasts[0]).toMatchObject({ icon: "icon", onClick: onActivate });
   });
 
-  it("take a toast the core lists in the client's tab out of the client's list once shown, twice", () => {
+  it("leave every toast's entry in the client's list", () => {
     vi.useFakeTimers();
     const dismiss = vi.fn();
-    const shown: unknown[] = [];
-    const toast = (made: unknown) => {
-      shown.push(made);
-      return { data: { duration: 3000 }, dismiss };
-    };
-    const port = notificationsPort({ lent: { toast } }, quietLog);
-    port.toast(TOAST);
-    port.toast({ ...TOAST, listedInClientTab: true });
-    vi.advanceTimersByTime(3999);
+    const toast = () => ({ data: { duration: 3000 }, dismiss });
+    notificationsPort({ lent: { toast } }, quietLog).toast(TOAST);
+    vi.advanceTimersByTime(20_000);
     expect(dismiss).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(dismiss).toHaveBeenCalledTimes(1);
-    vi.advanceTimersByTime(5000);
-    expect(dismiss).toHaveBeenCalledTimes(2);
-    expect(shown).toHaveLength(2);
     vi.useRealTimers();
-  });
-
-  it("leave the entry where the toaster gives no way to take it out", () => {
-    const { from, toasts } = sources();
-    expect(() => notificationsPort(from, quietLog).toast({ ...TOAST, listedInClientTab: true })).not.toThrow();
-    expect(toasts).toHaveLength(1);
   });
 
   it("throw nothing when the loader's toaster fails", () => {
@@ -81,7 +64,7 @@ describe("the notifications", () => {
     notificationsPort(sources({ lent: { toast: failing } }).from, { ...quietLog, debug }).toast(TOAST);
     expect(debug).not.toHaveBeenCalled();
     notificationsPort(sources().from, { ...quietLog, debug }).toast(TOAST);
-    expect(debug).toHaveBeenCalledWith("a toast was shown", { ms: 3000, listed: false });
+    expect(debug).toHaveBeenCalledWith("a toast was shown", { ms: 3000 });
   });
 
   it("warn, and say nothing was shown, where the loader has no toaster", () => {
