@@ -16,7 +16,7 @@ opens Settings. Below it, from the top:
 - **Enabled** turns Deck Shelves on or off on the Home. Your shelves are kept
   either way.
 - **Native integrations** adds a Deck Shelves section to the client's own Quick
-  Settings and Notifications tabs (see below).
+  Settings tab (see below).
 - **Interface level**: **Light** keeps the panel to the basics, **Normal** is
   the default, and **Advanced** adds the finer options and the tools in
   Settings. A search hit in another level offers to switch to it.
@@ -50,12 +50,9 @@ Quick Access strip, with the same panel. It sits in the block of plugin tabs
 after Performance, below QuickLayer's tab when both are installed. The tab
 appears and goes away as soon as you change the option, with no Steam restart.
 
-## Quick Settings and Notifications
+## Quick Settings
 
 With **Native integrations** on, Deck Shelves asks before it adds its section
-to each tab, and each tab can be turned off again on its own:
-
-- **Quick Settings** shows the active profile, the profile a trigger holds,
-  and a shortcut to your profiles.
-- **Notifications** shows the latest Deck Shelves notifications, to open or
-  delete, and the switch that silences them.
+to the client's Quick Settings tab, and it can be turned off again on its own.
+The section shows the active profile, the profile a trigger holds, and a
+shortcut to your profiles.

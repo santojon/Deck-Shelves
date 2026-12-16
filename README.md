@@ -166,9 +166,8 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 - **Own Quick Access tab** (experimental): a Deck Shelves tab next to
   Performance instead of only inside Decky's list.
 - **Native integrations**: a Deck Shelves section in the client's own Quick
-  Access tabs, each turned on by you: Quick Settings shows the active profile
-  and a shortcut to your profiles, Notifications the latest notifications and
-  the silence switch.
+  Settings tab, turned on by you, with the active profile and a shortcut to
+  your profiles.
 - A [plugin API](docs/plugin-api.md) for other plugins to add sources,
   filters, sorts, search providers and more.
 - 19 languages.

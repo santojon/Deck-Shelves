@@ -90,7 +90,7 @@ const isTestShelf = (value: unknown) =>
 
 const shelvesWith = (fields: Doc) => (doc: Doc) => ({ ...withTestShelves(doc), ...fields });
 
-const NATIVE_AREAS = ["quick-settings", "notifications"];
+const NATIVE_AREAS = ["quick-settings"];
 
 const LEVELS: Readonly<Record<string, Doc>> = {
   light: { lightModeEnabled: true, advancedModeEnabled: false },

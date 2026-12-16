@@ -20,6 +20,9 @@ const REASONS: Readonly<Record<QuickAccessSectionMiss, QamAnchorReason>> = {
   lost: "not-found",
 };
 
+// The client's Notifications tab keeps only the client's own entries.
+const LEFT_OUT: ReadonlySet<string> = new Set(["notifications"]);
+
 export interface TabSectionsFrom {
   readonly places: ClientPlaces;
   /** Makes a React root of the client's in an element. */
@@ -32,6 +35,7 @@ export function tabSectionsPort(from: TabSectionsFrom) {
   const over = tabSectionsOver(
     {
       offer: (tab, anchor) => {
+        if (LEFT_OUT.has(tab)) return "unsupported";
         const offer = client.offer(tab, anchor);
         return offer === true ? offer : REASONS[offer];
       },

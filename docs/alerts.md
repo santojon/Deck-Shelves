@@ -20,9 +20,7 @@ A shelf or filter with an alert has a bell next to it in the panel.
 
 Alerts are checked while you are not in a game. A game that enters, or leaves, is
 a notification with the alert's name and the games; several at once are
-grouped, with the rest in the Alerts tab. With
-[Native integrations](quick-access.md#quick-settings-and-notifications) on,
-the notifications also show in the client's Notifications tab.
+grouped, with the rest in the Alerts tab.
 
 ## Its state
 
