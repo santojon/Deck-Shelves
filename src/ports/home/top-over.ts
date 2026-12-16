@@ -1,6 +1,6 @@
-// How the plugin's block at the top of the Home lies on the row right under it. A row as tall as
-// the client's large art that the block would push past the window's foot keeps its place, the
-// block lying over the top of its art and reaching up behind the header; any other is pushed down.
+// How the plugin's block at the top of the Home lies on the row right under it: over the top of
+// a row as tall as the large art, or over the label of any other, when pushing either would take it
+// past the window's foot; a row that fits stands as far from it as from the header without it.
 import { headerRoom, largeArt } from "./blocks";
 import { ROW } from "./focus";
 import { nearestAbove, REACH } from "./top-edge";
@@ -12,6 +12,8 @@ export interface Placing {
   readonly room: (beneath: boolean) => void;
   /** The row right under the block, as the Home shows it now. */
   readonly row: () => Element | undefined;
+  /** The first card of that row. */
+  readonly cards: () => Element | undefined;
 }
 
 export interface Lying {
@@ -20,12 +22,26 @@ export interface Lying {
   shift: number;
   /** How far the block's top lies above its content: the header's height, over the row. */
   reach: number;
+  /** In the layout, how far the row under it is moved down from the block's foot, up below 0. */
+  pull: number;
+  /** The block's layer, over those of the block right under it. */
+  z: number;
   /** The row and the sizes the last measure went by; any change asks for a new one. */
   row: Element | undefined;
   seen: string;
 }
 
-export const lying = (): Lying => ({ over: false, shift: 0, reach: 0, row: undefined, seen: "" });
+const LAYER = 1;
+
+export const lying = (): Lying => ({
+  over: false,
+  shift: 0,
+  reach: 0,
+  pull: 0,
+  z: LAYER,
+  row: undefined,
+  seen: "",
+});
 
 /** Asks for a new measure the next time the block is placed. */
 export function stale(l: Lying): void {
@@ -71,10 +87,11 @@ function overRow(style: CSSStyleDeclaration, height: number, l: Lying): void {
   style.setProperty(REACH, `${l.reach}px`);
 }
 
-function beforeRow(style: CSSStyleDeclaration): void {
+function inRow(style: CSSStyleDeclaration, l: Lying): void {
   style.removeProperty("top");
-  style.removeProperty("margin-bottom");
   style.removeProperty(REACH);
+  if (l.pull) style.setProperty("margin-bottom", `${l.pull}px`);
+  else style.removeProperty("margin-bottom");
 }
 
 // Over the row the block takes no room of its own: the area leaves the header's room as if the
@@ -82,7 +99,8 @@ function beforeRow(style: CSSStyleDeclaration): void {
 function lay(root: HTMLElement, p: Placing, l: Lying): void {
   const drawn = p.height > 0;
   if (l.over) overRow(root.style, p.height, l);
-  else beforeRow(root.style);
+  else inRow(root.style, l);
+  root.style.zIndex = `${l.z}`;
   headerRoom(root, drawn && !l.over);
   p.room(drawn && !l.over);
 }
@@ -93,19 +111,77 @@ function headerFoot(root: HTMLElement, top: number): number {
   return stop ? Math.min(top, Math.round(atRest(stop, "bottom"))) : top;
 }
 
-// Pushing the row, the block stands right under the header's room; over it, the block is moved up
-// to the window's top and its content starts at the header's foot.
-function measure(l: Lying, root: HTMLElement, p: Placing, row: Element | undefined): void {
+const topOf = (el: Element | undefined) => (el ? atRest(el, "top") : undefined);
+
+/** Where the row and its first card start while the block takes no room. */
+interface Alone {
+  readonly row: number;
+  readonly cards: number | undefined;
+}
+
+function alone(l: Lying, root: HTMLElement, p: Placing, row: Element): Alone {
+  l.over = true;
+  lay(root, p, l);
+  const tops = { row: atRest(row, "top"), cards: topOf(p.cards()) };
   l.over = false;
   lay(root, p, l);
+  return tops;
+}
+
+// Pushing the row, the block stands right under the header's room; over it, the block is moved up
+// to the window's top and its content starts at the header's foot.
+function overArt(l: Lying, root: HTMLElement, p: Placing): void {
   const pushing = root.getBoundingClientRect().top;
   const top = Math.round(atRest(root, "top"));
-  if (p.height === 0 || !opensWithArt(row) || !pushedPast(row)) return;
   l.reach = headerFoot(root, top);
   l.over = true;
-  l.shift = 0;
   lay(root, p, l);
   l.shift = Math.round(pushing - top - root.getBoundingClientRect().top);
+}
+
+// The layer of an element that has one, which holds the layers inside it.
+function layerOf(el: Element): number | undefined {
+  const style = el.ownerDocument.defaultView?.getComputedStyle(el);
+  const z = Number.parseInt(style?.zIndex ?? "", 10);
+  return style && style.position !== "static" && Number.isFinite(z) ? z : undefined;
+}
+
+function highest(el: Element): number {
+  return layerOf(el) ?? Math.max(0, ...Array.from(el.children, highest));
+}
+
+// The block beside the block above that holds the row: the recents' or the area.
+function besideOf(root: HTMLElement, row: Element): Element {
+  let at = row;
+  while (at.parentElement && at.parentElement !== root.parentElement) at = at.parentElement;
+  return at;
+}
+
+// The cards stay whole: the row comes up only until they start at the block's foot, or where they
+// start without the block, whichever is lower. The label goes under the block.
+function overLabel(l: Lying, root: HTMLElement, p: Placing, row: Element, before: Alone): void {
+  const cards = topOf(p.cards());
+  if (cards === undefined || before.cards === undefined) return;
+  l.pull = Math.round(Math.max(atRest(root, "bottom"), before.cards) - cards);
+  l.z = Math.max(LAYER, highest(besideOf(root, row)) + 1);
+}
+
+// The client's row keeps room for the header above its label; under the block only the part of it
+// seen below the header stays.
+function spaced(l: Lying, root: HTMLElement, row: Element, before: Alone): void {
+  const stop = nearestAbove(root);
+  if (!stop) return;
+  const fromHeader = before.row - atRest(stop, "bottom");
+  l.pull = Math.round(fromHeader - (atRest(row, "top") - atRest(root, "bottom")));
+}
+
+function measure(l: Lying, root: HTMLElement, p: Placing, row: Element | undefined): void {
+  Object.assign(l, { over: false, shift: 0, reach: 0, pull: 0, z: LAYER });
+  if (p.height === 0 || !row) return;
+  const before = alone(l, root, p, row);
+  if (!pushedPast(row)) spaced(l, root, row, before);
+  else if (opensWithArt(row)) overArt(l, root, p);
+  else overLabel(l, root, p, row, before);
 }
 
 /** Lays the block on the row under it, measured again once the row or a size changed. */

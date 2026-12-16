@@ -340,22 +340,24 @@ describe("the client's blocks the core hides", () => {
     expect(root.style.marginTop).toBe("");
   });
 
-  it("bring the page to its top when the focus returns to the recents shown again", async () => {
-    const b = await shown();
-    const show = b.port.hideNative?.("recents");
-    show?.();
-    b.home.box.scrollTop = 300;
-    const card = b.home.root()?.appendChild(b.home.page.createElement("button"));
-    card?.focus();
-    expect(b.home.box.scrollTop).toBe(300);
-    const tile = b.home.grid.appendChild(b.home.page.createElement("button"));
-    tile.focus();
-    b.home.view.dispatchEvent(new FocusEvent("focus"));
-    expect(b.home.box.scrollTop).toBe(0);
-    b.home.box.scrollTop = 300;
-    card?.focus();
-    tile.focus();
-    expect(b.home.box.scrollTop).toBe(300);
+  it("give the focus to the recents row shown again, and once the input is back", async () => {
+    for (const input of [true, false]) {
+      const b = await shown();
+      vi.spyOn(b.home.page, "hasFocus").mockReturnValue(input);
+      const first = b.home.grid.appendChild(clientCard(b.home.page, CARD_BOX));
+      first.tabIndex = 0;
+      const seen = vi.fn();
+      first.scrollIntoView = seen;
+      const card = b.home.root()?.appendChild(b.home.page.createElement("button"));
+      const show = b.port.hideNative?.("recents");
+      card?.focus();
+      show?.();
+      expect(b.home.page.activeElement).toBe(first);
+      expect(seen).toHaveBeenCalledTimes(1);
+      card?.focus();
+      b.home.view.dispatchEvent(new FocusEvent("focus"));
+      expect(b.home.page.activeElement).toBe(input ? card : first);
+    }
   });
 
   it("are hidden as soon as the area is put, when the core asked before", async () => {
@@ -452,11 +454,54 @@ async function topped(given: Given = {}) {
   return { ...b, handle, top, block: () => b.home.page.getElementById(TOP_ID) };
 }
 
+const CARD_BOX = { width: 134, height: 206, art: 206 };
+
 // The block draws something: jsdom lays nothing out, so it is given a height.
 async function drawing(b: Awaited<ReturnType<typeof topped>>) {
   sized(b.block() as HTMLElement, { width: 800, height: 120 });
   b.home.box.append(b.home.page.createElement("section"));
   await b.home.frame();
+}
+
+interface Laid {
+  block: number;
+  /** The recents row's height, or the area's first shelf's while the recents are hidden. */
+  row: number;
+  /** How far the row's first card starts below the row's top. */
+  label: number;
+}
+
+// The client's header, a stop 40 high, and the Home under it from 16 down, laid out as a page
+// would: the block in the layout, then the recents row or the area, each moved by its margins.
+async function laidOut(b: Awaited<ReturnType<typeof topped>>, laid: Laid) {
+  Object.assign(b.home.view, { innerHeight: 534 });
+  const header = sized(b.home.page.createElement("div"), { width: 600, height: 40 });
+  header.className = "Focusable";
+  b.home.page.body.prepend(header);
+  const block = sized(b.block() as HTMLElement, { width: 800, height: laid.block });
+  const area = b.home.root() as HTMLElement;
+  const px = (value: string) => Number.parseFloat(value || "0");
+  const foot = () => 16 + px(block.style.marginTop) + laid.block;
+  const rowTop = () => foot() + px(block.style.marginBottom) + px(area.style.marginTop);
+  const rect = (el: HTMLElement, top: () => number, height: number) => {
+    el.getBoundingClientRect = () => new DOMRect(0, top(), 134, height);
+  };
+  const hidden = b.home.recents.style.display === "none";
+  const shelf = () => {
+    const made = area.appendChild(b.home.page.createElement("div"));
+    made.setAttribute("data-shelfid", "s1");
+    return made;
+  };
+  const row = hidden ? shelf() : b.home.recents;
+  const card = clientCard(b.home.page, CARD_BOX);
+  card.setAttribute("data-ds-card", "");
+  (hidden ? row : b.home.grid).append(card);
+  rect(block, () => foot() - laid.block + px(block.style.top), laid.block);
+  rect(row, rowTop, laid.row);
+  rect(card, () => rowTop() + laid.label, CARD_BOX.height);
+  b.home.box.append(b.home.page.createElement("section"));
+  await b.home.frame();
+  return { block, row, card };
 }
 
 describe("the block above the recents", () => {
@@ -557,21 +602,68 @@ describe("the block above the recents", () => {
     expect(b.block()?.style.marginBottom).toBe("-120px");
   });
 
-  it("pushes down a first shelf with its hero art alone, or of plain cards", async () => {
+  it("lies over the label of a row it would push past the foot, its cards whole", async () => {
     const b = await topped();
-    Object.assign(b.home.view, { innerHeight: 534 });
-    const row = b.home.page.createElement("div");
-    row.setAttribute("data-shelfid", "s1");
-    row.setAttribute("data-ds-hero", "true");
-    b.home.root()?.append(sized(row, { width: 800, height: 600 }));
+    // The client's row draws on layers of its own, as its art and its badges are.
+    for (const layer of ["relative;z-index:2", "absolute;z-index:20"]) {
+      const made = b.home.recents.appendChild(b.home.page.createElement("div"));
+      made.style.cssText = `position:${layer}`;
+    }
+    const { block, card } = await laidOut(b, { block: 144, row: 397, label: 96 });
+    expect(block.style.marginTop).toBe("56px");
+    expect(block.style.marginBottom).toBe("-96px");
+    expect(block.style.zIndex).toBe("21");
+    const cards = card.getBoundingClientRect();
+    expect(cards.top).toBeGreaterThanOrEqual(block.getBoundingClientRect().bottom);
+    expect(cards.bottom).toBeLessThanOrEqual(534);
+  });
+
+  it("leaves the row in its place when it fits in the room of the row's label", async () => {
+    const b = await topped();
+    const { block, card } = await laidOut(b, { block: 40, row: 600, label: 96 });
+    expect(block.style.marginBottom).toBe("-96px");
+    expect(card.getBoundingClientRect().top).toBe(16 + 96);
+    expect(block.getBoundingClientRect().bottom).toBe(16 + 96);
+  });
+
+  it("lies over the title of a first shelf with hero art alone, or plain cards", async () => {
+    const b = await topped();
     b.port.hideNative?.("recents");
-    await drawing(b);
-    expect(b.block()?.style.marginBottom).toBe("");
+    const { row } = await laidOut(b, { block: 144, row: 600, label: 38 });
+    row.setAttribute("data-ds-hero", "true");
+    Object.assign(b.home.view, { innerWidth: 900 });
+    b.home.view.dispatchEvent(new Event("resize"));
+    await b.home.frame();
+    expect(b.block()?.style.marginBottom).toBe("-38px");
+    expect(b.block()?.style.zIndex).toBe("1");
     row.removeAttribute("data-ds-hero");
     b.home.box.classList.add("BigArtMode");
     b.home.view.dispatchEvent(new Event("resize"));
     await b.home.frame();
-    expect(b.block()?.style.marginBottom).toBe("");
+    expect(b.block()?.style.marginBottom).toBe("-38px");
+  });
+
+  it("keeps a row that fits as far from it as the row is from the header without it", async () => {
+    const b = await topped();
+    const { block, row } = await laidOut(b, { block: 144, row: 300, label: 96 });
+    const gap = () => row.getBoundingClientRect().top - block.getBoundingClientRect().bottom;
+    expect(block.style.marginBottom).toBe("-24px");
+    expect(gap()).toBe(16 - 40);
+    const shown = b.port.hideNative?.("recents");
+    const shelf = await laidOut(b, { block: 144, row: 300, label: 38 });
+    expect(shelf.block.style.marginBottom).toBe("32px");
+    expect(shelf.row.getBoundingClientRect().top - shelf.block.getBoundingClientRect().bottom).toBe(
+      16 + 56 - 40,
+    );
+    shown?.();
+  });
+
+  it("brings the page back to its top whenever the focus comes into it", async () => {
+    const b = await topped();
+    const button = b.block()?.appendChild(b.home.page.createElement("button"));
+    b.home.box.scrollTop = 139;
+    button?.focus();
+    expect(b.home.box.scrollTop).toBe(0);
   });
 
   it("measures again once the window changes size", async () => {
@@ -588,18 +680,17 @@ describe("the block above the recents", () => {
     expect(b.block()?.style.marginTop).toBe("56px");
   });
 
-  it("pushes down any row once the client's large art is off", async () => {
+  it("lies over the recents' label alone once the client's large art is off", async () => {
     const b = await topped();
     b.home.box.classList.add("BigArtMode");
-    Object.assign(b.home.view, { innerHeight: 534 });
-    sized(b.home.recents, { width: 800, height: 600 });
-    await drawing(b);
-    expect(b.block()?.style.marginBottom).toBe("-120px");
+    const { block } = await laidOut(b, { block: 144, row: 600, label: 96 });
+    expect(block.style.marginBottom).toBe("-144px");
     b.home.box.classList.remove("BigArtMode");
     b.home.view.dispatchEvent(new Event("resize"));
     await b.home.frame();
-    expect(b.block()?.style.marginBottom).toBe("");
-    expect(b.block()?.style.marginTop).toBe("56px");
+    expect(block.style.marginBottom).toBe("-96px");
+    expect(block.style.top).toBe("");
+    expect(block.style.marginTop).toBe("56px");
   });
 
   it("leaves no room while it draws nothing and the recents show", async () => {

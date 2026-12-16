@@ -10,9 +10,9 @@ import { guarded } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
 import { type HiddenBlocks, hiddenBlocks, hiddenHere, recentsBeside } from "./blocks";
-import { type HomeFocus, homeFocus, ROW, type Reach } from "./focus";
+import { CARD, type HomeFocus, homeFocus, ROW, type Reach } from "./focus";
 import { buttonsOf, type HomeOverlays, homeOverlays, type Stage } from "./overlay";
-import { type Labels, labelsOf, sitsAt, type Spot, spotIn, toTop } from "./place";
+import { type Labels, labelsOf, sitsAt, type Spot, spotIn } from "./place";
 import { ownRootIn, portalIn } from "./reserve";
 import { alone, homeRoot } from "./roots";
 import { type ThemeMarks, themeMarks } from "./themes";
@@ -68,7 +68,7 @@ interface Area {
   root: HTMLElement | undefined;
   /** The block of the client's recents row, as last found beside the root. */
   recents: HTMLElement | undefined;
-  /** The recents row was hidden and is shown again, and the focus has not come back to it since. */
+  /** The recents row was shown again while another window had the input. */
   back: boolean;
   placed: boolean;
   placedBefore: boolean;
@@ -154,14 +154,12 @@ function moved(a: Area): void {
   lookForMark(a);
 }
 
-// Shown again, the recents row pushes the rest down and the client scrolls to hold the card that
-// had the focus, then gives the focus back to the row, often while another window has the input:
-// the row is the top of the Home, so the page shows from there once the focus is seen in it.
-function focusMoved(a: Area): void {
-  const at = a.wired?.document.activeElement;
-  if (!a.back || !a.recents || !at || !a.recents.contains(at)) return;
+// The window had the input elsewhere when the row came back, as it does while the side menu is
+// open: the focus is asked for the row once the input is back.
+function inputBack(a: Area): void {
+  if (!a.back) return;
   a.back = false;
-  toTop(a.recents);
+  a.port.focus.ask({ recents: true });
 }
 
 function resized(a: Area): void {
@@ -180,8 +178,7 @@ function follow(a: Area, view: Window | undefined, routed: boolean): void {
     a.port.main.subscribe(() => moved(a)),
     listen(view, "pagehide", () => unloaded(a)),
     listen(view, "resize", () => resized(a)),
-    listen(view, "focus", () => focusMoved(a)),
-    listen(view, "focusin", () => focusMoved(a)),
+    listen(view, "focus", () => inputBack(a)),
   ];
 }
 
@@ -220,10 +217,20 @@ const above = (root: HTMLElement, recents: HTMLElement | undefined) =>
 const under = (root: HTMLElement, next: HTMLElement) => () =>
   next !== root && !hiddenHere(next) ? next : (root.querySelector(ROW) ?? undefined);
 
+// That row's first card: a tile of the client's row, or a card of the plugin's.
+const cardsUnder = (a: Area, root: HTMLElement, next: HTMLElement) => () => {
+  const row = under(root, next)();
+  return row === next ? tileIn(a.port.cards, next) : (row?.querySelector(CARD) ?? undefined);
+};
+
+// The row shown again pushes down the card that had the focus, and the client follows that card
+// as its window gets the input back: the focus goes to the row, the top of the Home.
 function showing(a: Area, recents: HTMLElement | undefined, write: () => void): void {
   const hidden = recents !== undefined && hiddenHere(recents);
   write();
-  if (hidden && !hiddenHere(recents)) a.back = true;
+  if (!hidden || hiddenHere(recents)) return;
+  a.back = a.wired?.document.hasFocus() === false;
+  a.port.focus.ask({ recents: true });
 }
 
 // The cards are read with the row in the layout: before it is hidden, the first time. So is the
@@ -237,7 +244,8 @@ function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   const room = (beneath: boolean) =>
     showing(a, recents, () => blocks.apply(root, recents, beneath));
   const next = above(root, recents);
-  if (top) top.place(next, { height, room, row: under(root, next) });
+  const row = under(root, next);
+  if (top) top.place(next, { height, room, row, cards: cardsUnder(a, root, next) });
   else room(false);
   a.port.above?.place(root);
   observe(a, root, a.unread ? recents : undefined);

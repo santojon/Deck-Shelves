@@ -5,6 +5,7 @@ import type { Logger } from "@deck-shelves/core";
 import { guarded } from "../shape";
 import { drawer } from "./area";
 import { OWN_BLOCK } from "./blocks";
+import { toTop } from "./place";
 import { ownRootIn, portalIn } from "./reserve";
 import { alone, homeRoot } from "./roots";
 import { type Lying, lie, lying, type Placing, stale } from "./top-over";
@@ -12,7 +13,6 @@ import { type TopWayFrom, topWay } from "./top-way";
 
 const TOP_ID = "deck-shelves-home-top";
 const REFUSED = "The Home did not take the plugin's block.";
-const LAYER = "1";
 
 export interface TopOptions {
   /** The loader's router hook, which draws a component in the client's own tree. */
@@ -43,10 +43,11 @@ interface Top {
   heardRow: Element | undefined;
 }
 
+// The block is the top of the Home: whatever brings the focus into it, the page rests at its top.
 function rootFor(page: Document): HTMLElement {
   const root = homeRoot(page, TOP_ID);
   root.setAttribute(OWN_BLOCK, "top");
-  root.style.zIndex = LAYER;
+  root.addEventListener("focusin", () => toTop(root));
   return root;
 }
 

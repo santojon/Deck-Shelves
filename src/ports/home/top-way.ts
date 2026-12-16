@@ -7,7 +7,6 @@ import { numberOf } from "../../client/values";
 import { guarded, isElement, memberOf } from "../shape";
 import { CARD, ROW } from "./focus";
 import { swallow } from "./overlay";
-import { toTop } from "./place";
 import { above, nearestAbove } from "./top-edge";
 
 const DIRECTION = "vgp_ondirection";
@@ -76,11 +75,7 @@ function wanted(w: Way, event: Event): Element | undefined {
 
 function moved(w: Way, event: Event): void {
   const to = wanted(w, event);
-  if (!to || !take(to)) return;
-  swallow(event);
-  // The block is the top of the Home, so on it the page rests at its top.
-  const block = w.block();
-  if (block?.contains(to)) toTop(block);
+  if (to && take(to)) swallow(event);
 }
 
 /** Hears the pad on the window of the block's page, before anything of the Home does. */
