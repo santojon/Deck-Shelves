@@ -54,5 +54,6 @@ appears and goes away as soon as you change the option, with no Steam restart.
 
 With **Native integrations** on, Deck Shelves asks before it adds its section
 to the client's Quick Settings tab, and it can be turned off again on its own.
-The section shows the active profile, the profile a trigger holds, and a
-shortcut to your profiles.
+There you choose the active profile and turn automatic switching on or off;
+the section also shows the profile a trigger holds, and a shortcut to your
+profiles.

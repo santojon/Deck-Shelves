@@ -10,7 +10,7 @@ you. It is built on this device from your play history, and nothing leaves it.
 
 ## When it comes out
 
-Each year's Rewind comes out on one day between 22 and 24 December, the same
+Each year's Rewind comes out on one day between 15 and 23 December, the same
 day everywhere. The first start on or after that day builds it, and a
 notification says it is ready. From that day until 6 January the panel has a
 row to open it, and a card at the top of the Home, above the recents row, leads

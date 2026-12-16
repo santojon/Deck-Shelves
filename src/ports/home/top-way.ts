@@ -4,7 +4,7 @@
 import type { Logger } from "@deck-shelves/core";
 import { take } from "../../client/focus";
 import { numberOf } from "../../client/values";
-import { guarded, isObject, memberOf } from "../shape";
+import { guarded, isElement, memberOf } from "../shape";
 import { CARD, ROW } from "./focus";
 import { swallow } from "./overlay";
 
@@ -34,10 +34,6 @@ interface Way {
 }
 
 type Side = "up" | "down";
-
-// Not `instanceof`: the Home's elements belong to another window.
-const isElement = (value: unknown): value is Element =>
-  isObject(value) && memberOf(value, "nodeType") === 1;
 
 const shown = (element: HTMLElement | undefined) =>
   element?.isConnected === true && element.offsetHeight > 0 ? element : undefined;

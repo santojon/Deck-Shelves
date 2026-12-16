@@ -4,7 +4,7 @@
 import type { Logger } from "@deck-shelves/core";
 import { focused, focusedIn, isField, leaveField, nodeOf, take, wake } from "../../client/focus";
 import { positiveOf } from "../../client/values";
-import { guarded, isObject, memberOf, methodOf } from "../shape";
+import { guarded, isElement, memberOf, methodOf } from "../shape";
 
 /** A place on the Home: a row of the plugin's or the client's recents row, at an app when given. */
 export type Target =
@@ -69,10 +69,6 @@ export const ROW = "[data-shelfid]";
 export const CARD = "[data-ds-card]";
 const TITLE = "[data-ds-title-position]";
 const CENTRED = { block: "center", inline: "center", behavior: "instant" };
-
-// Not `instanceof`: the Home's elements belong to another window.
-const isElement = (value: unknown): value is Element =>
-  isObject(value) && memberOf(value, "nodeType") === 1;
 
 const ours = (k: Keeper, element: Element) => k.reach.root()?.contains(element) === true;
 

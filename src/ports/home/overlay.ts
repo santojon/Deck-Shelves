@@ -10,7 +10,7 @@ import type {
 } from "@deck-shelves/core";
 import { focusedIn, take } from "../../client/focus";
 import { numberOf } from "../../client/values";
-import { guarded, isObject, memberOf, methodOf } from "../shape";
+import { guarded, isElement, memberOf, methodOf } from "../shape";
 import type { Cover } from "./area";
 import type { HomeFocus } from "./focus";
 
@@ -96,10 +96,6 @@ export function buttonsOf(codes: unknown): Buttons {
   const code = (name: string) => numberOf(memberOf(codes, name));
   return { own: new Set(OWN.flatMap((name) => code(name) ?? [])), cancel: code("CANCEL") };
 }
-
-// Not `instanceof`: the Home's elements belong to another window.
-const isElement = (value: unknown): value is Element =>
-  isObject(value) && memberOf(value, "nodeType") === 1;
 
 const detailOf = (event: Event) => memberOf(event, "detail");
 const buttonOf = (event: Event) => numberOf(memberOf(detailOf(event), "button"));

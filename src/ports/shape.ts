@@ -10,6 +10,10 @@ export const isObject = (value: unknown): value is Shape =>
 export const memberOf = (value: unknown, name: string): unknown =>
   isObject(value) ? value[name] : undefined;
 
+/** An element of any window: `instanceof` fails for one drawn in another window. */
+export const isElement = (value: unknown): value is Element =>
+  isObject(value) && memberOf(value, "nodeType") === 1;
+
 /** A member that is a function, called on its owner. */
 export function methodOf(
   value: unknown,
