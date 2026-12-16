@@ -81,6 +81,14 @@ describe("the way to the block at the top of the Home", () => {
     expect(h.navigation.taken).toEqual([h.button, h.field]);
   });
 
+  it("brings the page back to its top when it goes up to the block", () => {
+    const h = home({ recents: false });
+    document.body.scrollTop = 72;
+    h.press(h.card, BUTTONS.DIR_UP);
+    expect(h.navigation.taken).toEqual([h.button]);
+    expect(document.body.scrollTop).toBe(0);
+  });
+
   it("goes by the area's first row while the recents row is hidden", () => {
     const h = home({ recents: false });
     h.press(h.card, BUTTONS.DIR_UP);
