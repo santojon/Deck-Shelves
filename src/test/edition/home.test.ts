@@ -345,6 +345,8 @@ describe("the client's blocks the core hides", () => {
     const show = b.port.hideNative?.("recents");
     show?.();
     b.home.box.scrollTop = 300;
+    b.home.root()?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    expect(b.home.box.scrollTop).toBe(300);
     b.home.grid.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
     expect(b.home.box.scrollTop).toBe(0);
     b.home.box.scrollTop = 300;

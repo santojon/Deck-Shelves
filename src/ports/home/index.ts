@@ -65,7 +65,7 @@ interface Area {
   root: HTMLElement | undefined;
   /** The block of the client's recents row, as last found beside the root. */
   recents: HTMLElement | undefined;
-  /** The recents row was hidden and is shown again, and the focus has not moved since. */
+  /** The recents row was hidden and is shown again, and the focus has not come back to it since. */
   back: boolean;
   placed: boolean;
   placedBefore: boolean;
@@ -153,12 +153,12 @@ function moved(a: Area): void {
 
 // Shown again, the recents row pushes the rest down and the client scrolls to hold the card that
 // had the focus, then gives the focus back to the row: the row is the top of the Home, so the page
-// shows from there.
+// shows from there. The window taking the focus back first puts it on that card again.
 function focusMoved(a: Area, event: Event): void {
-  if (!a.back) return;
-  a.back = false;
   const at = event.target;
-  if (a.recents && isElement(at) && a.recents.contains(at)) toTop(a.recents);
+  if (!a.back || !a.recents || !isElement(at) || !a.recents.contains(at)) return;
+  a.back = false;
+  toTop(a.recents);
 }
 
 function resized(a: Area): void {
