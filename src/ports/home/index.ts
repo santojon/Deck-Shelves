@@ -6,7 +6,7 @@ import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
 import { listeners } from "../../client/notices";
 import { atHome, menuOpen, pageOf } from "../../client/windows";
-import { guarded, isElement } from "../shape";
+import { guarded } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
 import { type HiddenBlocks, hiddenBlocks, hiddenHere, recentsBeside } from "./blocks";
@@ -95,7 +95,7 @@ const KEPT_MS = 600;
 const FIRST_TRY = { left: 7, ms: 500 };
 const REFUSED = "The Home did not take the plugin's area.";
 
-function listen(view: Window, name: string, heard: (event: Event) => void): () => void {
+function listen(view: Window, name: string, heard: () => void): () => void {
   view.addEventListener(name, heard);
   return () => view.removeEventListener(name, heard);
 }
@@ -155,11 +155,11 @@ function moved(a: Area): void {
 }
 
 // Shown again, the recents row pushes the rest down and the client scrolls to hold the card that
-// had the focus, then gives the focus back to the row: the row is the top of the Home, so the page
-// shows from there. The window taking the focus back first puts it on that card again.
-function focusMoved(a: Area, event: Event): void {
-  const at = event.target;
-  if (!a.back || !a.recents || !isElement(at) || !a.recents.contains(at)) return;
+// had the focus, then gives the focus back to the row, often while another window has the input:
+// the row is the top of the Home, so the page shows from there once the focus is seen in it.
+function focusMoved(a: Area): void {
+  const at = a.wired?.document.activeElement;
+  if (!a.back || !a.recents || !at || !a.recents.contains(at)) return;
   a.back = false;
   toTop(a.recents);
 }
@@ -180,7 +180,8 @@ function follow(a: Area, view: Window | undefined, routed: boolean): void {
     a.port.main.subscribe(() => moved(a)),
     listen(view, "pagehide", () => unloaded(a)),
     listen(view, "resize", () => resized(a)),
-    listen(view, "focusin", (event) => focusMoved(a, event)),
+    listen(view, "focus", () => focusMoved(a)),
+    listen(view, "focusin", () => focusMoved(a)),
   ];
 }
 

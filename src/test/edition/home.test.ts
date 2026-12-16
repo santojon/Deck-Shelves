@@ -345,12 +345,16 @@ describe("the client's blocks the core hides", () => {
     const show = b.port.hideNative?.("recents");
     show?.();
     b.home.box.scrollTop = 300;
-    b.home.root()?.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    const card = b.home.root()?.appendChild(b.home.page.createElement("button"));
+    card?.focus();
     expect(b.home.box.scrollTop).toBe(300);
-    b.home.grid.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    const tile = b.home.grid.appendChild(b.home.page.createElement("button"));
+    tile.focus();
+    b.home.view.dispatchEvent(new FocusEvent("focus"));
     expect(b.home.box.scrollTop).toBe(0);
     b.home.box.scrollTop = 300;
-    b.home.grid.dispatchEvent(new FocusEvent("focusin", { bubbles: true }));
+    card?.focus();
+    tile.focus();
     expect(b.home.box.scrollTop).toBe(300);
   });
 
