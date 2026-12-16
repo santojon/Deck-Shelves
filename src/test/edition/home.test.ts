@@ -831,3 +831,44 @@ describe("the look of the client's cards, read where the area is put", () => {
     expect(widthOf(b)).toBe(200);
   });
 });
+
+describe("the layer over the client's focus ring", () => {
+  const LAYER_ID = "deck-shelves-home-above-focus";
+  const badge = () => createElement("div", { className: "badge" }, "badge");
+
+  // The client's layer over the whole Home, where it draws the ring.
+  function ringLayer(b: ReturnType<typeof bound>) {
+    const ring = b.home.page.createElement("div");
+    ring.style.cssText = "position:absolute;pointer-events:none;z-index:10000;";
+    b.home.box.append(ring);
+    return ring;
+  }
+
+  async function layered(withRing: boolean) {
+    const b = bound();
+    if (withRing) ringLayer(b);
+    const handle = b.port.mount(content, vi.fn());
+    const layer = b.port.aboveFocus?.(badge, vi.fn());
+    layer?.ready();
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    await act(async () => handle.ready());
+    return { ...b, layer, node: () => b.home.page.getElementById(LAYER_ID) };
+  }
+
+  it("sits just above the client's layer, takes no input and leaves with the core", async () => {
+    const b = await layered(true);
+    const node = b.node();
+    expect(node?.parentElement).toBe(b.home.box);
+    expect(node?.style.zIndex).toBe("10001");
+    expect(node?.style.pointerEvents).toBe("none");
+    expect(node?.textContent).toBe("badge");
+    await act(async () => b.layer?.remove());
+    expect(b.node()).toBeNull();
+  });
+
+  it("is not put where the Home has no such layer of the client's", async () => {
+    const b = await layered(false);
+    expect(b.node()).toBeNull();
+  });
+});

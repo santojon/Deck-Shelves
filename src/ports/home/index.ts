@@ -1,6 +1,6 @@
 // The plugin's area on the client's Home, after the recents row once the core marks it ready and
-// kept there as the client builds its Home again; with it, the core's block above the recents, the
-// blocks it hides, the look of the client's cards and the marks of the themes that style the Home.
+// kept there as the client builds its Home again; with it, the core's block above the recents and
+// layer over the focus ring, the blocks it hides, the client's cards' look and the themes' marks.
 import type { HomePort, Logger } from "@deck-shelves/core";
 import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
@@ -18,6 +18,7 @@ import { alone, homeRoot } from "./roots";
 import { type ThemeMarks, themeMarks } from "./themes";
 import { appsIn, tileIn } from "./tiles";
 import { type TopBlock, topBlock } from "./top";
+import { type FocusLayer, focusLayer } from "./focus-layer";
 
 export interface HomeSources {
   readonly client: Client;
@@ -51,6 +52,8 @@ interface Parts {
   readonly overlays: HomeOverlays;
   /** The block above the recents, while the core has one mounted. */
   top: TopBlock | undefined;
+  /** The layer over the client's focus ring, while the core has one mounted. */
+  above: FocusLayer | undefined;
   rebuilt(): void;
 }
 
@@ -235,6 +238,7 @@ function hold(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   const next = above(root, recents);
   if (top) top.place(next, { height, room, row: under(root, next) });
   else room(false);
+  a.port.above?.place(root);
   observe(a, root, a.unread ? recents : undefined);
 }
 
@@ -248,6 +252,7 @@ function lost(a: Area): void {
   a.kept = setTimeout(() => {
     a.draws.into(undefined);
     a.port.top?.leave();
+    a.port.above?.leave();
   }, KEPT_MS);
   // Last: whoever hears the overlay close may remove the area.
   a.port.overlays.left();
@@ -442,6 +447,7 @@ export function homePort(from: HomeSources, log: Logger) {
     focus,
     overlays,
     top: undefined,
+    above: undefined,
     rebuilt: () => rebuilt.tell(),
   };
   // The core asks for a block to go or come back, or its block above changed, while its area is
@@ -487,6 +493,21 @@ export function homePort(from: HomeSources, log: Logger) {
         },
       };
     },
+    aboveFocus(content, failed) {
+      kept.above?.remove();
+      const made = focusLayer(
+        { routerHook: from.routerHook, library: from.library, content, failed, changed: again },
+        log,
+      );
+      kept.above = made;
+      return {
+        ready: () => made.ready(),
+        remove() {
+          made.remove();
+          if (kept.above === made) kept.above = undefined;
+        },
+      };
+    },
     hideNative(block) {
       kept.blocks.want(block);
       again();
@@ -513,6 +534,7 @@ export function homePort(from: HomeSources, log: Logger) {
       cards.stop();
       if (area) remove(area);
       kept.top?.remove();
+      kept.above?.remove();
       kept.marks.stop();
     },
   };

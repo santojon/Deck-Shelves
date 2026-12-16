@@ -207,7 +207,10 @@ its Home again. From that area the plugin:
 - marks which themes style the Home, as attributes of the area's root, and
   adds one stylesheet that carries each theme's look over to the core's rows
   and cards;
-- holds the layer over the Home where the core's search and shelf list open.
+- holds the layer over the Home where the core's search and shelf list open;
+- puts a layer beside the client's own over the Home, one level above it and
+  taking no input, where the core draws what has to show over the client's
+  focus ring.
 
 The core's block for the top of the Home, the Rewind card in its season, goes
 into a second root, `#deck-shelves-home-top`, right before the block of the
