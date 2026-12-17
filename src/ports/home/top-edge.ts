@@ -21,3 +21,16 @@ export function nearestAbove(block: HTMLElement): Element | undefined {
     low && bottom(low) >= bottom(stop) ? low : stop;
   return stops.filter((stop) => above(stop, block)).reduce(lower, undefined);
 }
+
+/**
+ * The foot of the client's header over the Home: the lowest of the client's stops outside the
+ * Home's box that end above `limit`, where the Home's content starts; none on a Home without one.
+ */
+export function headerFoot(block: HTMLElement, limit: number): number | undefined {
+  const home = block.parentElement;
+  const feet = Array.from(block.ownerDocument.querySelectorAll(CLIENT_STOP))
+    .filter((stop) => !home?.contains(stop))
+    .map((stop) => stop.getBoundingClientRect().bottom)
+    .filter((bottom) => bottom <= limit);
+  return feet.length ? Math.max(...feet) : undefined;
+}
