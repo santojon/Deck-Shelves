@@ -259,6 +259,40 @@ describe("the bindings of a QA build", () => {
     none.input.subscribe(() => {});
     expect(later).toEqual([]);
   });
+
+  it("presses until the Home shows it, and again once it closes by itself", () => {
+    const later: (() => void)[] = [];
+    const timers = {
+      set: (_ms: number, then: () => void) => {
+        later.push(then);
+        return () => {};
+      },
+    };
+    const told: string[] = [];
+    let options: { closed?: (reason: "left") => void } = {};
+    let ready = false;
+    const home = {
+      overlay: (given: typeof options) => {
+        options = given;
+        return ready ? { close() {} } : undefined;
+      },
+    } as never;
+    const input = { subscribe: () => () => {} };
+    const opening = pressedUntilShown({ input, home }, "nav", timers);
+    let pressed = 0;
+    opening.input.subscribe((event) => {
+      if (event.pressed) pressed += 1;
+    });
+    for (let i = 0; i < 30; i++) later.shift()?.();
+    expect(pressed).toBe(60);
+    ready = true;
+    opening.home.overlay?.({ closed: (reason: string) => told.push(reason) } as never);
+    later.shift()?.();
+    expect(later).toEqual([]);
+    options.closed?.("left");
+    expect(told).toEqual(["left"]);
+    expect(later).toHaveLength(1);
+  });
 });
 
 describe("the start of a QA build", () => {

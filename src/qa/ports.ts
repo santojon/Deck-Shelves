@@ -5,6 +5,7 @@ import {
   type BackendPort,
   type ControllerButton,
   type EnvironmentPort,
+  type HomeOverlayOptions,
   type HomePort,
   type InputEvent,
   type InputPort,
@@ -106,7 +107,6 @@ const COMBINATIONS: Readonly<Record<string, readonly ControllerButton[]>> = {
 
 /** How often the combination is pressed again until the Home shows the overlay. */
 export const PRESSED_EVERY_MS = 700;
-const PRESSES = 20;
 
 const presses = (name: ControllerButton): InputEvent[] => [
   { device: "controller", button: -1, name, pressed: true },
@@ -115,26 +115,27 @@ const presses = (name: ControllerButton): InputEvent[] => [
 
 type Opening = { input: InputPort; home: HomePort };
 
-/** The input with the combination that opens `overlay` pressed as soon as the Home listens, and
- *  again until the Home shows it. */
+/** The input with the combination that opens `overlay` pressed as soon as the Home listens, again
+ *  until the Home shows it, and again once it closes by itself, as on leaving the Home. The side
+ *  nav opens only over a focused card, so its presses go on until a card has the focus. */
 export function pressedUntilShown(ports: Opening, overlay: string, timers: EnvironmentPort["timers"]): Opening {
-  const buttons = COMBINATIONS[overlay] ?? [];
+  const buttons = COMBINATIONS[overlay];
+  if (!buttons) return ports;
   const heard = new Set<(event: InputEvent) => void>();
   const events = buttons.flatMap(presses);
   const tell = (event: InputEvent) => {
     for (const listener of [...heard]) listener(event);
   };
-  let left = buttons.length > 0 ? PRESSES : 0;
+  let open = false;
   let pending = false;
   const again = (ms: number) => {
-    if (pending || left === 0) return;
+    if (pending || open) return;
     pending = true;
     timers.set(ms, press);
   };
   function press() {
     pending = false;
-    if (left === 0) return;
-    left -= 1;
+    if (open) return;
     events.forEach(tell);
     again(PRESSED_EVERY_MS);
   }
@@ -147,9 +148,17 @@ export function pressedUntilShown(ports: Opening, overlay: string, timers: Envir
       stop();
     };
   };
+  const reopening = (options: HomeOverlayOptions): HomeOverlayOptions => ({
+    ...options,
+    closed(reason) {
+      open = false;
+      again(PRESSED_EVERY_MS);
+      options.closed?.(reason);
+    },
+  });
   const shown: HomePort["overlay"] = (options) => {
-    const made = ports.home.overlay?.(options);
-    if (made) left = 0;
+    const made = ports.home.overlay?.(reopening(options));
+    if (made) open = true;
     return made;
   };
   return { input: { ...ports.input, subscribe }, home: { ...ports.home, overlay: shown } };
