@@ -22,14 +22,23 @@ export function nearestAbove(block: HTMLElement): Element | undefined {
   return stops.filter((stop) => above(stop, block)).reduce(lower, undefined);
 }
 
+// A stop of the header's spans the block's whole width from above it: a column beside the Home,
+// even one starting at the window's top, does not.
+function overBlock(stop: Element, block: DOMRect, start: number): boolean {
+  const box = stop.getBoundingClientRect();
+  return box.top < start && box.left <= block.left && box.right >= block.right;
+}
+
 /**
  * The foot of the client's header over the Home: the lowest of the client's stops outside the
- * Home's box that end above `limit`, where the Home's content starts; none on a Home without one.
+ * Home's box that span the block from above `start`, where it begins, and end above `limit`,
+ * where the Home's content starts; none on a Home without one.
  */
-export function headerFoot(block: HTMLElement, limit: number): number | undefined {
+export function headerFoot(block: HTMLElement, start: number, limit: number): number | undefined {
   const home = block.parentElement;
+  const box = block.getBoundingClientRect();
   const feet = Array.from(block.ownerDocument.querySelectorAll(CLIENT_STOP))
-    .filter((stop) => !home?.contains(stop))
+    .filter((stop) => !home?.contains(stop) && overBlock(stop, box, start))
     .map((stop) => stop.getBoundingClientRect().bottom)
     .filter((bottom) => bottom <= limit);
   return feet.length ? Math.max(...feet) : undefined;

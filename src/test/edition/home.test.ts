@@ -463,6 +463,19 @@ async function drawing(b: Awaited<ReturnType<typeof topped>>) {
   await b.home.frame();
 }
 
+// A column of stops beside the Home, from the window's top, as one drawn next to the Quick Access
+// menu: none of it is the header.
+function columnBeside(page: Document) {
+  const column = page.createElement("div");
+  for (const top of [0, 117, 178]) {
+    const stop = column.appendChild(page.createElement("div"));
+    stop.className = "Focusable";
+    stop.getBoundingClientRect = () => new DOMRect(210, top, 280, 55);
+  }
+  page.body.append(column);
+  return column;
+}
+
 interface Laid {
   block: number;
   /** The recents row's height, or the area's first shelf's while the recents are hidden. */
@@ -475,7 +488,7 @@ interface Laid {
 // would: the block in the layout, then the recents row or the area, each moved by its margins.
 async function laidOut(b: Awaited<ReturnType<typeof topped>>, laid: Laid) {
   Object.assign(b.home.view, { innerHeight: 534 });
-  const header = sized(b.home.page.createElement("div"), { width: 600, height: 40 });
+  const header = sized(b.home.page.createElement("div"), { width: 800, height: 40 });
   header.className = "Focusable";
   b.home.page.body.prepend(header);
   const block = b.block() as HTMLElement;
@@ -657,6 +670,26 @@ describe("the block above the recents", () => {
       expect(block.style.marginTop).toBe("-16px");
       expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
     }
+  });
+
+  it("takes the header for its reach, never a column beside the Home", async () => {
+    const b = await topped();
+    const column = columnBeside(b.home.page);
+    const { block } = await laidOut(b, { block: 144, row: 397, label: 96 });
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
+    column.remove();
+  });
+
+  it("keeps the header's reach when the recents change under the Quick Access menu", async () => {
+    const b = await topped();
+    await laidOut(b, { block: 144, row: 397, label: 96 });
+    vi.spyOn(b.home.page, "hasFocus").mockReturnValue(false);
+    const column = columnBeside(b.home.page);
+    b.port.hideNative?.("recents");
+    const { block, card } = await laidOut(b, { block: 144, row: 600, label: 182 });
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
+    expect(card.getBoundingClientRect().top).toBe(16 + 56 + 182);
+    column.remove();
   });
 
   it("leaves a shelf whose title has room for it where it stands, measured again", async () => {

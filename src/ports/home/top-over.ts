@@ -135,7 +135,7 @@ function alone(l: Lying, root: HTMLElement, p: Placing, row: Element): Alone {
 
 // In the layout the block goes up to the window's top, its content below the header's foot.
 function underHeader(l: Lying, root: HTMLElement, before: Alone): number | undefined {
-  const foot = headerFoot(root, before.cards ?? before.row);
+  const foot = headerFoot(root, before.block, before.cards ?? before.row);
   if (foot === undefined) return undefined;
   l.reach = Math.round(foot);
   l.lift = Math.round(before.block);
