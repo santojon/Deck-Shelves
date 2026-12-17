@@ -89,7 +89,9 @@ def read_id_list(value: Any, rule: dict[str, Any] | None) -> list[str] | None:
     if not isinstance(value, list):
         return None
     limit = (rule or {}).get("maxLength")
-    fits = [item for item in value if isinstance(item, str) and (limit is None or len(item) <= limit)]
+    fits = [
+        item for item in value if isinstance(item, str) and (limit is None or len(item) <= limit)
+    ]
     return list(dict.fromkeys(fits))
 
 

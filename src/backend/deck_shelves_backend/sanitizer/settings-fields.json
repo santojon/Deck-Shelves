@@ -213,6 +213,11 @@
     "contextSearchEnabled": { "category": "behavior" },
     "contextSearchKeyboardEnabled": { "category": "behavior" },
     "contextSearchOnEnter": { "category": "behavior" },
+    "contextSearchLook": {
+      "category": "behavior",
+      "default": "native",
+      "values": ["native", "clean"]
+    },
     "gameContextMenuEnabled": { "category": "behavior", "default": true },
     "ownQamTabEnabled": {
       "category": "behavior",
@@ -354,7 +359,9 @@
     "hideSeeMore": { "default": false },
     "hideRefreshCard": { "default": false },
     "discountBadgeMode": { "values": ["percent", "price", "both", "percent_price"] },
-    "discountBadgeFocusMode": { "values": ["percent", "price", "both", "percent_price"] }
+    "discountBadgeFocusMode": { "values": ["percent", "price", "both", "percent_price"] },
+    "kind": { "values": ["rewind"] },
+    "year": { "min": 1970, "max": 9999 }
   },
   "smartShelf": {
     "id": { "maxLength": 64 },

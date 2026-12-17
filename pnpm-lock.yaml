@@ -174,14 +174,17 @@ importers:
   .:
     dependencies:
       '@deck-shelves/core':
-        specifier: link:../../ShelvesLabs/deck-shelves-core
-        version: link:../../ShelvesLabs/deck-shelves-core
+        specifier: 0.1.0
+        version: 0.1.0(@deck-shelves/api@5.0.0)(@shelveslabs/ui@1.0.0-beta.1(react@19.3.1))(react@19.3.1)
       '@open-gaming-tools/steam':
-        specifier: 0.2.0
-        version: 0.2.0
+        specifier: 0.4.0
+        version: 0.4.0
+      '@shelveslabs/data':
+        specifier: 0.1.0
+        version: 0.1.0
       '@shelveslabs/ui':
-        specifier: link:../../ShelvesLabs/ui
-        version: link:../../ShelvesLabs/ui
+        specifier: 1.0.0-beta.1
+        version: 1.0.0-beta.1(react@19.3.1)
     devDependencies:
       '@biomejs/biome':
         specifier: ~2.6.7
@@ -375,6 +378,17 @@ packages:
 
   '@cacheable/utils@2.5.0':
     resolution: {integrity: sha512-buipgOVDkkPXNR5+xBpDw7Zk2n1EvU7qBJCNUcL7rhQ//kfpOXPAvQ511Os0vpLYJ1pZnvudNytkQt2hst3wqA==}
+
+  '@deck-shelves/api@5.0.0':
+    resolution: {integrity: sha512-bDOzWJdogSpm0gCtHGfW9VgHK3PAYACURZSPM7oe85PewBe8c03LCS70xPvF0jRL/9WXCkO12CenVRlYMsQFDg==}
+
+  '@deck-shelves/core@0.1.0':
+    resolution: {integrity: sha512-Kk/+Kb44fxjTULFomuDt95ylG5bd/HNhDuwgCkoV+MsPu1bCzjL+tcyki/4J8cIF07AtAkjjJ7vA5UlFGOLaCw==}
+    engines: {node: '>=26'}
+    peerDependencies:
+      '@deck-shelves/api': '>=5.0.0 <6.0.0'
+      '@shelveslabs/ui': '>=1.0.0-0 <2.0.0'
+      react: '>=18'
 
   '@esbuild/aix-ppc64@0.28.2':
     resolution: {integrity: sha512-XExcO+dvLKvVtNTibSTBej1NCAbaGhWn9Ww1ZPx80qsahhPFe/8jgWP0IchNe0F3HwkU7n8ejhH8bjonqht8mQ==}
@@ -619,8 +633,13 @@ packages:
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
-  '@open-gaming-tools/steam@0.2.0':
-    resolution: {integrity: sha512-mE9exIaU4tmxpw4KH1b00yoq4O2+BV8U6WTi7TIxIR9RevtlZBvp+vSCf2mmnsrZrsDxEX78qa8eRhdwEyI75Q==}
+  '@open-gaming-tools/game-criteria@0.2.0':
+    resolution: {integrity: sha512-6c8xc8rFh3m5fmjFiKtgZNaI3EagR/PuFw2kpsIw9jFjy5l8xI+QJtnse89CIwXVA81u7BCvAaPVJ+6OxQ6sVw==}
+    peerDependencies:
+      '@santojon/resolver': ^0.2.0
+
+  '@open-gaming-tools/steam@0.4.0':
+    resolution: {integrity: sha512-JAbKVpPdvARHPX2fxNnO5xeES7bbmuK5rNmdMvsSEWohx8l9INLJB1C+2rU6ynQPEZTV59yDfAxEPaOAS2httw==}
 
   '@oxc-project/types@0.160.0':
     resolution: {integrity: sha512-gw4k9syEmnckbOgw2A2FU1TBDdX9hfwV9jEn/uio65pguPzwWiXQS3OIJDMEhv9m06tj9XiEe6RoD0YA+LgreA==}
@@ -728,6 +747,22 @@ packages:
 
   '@rolldown/pluginutils@1.1.1':
     resolution: {integrity: sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA==}
+
+  '@santojon/resolver@0.2.0':
+    resolution: {integrity: sha512-+x+B7chU2AVAS8FLH4gHT48Y19hMcY4YY8KErqXL4CUMv8f8953cKrhHcljRBmDuA3Y7q8ITZhi4ftS5dCP/Xw==}
+
+  '@shelveslabs/data@0.1.0':
+    resolution: {integrity: sha512-Dl4KhztjUkFB0evIbFxkjr0UcALLzW5jnp5yHLIwSUf2rdziA2zR7v2XXQpvJhSxly0DTDJMRVoGdxD0XACRPA==}
+    engines: {node: '>=26'}
+
+  '@shelveslabs/ui@1.0.0-beta.1':
+    resolution: {integrity: sha512-4CI2MCR/6FySGiPXYMZe3MsdiOnI6276T+9XKZa6knXGs1ebvzwxE31ZNplBXDfA6hq4OF/1jTcWXLf1l4PXXw==}
+    engines: {node: '>=26'}
+    peerDependencies:
+      react: '>=18'
+    peerDependenciesMeta:
+      react:
+        optional: true
 
   '@types/chai@5.2.3':
     resolution: {integrity: sha512-Mw558oeA9fFbv65/y4mHtXDs9bPnFMZAL/jxdPFUpOHHIXX91mcgEHbS5Lahr+pwZFR8A7GQleRWeI6cGFC2UA==}
@@ -1830,6 +1865,17 @@ snapshots:
       hashery: 1.5.1
       keyv: 5.6.0
 
+  '@deck-shelves/api@5.0.0': {}
+
+  '@deck-shelves/core@0.1.0(@deck-shelves/api@5.0.0)(@shelveslabs/ui@1.0.0-beta.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@deck-shelves/api': 5.0.0
+      '@open-gaming-tools/game-criteria': 0.2.0(@santojon/resolver@0.2.0)
+      '@santojon/resolver': 0.2.0
+      '@shelveslabs/data': 0.1.0
+      '@shelveslabs/ui': 1.0.0-beta.1(react@19.3.1)
+      react: 19.3.1
+
   '@esbuild/aix-ppc64@0.28.2':
     optional: true
 
@@ -1985,7 +2031,11 @@ snapshots:
 
   '@keyv/serialize@1.1.1': {}
 
-  '@open-gaming-tools/steam@0.2.0': {}
+  '@open-gaming-tools/game-criteria@0.2.0(@santojon/resolver@0.2.0)':
+    dependencies:
+      '@santojon/resolver': 0.2.0
+
+  '@open-gaming-tools/steam@0.4.0': {}
 
   '@oxc-project/types@0.160.0': {}
 
@@ -2040,6 +2090,14 @@ snapshots:
     optional: true
 
   '@rolldown/pluginutils@1.1.1': {}
+
+  '@santojon/resolver@0.2.0': {}
+
+  '@shelveslabs/data@0.1.0': {}
+
+  '@shelveslabs/ui@1.0.0-beta.1(react@19.3.1)':
+    optionalDependencies:
+      react: 19.3.1
 
   '@types/chai@5.2.3':
     dependencies:

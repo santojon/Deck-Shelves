@@ -1,6 +1,6 @@
 """What the Diagnostics section shows of the machine: the operating system and the hardware.
 
-Every probe fails soft: a field it cannot read is None and neither call raises. Linux reads the
+Every reading fails soft: a field it cannot read is None and neither call raises. Linux reads the
 release file, /proc and sysfs; Windows and macOS fall back to the platform module.
 """
 
@@ -12,6 +12,7 @@ from collections.abc import Callable
 from typing import Any
 
 DECK_MODELS = {"jupiter": "Steam Deck (LCD)", "galileo": "Steam Deck (OLED)"}
+MEMORY_BLOCKS = "/sys/devices/system/memory"
 
 
 def _read_file(path: str) -> str | None:
@@ -22,18 +23,27 @@ def _read_file(path: str) -> str | None:
         return None
 
 
+def _list_folder(path: str) -> list[str]:
+    try:
+        return os.listdir(path)
+    except OSError:
+        return []
+
+
 class System:
-    """The probes, over the machine's files and the home folder an edition gives."""
+    """The readings, over the machine's files and the home folder an edition gives."""
 
     def __init__(
         self,
         home: str,
         read: Callable[[str], str | None] = _read_file,
         system: Callable[[], str] = platform.system,
+        listing: Callable[[str], list[str]] = _list_folder,
     ) -> None:
         self._home = home
         self._read = read
         self._system = system
+        self._list = listing
 
     def _release(self) -> dict[str, str]:
         out: dict[str, str] = {}
@@ -104,6 +114,32 @@ class System:
         except (ValueError, OSError, AttributeError):
             return _windows_memory()
 
+    def _online_memory(self) -> int | None:
+        try:
+            block = int(self._read(f"{MEMORY_BLOCKS}/block_size_bytes") or "", 16)
+        except ValueError:
+            return None
+        names = (n for n in self._list(MEMORY_BLOCKS) if n.startswith("memory"))
+        online = sum(1 for n in names if self._read(f"{MEMORY_BLOCKS}/{n}/online") == "1")
+        return block * online or None
+
+    def _gpu_memory(self) -> int | None:
+        for card in ("card0", "card1"):
+            found = self._read(f"/sys/class/drm/{card}/device/mem_info_vram_total")
+            if found and found.isdigit():
+                return int(found)
+        return None
+
+    def _memory_split(self) -> dict[str, int | None]:
+        # On a Deck the firmware sets part of the memory aside for the GPU, which the system's
+        # total leaves out: the memory installed is what is online plus that part.
+        model = self._dmi("product_name") or ""
+        online = self._online_memory()
+        gpu = self._gpu_memory() if model.strip().lower() in DECK_MODELS else None
+        if not (online and gpu):
+            return {"memInstalledBytes": None, "memGpuBytes": None}
+        return {"memInstalledBytes": online + gpu, "memGpuBytes": gpu}
+
     def _gpu(self) -> str | None:
         for card in ("card0", "card1"):
             label = self._read(f"/sys/class/drm/{card}/device/label")
@@ -147,6 +183,7 @@ class System:
             "cpuCores": os.cpu_count(),
             "arch": platform.machine() or None,
             "memTotalBytes": self._memory(),
+            **self._memory_split(),
             "gpu": self._gpu(),
             "diskTotalBytes": total,
             "diskFreeBytes": free,

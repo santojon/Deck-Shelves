@@ -167,6 +167,7 @@ CHOICES = (
     "discountBadgeFocusMode",
     "debugOverlayCorner",
     "screensaverLogoPosition",
+    "contextSearchLook",
 )
 
 TEXTS = ("updateNotifyDismissedVersion", "activeProfileName")

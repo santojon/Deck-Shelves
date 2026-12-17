@@ -225,6 +225,13 @@ def _read_modes(value: Any) -> list[str] | None:
     return modes[: rule["maxItems"]]
 
 
+def _read_year(value: Any) -> int | None:
+    """A year as a whole number in the table's range; any other value is dropped, never moved."""
+    rule = SHELF["year"]
+    whole_year = isinstance(value, int) and not isinstance(value, bool)
+    return value if whole_year and rule["min"] <= value <= rule["max"] else None
+
+
 def _shelf_fields(trees: Trees) -> dict[str, Read]:
     return {
         **_common_fields(SHELF),
@@ -232,6 +239,8 @@ def _shelf_fields(trees: Trees) -> dict[str, Read]:
         "syntheticCards": _read_cards,
         "discountBadgeMode": _one_of(SHELF["discountBadgeMode"]),
         "discountBadgeFocusMode": _one_of(SHELF["discountBadgeFocusMode"]),
+        "kind": _one_of(SHELF["kind"]),
+        "year": _read_year,
     }
 
 
