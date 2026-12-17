@@ -6,6 +6,82 @@ can select on the Home is in [docs/theming.md](docs/theming.md).
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0-beta.1] - 2026-12-17
+
+- Build the plugin on the shared core and ui
+- Draw the plugin from the shared core
+- Bind the core's ports to the client
+- Run the core's backend in the plugin
+- Import tabs from a settings file and offer updates
+- Remove the code the core now holds
+- Keep the texts in one catalog per language
+- Cover the ports, the backend and the package
+- Verify the package, its attestations and the release assets
+- Add scenario flags to development builds
+- Update the docs for 3.5
+- Open dialogs on the loader's modal stack
+- Show every toast on the loader's toaster
+- Lay the integrations on one line of six slots
+- Copy the data backend that keeps unassigned history
+- Name the loader's modal stack and toaster
+- Theme the compatibility marks and open choices natively
+- Show the plugin's sections in the client's tabs
+- Draw the client's own compatibility mark on cards
+- Read the client through the steam package
+- Read the library as the client keeps it and hold focus on the home
+- Prepare each release and publish it from its tag
+- Read art, react, navigation and classes from the client
+- Label issues and pull requests from one set
+- True badges, a short pull request template and issue reports
+- Refresh screenshots
+- Open the side column beside the quick access panel
+- Let the ui column hold its focus, inset and height
+- Say which gesture opens the side column
+- Install our own scopes without the one-day wait
+- Use our own pieces where the loader's have a match
+- Say what the plugin takes from the loader
+- Mount a top area and follow the core ports 2.8.0
+- Style and clear the top area in one place
+- Take focus and button codes from the loader when the client has none
+- Say where focus and button codes come from
+- Fall back to the loader's pieces behind our own
+- Say what the loader stands in for
+- A library with no games for the rewind
+- Keep the empty library steady and answer the picture check in memory
+- Leave out the client's Notifications tab
+- Move focus between the search field and the top block
+- Leave room for the top block, keep toasts listed
+- Date the Rewind day as the core does
+- Share the element check and refresh the Rewind notes
+- Measure the Rewind banner and overlap the row below
+- Overlap the banner only when it pushes the row off screen
+- Lift the banner to the top of the screen
+- Add submenu and line entries to the menu family
+- Bring the page back to the top when going up to the banner
+- Keep the banner in the flow without the large art
+- Overlap the banner only over rows as tall as the large art
+- Hold the way back until the recents have the focus
+- Draw content above the client's focus layer
+- Bring the page back to the top when the banner takes focus
+- Focus the recents again and fit the banner to the row
+- Report when a menu or another window covers the Home
+- Lift the banner background to the top of the window
+- Measure the row without the banner by the block's height
+- Keep a side column from counting as the header
+- Follow the core's padding and measure again once drawn
+- Take the full-width bar over the block as the header
+- Stop measuring without a header after a few tries
+- Refresh screenshots
+- Press the overlay combination until the Home shows it
+- Press the overlay combination again after it closes
+- Add screenshots of alerts, rewind story, search, nav and tour
+- Describe the 3.5 beta and what it adds
+- Say what the edition does in the architecture and guides
+- Add a screenshot gallery to the readme
+- Accept the api release candidate in the tab import
+- Move focus from the first shelf to the search with recents hidden
+- Use the published packages
+
 ## [3.4.2] - 2026-12-01
 
 ### Added
