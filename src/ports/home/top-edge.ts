@@ -22,24 +22,30 @@ export function nearestAbove(block: HTMLElement): Element | undefined {
   return stops.filter((stop) => above(stop, block)).reduce(lower, undefined);
 }
 
-// A stop of the header's spans the block's whole width from above it: a column beside the Home,
-// even one starting at the window's top, does not.
-function overBlock(stop: Element, block: DOMRect, start: number): boolean {
-  const box = stop.getBoundingClientRect();
-  return box.top < start && box.left <= block.left && box.right >= block.right;
+const spans = (el: Element, block: DOMRect) => {
+  const box = el.getBoundingClientRect();
+  return box.left <= block.left && box.right >= block.right;
+};
+
+// The header's bar: the box that holds a stop of it across the block's whole width, without
+// holding the Home. A column beside the Home has none of its own, even one from the window's top.
+function barOf(stop: Element, block: DOMRect, home: Element | null): Element | undefined {
+  let at: Element | null = stop;
+  while (at && !spans(at, block)) at = at.parentElement;
+  return at && !at.contains(home) ? at : undefined;
 }
 
 /**
- * The foot of the client's header over the Home: the lowest of the client's stops outside the
- * Home's box that span the block from above `start`, where it begins, and end above `limit`,
- * where the Home's content starts; none on a Home without one.
+ * The foot of the client's header over the Home: the lowest bar holding a client stop that starts
+ * above `start`, where the block begins, and ending above `limit`, where the Home's content
+ * starts; none on a Home without one.
  */
 export function headerFoot(block: HTMLElement, start: number, limit: number): number | undefined {
   const home = block.parentElement;
   const box = block.getBoundingClientRect();
   const feet = Array.from(block.ownerDocument.querySelectorAll(CLIENT_STOP))
-    .filter((stop) => !home?.contains(stop) && overBlock(stop, box, start))
-    .map((stop) => stop.getBoundingClientRect().bottom)
+    .filter((stop) => !home?.contains(stop) && stop.getBoundingClientRect().top < start)
+    .map((stop) => barOf(stop, box, home)?.getBoundingClientRect().bottom ?? limit + 1)
     .filter((bottom) => bottom <= limit);
   return feet.length ? Math.max(...feet) : undefined;
 }

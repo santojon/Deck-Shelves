@@ -486,12 +486,15 @@ interface Laid {
   less?: number;
 }
 
-// The client's header, a stop 40 high, and the Home under it from 16 down, laid out as a page
-// would: the block in the layout, then the recents row or the area, each moved by its margins.
+// The client's header, a bar 40 high holding a stop narrower than it, and the Home under it from
+// 16 down, laid out as a page would: the block in the layout, then the recents row or the area,
+// each moved by its margins.
 async function laidOut(b: Awaited<ReturnType<typeof topped>>, laid: Laid) {
   Object.assign(b.home.view, { innerHeight: 534 });
   const header = sized(b.home.page.createElement("div"), { width: 800, height: 40 });
-  header.className = "Focusable";
+  const stop = sized(b.home.page.createElement("div"), { left: 40, width: 558, height: 40 });
+  stop.className = "Focusable";
+  header.append(stop);
   b.home.page.body.prepend(header);
   header.id = "header";
   const block = b.block() as HTMLElement;
