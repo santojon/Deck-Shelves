@@ -342,8 +342,8 @@ carve a shelf for them instead, each matching one Steam app type:
 | Demos | `demos` | Demo entries | Most recently played first |
 | Cloud games | `cloud_games` | Non-Steam shortcuts tagged as cloud-play | Alphabetical |
 
-`cloud_games` reuses the same cloud detection as the "hide owned non-Steam
-cloud" toggle (the appid lives in a `[Unifideck] …`-style collection). With no
+`cloud_games` takes the same cloud-play games as the "hide owned non-Steam
+cloud" toggle: the shortcuts in a `[Unifideck] …`-style collection. With no
 cloud collection present it returns an empty shelf rather than falling back to
 "any non-Steam", which would mis-label the row.
 
@@ -423,8 +423,8 @@ A smart shelf can combine multiple modes into a single result via the **Combine 
 
 Two templates consult runtime state outside `AppOverview`:
 
-- **`low_battery_mode`** — reads battery state from `SteamClient.System.RegisterForBatteryStateChanges` (through the plugin's device binding, `src/ports/device/`). When the device is actually on battery below the threshold (default 30%), hoists smallest + shortest-playtime games first. On AC / unknown battery, falls back to the short_battery candidates so the shelf isn't empty in any state.
-- **`friends_playing`** — reads friend presence from the Steam client's friends store through the plugin's library binding (`src/ports/library/`): kept for 90 s and read again on a timer while a shown shelf uses it, never while a game runs, with no network calls. Surfaces apps any friend is in-game RIGHT NOW; when `includeRecentlyPlayed` = 1 (default), also includes apps any friend played in the last 14 days. **Online-gated**: hidden from the template picker AND returns empty from the resolver when `onlineFeaturesEnabled` is off. Reuses the existing master toggle — no new toggle needed since friend presence is conceptually network-sourced.
+- **`low_battery_mode`** — reads the battery state the client reports (through the plugin's device binding, `src/ports/device/`). When the device is actually on battery below the threshold (default 30%), hoists smallest + shortest-playtime games first. On AC / unknown battery, falls back to the short_battery candidates so the shelf isn't empty in any state.
+- **`friends_playing`** — reads friend presence from the Steam client's friends store through the plugin's library binding (`src/ports/library/`), only while a shown shelf uses it and never while a game runs, with no network calls. Surfaces apps any friend is in-game RIGHT NOW; when `includeRecentlyPlayed` = 1 (default), also includes apps any friend played in the last 14 days. **Online-gated**: hidden from the template picker AND returns empty from the resolver when `onlineFeaturesEnabled` is off. Reuses the existing master toggle — no new toggle needed since friend presence is conceptually network-sourced.
 
 Both return an **empty shelf** gracefully when the runtime data isn't reachable (older SteamOS, desktop dev environment, offline, or no matching activity). They follow the natural null-render path — the shelf simply doesn't appear until data is available.
 

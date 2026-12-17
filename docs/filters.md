@@ -92,7 +92,7 @@ to the whole library because one of its parts is missing.
 `libraryLocation` reads Steam's own library records instead of guessing from the
 install path — it also distinguishes network libraries and has a matching
 "Library available" condition in Visibility Rules / profile triggers. The
-editor shows one toggle per detected library (labelled by Steam's library name or
+editor shows one toggle per library on the device (labelled by Steam's library name or
 a removable drive's volume label, e.g. "SD_CARD", "Steam", a NAS share's own label; an SD
 card with neither shows Steam's own "MicroSD Card" text instead of its volume id)
 rather than a category dropdown, so a

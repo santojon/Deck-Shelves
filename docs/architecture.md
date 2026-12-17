@@ -169,41 +169,40 @@ plugin's tests run it over its real bindings on a stand-in client.
 ## The loader seam
 
 Only `src/runtime/host/decky.ts` imports from the loader, through one alias the
-build resolves to `src/shims/host-api.ts`. The plugin takes from the loader what
-a loader plugin needs: its registration, the call to the backend, the router
-hook for its pages and for the Home area, the modal stack its dialogs open on,
-the client's menu its dropdowns and row menus open, and the toaster for its
-toasts. Everything else comes first from the plugin, the UI library and what the
-client itself has mounted: navigation, the focus target and the table of button
-codes, the class names of the client's cards and rows, and the roots the Home's
-area and the tab sections draw in. The file picker is the core's own, over the
-backend's folder listing. The loader stands in for each of those only where ours
-gives nothing: its navigation where the client's window offers no move, its
-focus target and button table while the client has none mounted, its class
-lookup for the names the client's sheets do not hold, the client's `createRoot`
-where the bound React DOM makes no roots, and its picker where the backend lists
-no folders. The loader's library also gives the game
-menu's class and separator, its entry and submenu until the client has shown a
-game menu, and the class tables the theme marks read. The seam looks up what the
-loader provides when the plugin loads; nothing of the loader is bundled. The
-plugin works on the client builds that load the client's code as ES modules,
-under the loader's 4 line. React is the client's own: `react` and its JSX
-runtime resolve to the UI library's stand-ins, which `src/shims/react.ts` binds
-to the client's React before anything draws. The bundle carries no copy of
-React, and a check fails the build if one ever gets in.
+build resolves to `src/shims/host-api.ts`. The plugin takes from the loader
+what a loader plugin needs: its registration, the call to the backend, the
+router hook for its pages and for the Home area, the modal stack its dialogs
+open on, the client's menu its dropdowns and row menus open, and the toaster
+for its toasts. Everything else comes first from the plugin, the UI library and
+what the client itself has mounted: navigation, the focus target and the table
+of button codes, the class names of the client's cards and rows, and the roots
+the Home's area and the tab sections draw in. The file picker is the core's
+own, over the backend's folder listing. The loader stands in for each of those
+only where ours gives nothing: its navigation where the client's window offers
+no move, its focus target and button table while the client has none mounted,
+its class names where the client gives none, the client's `createRoot` where
+the bound React DOM makes no roots, and its picker where the backend lists no
+folders. The loader's library also gives the game menu's class and separator,
+its entry and submenu while the client's own are not at hand, and the class
+tables the theme marks read. The seam takes what the loader provides when the
+plugin loads; nothing of the loader is bundled. The plugin works on the client
+builds that load the client's code as ES modules, under the loader's 4 line.
+React is the client's own: `react` and its JSX runtime resolve to the UI
+library's stand-ins, which `src/shims/react.ts` binds to the client's React
+before anything draws. The bundle carries no copy of React, and a check fails
+the build if one ever gets in.
 
 ## The Home
 
 The core's shelves go into one area, `#deck-shelves-home-root`, right after
-the client's recents row. The row is found by the client's own text for it, in
-the user's language, and the page's layout; no class name of the client is
-kept in the plugin. The area goes back into place each time the client builds
-its Home again. From that area the plugin:
+the client's recents row, in every language of the client; the plugin keeps
+no class name of the client for it. The area goes back into place each time
+the client builds its Home again. From that area the plugin:
 
 - hides the client's recents row and Home tabs when the settings say so; once
   the row is shown again, the focus goes to it, then again when the client's
   window gets the input back if another window had it;
-- reads the size and corner of the client's own cards, so the plugin's match;
+- gives the plugin's cards the size and corner of the client's own;
 - marks which themes style the Home, as attributes of the area's root, and
   adds one stylesheet that carries each theme's look over to the core's rows
   and cards;
@@ -212,37 +211,34 @@ its Home again. From that area the plugin:
   taking no input, where the core draws what has to show over the client's
   focus ring;
 - tells the core when a side menu, the Quick Access menu or another of the
-  client's windows takes the input while the Home keeps its focus, from the
-  window's own focus events.
+  client's windows takes the input while the Home keeps its focus.
 
 The core's block for the top of the Home, the Rewind card in its season, goes
 into a second root, `#deck-shelves-home-top`, right before the block of the
 client's recents row and never inside it, so it stays when that row is hidden.
 On a Home without the row it goes right before the area. It is on the Home
-while the area is and goes back with it. Once drawn, it is measured against the
+while the area is and goes back with it. Once drawn, it is placed against the
 row right under it, the recents row while it shows, else the area's first. In
 every layout the block reaches up to the window's top behind the client's
 header: the root carries how far its top lies above the header's foot
 (`--ds-home-top-reach`), where the content starts, and only the card's ground
-lies behind the header. The header is the bar holding the client's stops above
-the block across its whole width, so a column drawn beside the Home never
-counts. A row as tall as the client's large art (the recents row in that
-layout, a shelf drawn full page, or the shelf in the recents' place while the
-Home is laid out with large art, the client's or a theme's) that the block
-would push past the window's foot keeps its place, and the block lies over the
-top of its art. Any other row it would push past the foot comes up under it
-until the row's cards start at the block's foot, or stays where it stands
-without the block when that is lower: the block lies over the row's label, on a
-layer above the highest of that row's, and the cards stay whole. A row that
-fits stands as far from the block's foot as it stands from the header's without
-the block, since the client's row keeps room for the header above its label.
-The measure is taken again when the window, the block or that row changes size,
-the row's kind changes, or another row comes under it, and at the next few
-placings while the client's header is not drawn yet. The block is outside the
-client's navigation, so the edition takes the D-pad there: down from the header
-and up from the first row under the block land on it, and from it up and down
-go back to those. Whatever brings the focus into the block, the page is
-scrolled back to its top.
+lies behind the header, the client's bar across the top of the Home; a column
+drawn beside the Home is not part of it. A row as tall as the client's large
+art (the recents row in that layout, a shelf drawn full page, or the shelf in
+the recents' place while the Home is laid out with large art, the client's or a
+theme's) that the block would push past the window's foot keeps its place, and
+the block lies over the top of its art. Any other row it would push past the
+foot comes up under it until the row's cards start at the block's foot, or
+stays where it stands without the block when that is lower: the block lies over
+the row's label, on a layer above the highest of that row's, and the cards stay
+whole. A row that fits stands as far from the block's foot as it stands from
+the header's without the block, since the client's row keeps room for the
+header above its label. The block keeps its place as the window, the block or
+that row change size, the row's kind changes, another row comes under it, or
+the client's header is drawn. The block is outside the client's navigation, so
+the edition takes the D-pad there: down from the header and up from the first
+row under the block land on it, and from it up and down go back to those.
+Whatever brings the focus into the block, the page is scrolled back to its top.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first
 shelf's games in the client's own recents row instead.
@@ -260,7 +256,7 @@ differ. The core's files of history, restore points and full backups go in the
 data folder the loader keeps for the plugin, outside its installation. The
 plugin's own methods:
 
-- the system probes (display, performance, Bluetooth and audio, the device's
+- the system readings (display, performance, Bluetooth and audio, the device's
   identity, the library folders), the shortcuts' tags, the CSS Loader themes on
   disk and TabMaster's settings file;
 - the wishlist, for when the store's record of the session, read in the

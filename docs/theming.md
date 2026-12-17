@@ -26,8 +26,8 @@ no attribute of its own.
 
 ## Which theme styles the Home
 
-The plugin reads the CSS Loader themes in the page and marks what it finds as
-attributes of `#deck-shelves-home-root`. One stylesheet of the plugin then
+Each CSS Loader theme that is on shows as attributes of
+`#deck-shelves-home-root`. One stylesheet of the plugin then
 carries each look over to the core's rows and cards.
 
 | Attribute | Set when |

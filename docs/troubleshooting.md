@@ -45,8 +45,8 @@ tries again, **Disable toggle** turns the option off.
 
 ## Advanced tools
 
-- **System information**: the hardware, the software and the plugins found on
-  this device, read-only, including the other plugins Deck Shelves knows how to
+- **System information**: the hardware, the software and the plugins installed
+  on this device, read-only, including the other plugins Deck Shelves knows how to
   work with.
 - **Factory reset**: deletes the shelves, the smart shelves or every setting,
   after you confirm.

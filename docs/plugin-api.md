@@ -45,6 +45,6 @@ templates and shortcuts.
 ## The plugin's own integration
 
 The TabMaster import is registered through this same API, as an integration on
-contract 5: while the loader lists TabMaster, an import type for the shelf list
-and an import handler for a file show in the shelf list and in Settings →
+contract 5: while that plugin is installed, an import type for the shelf list
+and an import handler for a file show in the shelf list and in Settings → Data &
 Backup.
