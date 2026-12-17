@@ -18,17 +18,30 @@ A shelf can show a collection, a library tab, the result of a filter, your
 wishlist or a store list. Everything is arranged from the Quick Access menu in
 Gaming Mode.
 
-<p align="center">
-  <img src="assets/screenshots/qam-panel.png" alt="The Deck Shelves panel in the Quick Access menu" width="320">
-</p>
-
 New to it? The [getting-started guide](docs/getting-started.md)
 walks through the first shelves. Questions and ideas go to the
 [Discord](https://discord.gg/EChuVEDakk) or [r/DeckShelves](https://www.reddit.com/r/DeckShelves/).
 
-<p align="center">
-  <img src="assets/screenshots/home.png" alt="Deck Shelves on the Home screen" width="768">
-</p>
+<table>
+  <tr>
+    <td align="center"><a href="assets/screenshots/home.png"><img src="assets/screenshots/home.png" alt="Shelves on the Home screen" width="260"></a><br><sub>Shelves on the Home</sub></td>
+    <td align="center"><a href="assets/screenshots/search.png"><img src="assets/screenshots/search.png" alt="Quick search over the Home" width="260"></a><br><sub>Quick Search</sub></td>
+    <td align="center"><a href="assets/screenshots/side-nav.png"><img src="assets/screenshots/side-nav.png" alt="The side navigation over the Home" width="260"></a><br><sub>Side Nav</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="assets/screenshots/shelf-create.png"><img src="assets/screenshots/shelf-create.png" alt="Add shelf, the Standard templates" width="260"></a><br><sub>Add a shelf from a template</sub></td>
+    <td align="center"><a href="assets/screenshots/shelf-edit-filters.png"><img src="assets/screenshots/shelf-edit-filters.png" alt="Edit shelf, the Filters tab" width="260"></a><br><sub>Filters in the shelf editor</sub></td>
+    <td align="center"><a href="assets/screenshots/smart-shelf-modal.png"><img src="assets/screenshots/smart-shelf-modal.png" alt="Add shelf, the Smart templates" width="260"></a><br><sub>Smart shelves</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="assets/screenshots/qam-panel.png"><img src="assets/screenshots/qam-panel.png" alt="The Deck Shelves panel in the Quick Access menu" height="163"></a><br><sub>The Quick Access panel</sub></td>
+    <td align="center"><a href="assets/screenshots/settings-profiles.png"><img src="assets/screenshots/settings-profiles.png" alt="Settings, the Profiles tab" width="260"></a><br><sub>Profiles</sub></td>
+    <td align="center"><a href="assets/screenshots/rewind-story.png"><img src="assets/screenshots/rewind-story.png" alt="A card of the Rewind story" width="260"></a><br><sub>Deck Shelves Rewind</sub></td>
+  </tr>
+</table>
+
+The [screenshots page](https://shelveslabs.github.io/deck-shelves/screenshots/)
+of the Shelves Labs site says what each screen does.
 
 ## Contents
 
