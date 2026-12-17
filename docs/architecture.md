@@ -237,7 +237,9 @@ header above its label. The block keeps its place as the window, the block or
 that row change size, the row's kind changes, another row comes under it, or
 the client's header is drawn. The block is outside the client's navigation, so
 the edition takes the D-pad there: down from the header and up from the first
-row under the block land on it, and from it up and down go back to those.
+row under the block land on it, and from it up and down go back to those. With
+nothing drawn in the block and the recents row hidden, up from the first
+shelf skips the hidden rows above it and lands on the header's search field.
 Whatever brings the focus into the block, the page is scrolled back to its top.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first

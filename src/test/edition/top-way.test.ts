@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it } from "vitest";
+import { nodeOf } from "../../client/focus";
 import { type TopWayFrom, topWay } from "../../ports/home/top-way";
 import { sized } from "./fake-home";
 import { quietLog } from "./fake-loader";
@@ -57,6 +58,27 @@ function home(options: { recents?: boolean; free?: boolean } = {}) {
   return { navigation, way, block, field, button, recents, tile, card, press };
 }
 
+type Node = Record<string, unknown>;
+
+// Children under a node that lays them out top to bottom, or side by side.
+function holding(element: Element, children: Node[], layout = 1): Node {
+  const made: Node = { m_element: element, m_rgChildren: children, GetLayout: () => layout };
+  for (const child of children) child.m_Parent = made;
+  return made;
+}
+
+const nodeFor = (element: Element) => nodeOf(element) as Node;
+
+// The client's tree: the header's field, then the Home's own box beside the recents tile and the
+// area's row, as the navigation keeps them.
+function navigated(h: ReturnType<typeof home>): void {
+  const row = h.card.parentElement as HTMLElement;
+  const box = holding(document.body, []);
+  const rowNode = holding(row, [nodeFor(h.card)], 2);
+  const content = holding(row, [box, nodeFor(h.tile), rowNode]);
+  holding(document.body, [nodeFor(h.field), content]);
+}
+
 describe("the way to the block at the top of the Home", () => {
   it("goes down from the header's field to the block, and back up", () => {
     const h = home();
@@ -95,6 +117,25 @@ describe("the way to the block at the top of the Home", () => {
     const below = h.press(h.tile, BUTTONS.DIR_DOWN);
     const prevented = [card, side, below].map((event) => event.defaultPrevented);
     expect(prevented).toEqual([false, false, false]);
+    expect(h.navigation.taken).toEqual([]);
+  });
+
+  it("goes up from the area past the hidden recents while the block draws nothing", () => {
+    const h = home({ recents: false });
+    sized(h.block, { width: 800, height: 0 });
+    h.recents.setAttribute("data-ds-hidden", "recents");
+    navigated(h);
+    const up = h.press(h.card, BUTTONS.DIR_UP);
+    expect(up.defaultPrevented).toBe(true);
+    expect(h.navigation.taken).toEqual([h.field]);
+  });
+
+  it("leaves up from the area to the client while its recents row shows", () => {
+    const h = home();
+    sized(h.block, { width: 800, height: 0 });
+    navigated(h);
+    const up = h.press(h.card, BUTTONS.DIR_UP);
+    expect(up.defaultPrevented).toBe(false);
     expect(h.navigation.taken).toEqual([]);
   });
 

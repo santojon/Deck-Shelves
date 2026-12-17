@@ -31,6 +31,9 @@ const styled = (el: Element | null | undefined): el is HTMLElement => !!el && "s
 /** Whether the plugin hides the block now. */
 export const hiddenHere = (block: Element) => block.hasAttribute(MARK);
 
+/** Whether the element lies in a block the plugin hides now. */
+export const hiddenAround = (element: Element) => element.closest(`[${MARK}]`) !== null;
+
 /** Whether the client lays its Home out with one large piece of art. */
 export const largeArt = (page: Document) => page.querySelector(".BigArtMode") !== null;
 

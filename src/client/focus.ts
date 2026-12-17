@@ -2,7 +2,7 @@
 // the client's focus wrapper drew has a navigation node, kept by the component that drew it; a
 // node takes the focus through the navigation, which the D-pad then follows.
 import { ancestorsOf, hookStates, recordOf } from "@open-gaming-tools/steam/engine";
-import { isObject, memberOf, methodOf } from "../ports/shape";
+import { isElement, isObject, memberOf, methodOf } from "../ports/shape";
 import { itemsOf, tried } from "./values";
 
 // How far above the element's own record its component is looked for.
@@ -86,6 +86,38 @@ export function wake(element: Element): void {
   if (!isObject(own) || !isObject(controller)) return;
   const active = controller.m_ActiveContext;
   if (active !== own && !reaches(active, node)) tried(() => methodOf(own, "SetActive")?.(true));
+}
+
+// The client's number for a node that lays its children out top to bottom.
+const COLUMN = 1;
+
+const isColumn = (node: unknown) => tried(() => methodOf(node, "GetLayout")?.()) === COLUMN;
+
+// The element of the nearest child before `child` in a column whose element fits.
+function earlierIn(parent: unknown, child: unknown, fits: (element: Element) => boolean) {
+  const children = itemsOf(memberOf(parent, "m_rgChildren"));
+  const at = children.indexOf(child);
+  if (at < 0 || !isColumn(parent)) return undefined;
+  const elements = children.slice(0, at).reverse().map((node) => memberOf(node, "m_element"));
+  return elements.find((element): element is Element => isElement(element) && fits(element));
+}
+
+/**
+ * The client's stop above the element in its navigation: up from the element's node, the nearest
+ * node before it in a column whose element fits; undefined where there is none.
+ */
+export function stopAbove(
+  element: Element,
+  fits: (element: Element) => boolean,
+): Element | undefined {
+  let node = nodeOf(element);
+  for (let left = DEPTH; node !== undefined && left > 0; left -= 1) {
+    const parent = memberOf(node, "m_Parent");
+    const found = earlierIn(parent, node, fits);
+    if (found) return found;
+    node = parent;
+  }
+  return undefined;
 }
 
 const FIELDS = new Set(["INPUT", "TEXTAREA"]);

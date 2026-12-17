@@ -7,6 +7,7 @@ import {
   leaveField,
   moveTo,
   nodeOf,
+  stopAbove,
   take,
   wake,
 } from "../../client/focus";
@@ -257,5 +258,36 @@ describe("the element with the focus in a page", () => {
     const marked = element();
     marked.className = "gpfocus";
     expect(focusedIn(document)).toBe(marked);
+  });
+});
+
+describe("the client's stop above an element", () => {
+  type Node = Record<string, unknown>;
+  const under = (element: Element, children: Node[], layout: number): Node => {
+    const made: Node = { m_element: element, m_rgChildren: children, GetLayout: () => layout };
+    for (const child of children) child.m_Parent = made;
+    return made;
+  };
+
+  function column() {
+    const navigation = fakeNavigation();
+    const [header, aside, skipped, card] = [element(), element(), element(), element()];
+    const cardNode = navigation.node(card);
+    const row = under(element(), [navigation.node(aside), cardNode], 2);
+    const lower = under(element(), [{ m_element: skipped }, row], 1);
+    under(element(), [{ m_element: header }, lower], 1);
+    return { header, aside, skipped, card };
+  }
+
+  it("is the nearest earlier one in a column that fits, passing over rows side by side", () => {
+    const c = column();
+    expect(stopAbove(c.card, () => true)).toBe(c.skipped);
+    expect(stopAbove(c.card, (stop) => stop !== c.skipped)).toBe(c.header);
+  });
+
+  it("is none where nothing above fits or the element has no node", () => {
+    const c = column();
+    expect(stopAbove(c.card, () => false)).toBeUndefined();
+    expect(stopAbove(element(), () => true)).toBeUndefined();
   });
 });

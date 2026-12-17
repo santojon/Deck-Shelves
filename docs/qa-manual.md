@@ -61,6 +61,7 @@ Steam's live UI and has to be checked by hand.
 | 3.7 | Full-page shelf, hero and background off, D-pad LEFT/RIGHT across a shelf (`DS_QA_FULL_PAGE`) | The row keeps its vertical place |
 | 3.8 | Rewind card on the Home (`DS_QA_REWIND_DAY`): D-pad DOWN from the search field, DOWN again, then UP twice | Card's first button, then the first recents tile (first shelf card with recents hidden), then back |
 | 3.9 | Rewind card (`DS_QA_REWIND_DAY`) over each first row: the client's large art, recents shown and hidden, a full-page shelf, a logo shelf, the normal layout | Its ground up to the screen's top behind the search field, its content right below it, above the row's art; a row as tall as the large art (the client's recents, a full-page shelf, the shelf in the recents' place with the large art or a theme's) that it would push past the screen's foot stays in place; any other row it would push past the foot has its label under the card and its cards whole, from the card's foot to above the screen's foot; a row that fits is as far from the card as it is from the search field without it; any move onto the card brings the page to its top |
+| 3.10 | Recents hidden, no Rewind card: D-pad DOWN from the search field, DOWN again, then UP twice | First shelf card, the next row, back to the first shelf, then the search field |
 
 ---
 

@@ -1,10 +1,11 @@
-// The pad's way to the block at the top of the Home and back. The block is outside the client's
-// navigation, which passes over it: up from the first row under it and down from above land on it,
-// and from it up and down go back.
+// The pad's way to the block at the top of the Home and back. The navigation passes over the block:
+// up from the first row under it and down from above land on it, from it up and down go back, and
+// while it draws nothing up from the area goes past it and the blocks the plugin hides.
 import type { Logger } from "@deck-shelves/core";
-import { take } from "../../client/focus";
+import { stopAbove, take } from "../../client/focus";
 import { numberOf } from "../../client/values";
 import { guarded, isElement, memberOf } from "../shape";
+import { hiddenAround } from "./blocks";
 import { CARD, ROW } from "./focus";
 import { swallow } from "./overlay";
 import { above, nearestAbove } from "./top-edge";
@@ -65,11 +66,20 @@ function intoBlock(w: Way, block: HTMLElement, side: Side, at: Element): Element
   return block.querySelector(OWN_STOP) ?? undefined;
 }
 
+// Up from the area's first row, with no row of the client's shown above it: to the client's stop
+// above, never one of the Home's own box around the area nor one the plugin hides.
+function pastBlock(from: TopWayFrom, side: Side, at: Element): Element | undefined {
+  const area = from.area();
+  if (side !== "up" || !area?.contains(at) || !firstRow(from)?.contains(at)) return undefined;
+  return stopAbove(at, (stop) => !stop.contains(area) && !hiddenAround(stop));
+}
+
 function wanted(w: Way, event: Event): Element | undefined {
   const side = sideOf(w.from.codes(), event);
-  const block = shown(w.block());
   const at = event.target;
-  if (!side || !block || !isElement(at) || !w.from.free()) return undefined;
+  if (!side || !isElement(at) || !w.from.free()) return undefined;
+  const block = shown(w.block());
+  if (!block) return pastBlock(w.from, side, at);
   return block.contains(at) ? fromInside(w, block, side) : intoBlock(w, block, side, at);
 }
 
