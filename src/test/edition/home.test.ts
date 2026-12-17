@@ -482,6 +482,8 @@ interface Laid {
   row: number;
   /** How far the row's first card starts below the row's top. */
   label: number;
+  /** How much less than the room it reaches up into the content's padding grows the block by. */
+  less?: number;
 }
 
 // The client's header, a stop 40 high, and the Home under it from 16 down, laid out as a page
@@ -491,11 +493,14 @@ async function laidOut(b: Awaited<ReturnType<typeof topped>>, laid: Laid) {
   const header = sized(b.home.page.createElement("div"), { width: 800, height: 40 });
   header.className = "Focusable";
   b.home.page.body.prepend(header);
+  header.id = "header";
   const block = b.block() as HTMLElement;
   const area = b.home.root() as HTMLElement;
   const px = (value: string) => Number.parseFloat(value || "0");
-  // The core's card takes the room the block reaches up into on top of its own.
-  const tall = () => laid.block + px(block.style.getPropertyValue("--ds-home-top-reach"));
+  // The core's card takes the room the block reaches up into on top of its own, its padding
+  // giving some of it back.
+  const reach = () => px(block.style.getPropertyValue("--ds-home-top-reach"));
+  const tall = () => laid.block + (reach() && reach() - (laid.less ?? 0));
   Object.defineProperty(block, "offsetHeight", { configurable: true, get: tall });
   const foot = () => 16 + px(block.style.marginTop) + tall();
   const rowTop = () => foot() + px(block.style.marginBottom) + px(area.style.marginTop);
@@ -690,6 +695,34 @@ describe("the block above the recents", () => {
     expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
     expect(card.getBoundingClientRect().top).toBe(16 + 56 + 182);
     column.remove();
+  });
+
+  it("goes by its own height, however the content grows it for the room above", async () => {
+    const b = await topped();
+    b.port.hideNative?.("recents");
+    const { block, card } = await laidOut(b, { block: 144, row: 600, label: 182, less: 20 });
+    for (let look = 0; look < 2; look++) {
+      b.home.box.append(b.home.page.createElement("section"));
+      await b.home.frame();
+      expect(block.getBoundingClientRect().bottom).toBe(144 + 20);
+      expect(card.getBoundingClientRect().top).toBe(16 + 56 + 182);
+    }
+  });
+
+  it("measures again once the client's header is drawn", async () => {
+    const b = await topped();
+    const { block } = await laidOut(b, { block: 144, row: 397, label: 96 });
+    const header = b.home.page.getElementById("header") as HTMLElement;
+    const drawn = header.getBoundingClientRect;
+    header.getBoundingClientRect = () => new DOMRect();
+    Object.assign(b.home.view, { innerWidth: 900 });
+    b.home.view.dispatchEvent(new Event("resize"));
+    await b.home.frame();
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("");
+    header.getBoundingClientRect = drawn;
+    b.home.box.append(b.home.page.createElement("section"));
+    await b.home.frame();
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
   });
 
   it("leaves a shelf whose title has room for it where it stands, measured again", async () => {
