@@ -13,7 +13,7 @@ import { snapshotOf } from "./snapshot";
 
 /** The id the import type and the handler share; the core names it by `integration_<id>`. */
 export const IMPORT_ID = "tabmaster";
-const API_RANGE = ">=5.0.0 <6.0.0";
+const API_RANGE = ">=5.0.0-0 <6.0.0";
 
 export interface TabImportReach {
   readonly version: string;

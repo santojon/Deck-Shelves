@@ -120,7 +120,7 @@ describe("where the import shows", () => {
     const stop = tabImport(reachOf().reach).follow(core.start);
 
     expect(core.mounts.map((m) => [m.name, m.apiRange])).toEqual([
-      ["Deck Shelves tab import", ">=5.0.0 <6.0.0"],
+      ["Deck Shelves tab import", ">=5.0.0-0 <6.0.0"],
     ]);
     expect(core.registered.type).toEqual([
       expect.objectContaining({
