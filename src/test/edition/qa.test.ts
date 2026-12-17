@@ -293,6 +293,34 @@ describe("the bindings of a QA build", () => {
     expect(told).toEqual(["left"]);
     expect(later).toHaveLength(1);
   });
+
+  it("presses again once the Home closes it on its own", () => {
+    const later: (() => void)[] = [];
+    const timers = {
+      set: (_ms: number, then: () => void) => {
+        later.push(then);
+        return () => {};
+      },
+    };
+    let closed = 0;
+    const home = {
+      overlay: () => ({
+        close: () => {
+          closed += 1;
+        },
+      }),
+    } as never;
+    const input = { subscribe: () => () => {} };
+    const opening = pressedUntilShown({ input, home }, "nav", timers);
+    opening.input.subscribe(() => {});
+    later.shift()?.();
+    const made = opening.home.overlay?.({ content: () => null });
+    later.shift()?.();
+    expect(later).toEqual([]);
+    made?.close();
+    expect(closed).toBe(1);
+    expect(later).toHaveLength(1);
+  });
 });
 
 describe("the start of a QA build", () => {

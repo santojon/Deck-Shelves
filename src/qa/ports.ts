@@ -116,8 +116,7 @@ const presses = (name: ControllerButton): InputEvent[] => [
 type Opening = { input: InputPort; home: HomePort };
 
 /** The input with the combination that opens `overlay` pressed as soon as the Home listens, again
- *  until the Home shows it, and again once it closes by itself, as on leaving the Home. The side
- *  nav opens only over a focused card, so its presses go on until a card has the focus. */
+ *  until the Home shows it, and again once it closes, as on leaving the Home. */
 export function pressedUntilShown(ports: Opening, overlay: string, timers: EnvironmentPort["timers"]): Opening {
   const buttons = COMBINATIONS[overlay];
   if (!buttons) return ports;
@@ -148,18 +147,28 @@ export function pressedUntilShown(ports: Opening, overlay: string, timers: Envir
       stop();
     };
   };
+  const gone = () => {
+    open = false;
+    again(PRESSED_EVERY_MS);
+  };
   const reopening = (options: HomeOverlayOptions): HomeOverlayOptions => ({
     ...options,
     closed(reason) {
-      open = false;
-      again(PRESSED_EVERY_MS);
+      gone();
       options.closed?.(reason);
     },
   });
+  // The Home also closes it on its own, as when it unmounts, without telling `closed`.
   const shown: HomePort["overlay"] = (options) => {
     const made = ports.home.overlay?.(reopening(options));
-    if (made) open = true;
-    return made;
+    if (!made) return made;
+    open = true;
+    return {
+      close(focus) {
+        gone();
+        made.close(focus);
+      },
+    };
   };
   return { input: { ...ports.input, subscribe }, home: { ...ports.home, overlay: shown } };
 }
