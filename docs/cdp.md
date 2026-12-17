@@ -81,9 +81,9 @@ page; see [performance.md](./performance.md) for what to look at.
 
 ## Without DevTools
 
-- **Settings → Developer** (turn on Advanced mode, then Developer mode in
-  Advanced tools): the diagnostic log (last 50 plugin events, with a switch to
-  include every log line), the performance panel, an on-Home debug overlay
+- **Settings → Developer** (set the interface level to Advanced, then turn on
+  developer mode in Settings → Advanced tools): the diagnostic log (last 50
+  plugin events, with a switch to include every log line), the performance panel, an on-Home debug overlay
   (FPS, shelf and render counters, focus, outlines) and a device simulator
   (pretend to be a Steam Frame or Steam Machine, or force pointer input).
 - `pnpm run logs:decky` follows the Decky Loader journal on the device over

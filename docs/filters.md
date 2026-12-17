@@ -520,7 +520,7 @@ Older settings may use a flat filter format:
 { "installed": true, "favorites": true, "sort": "alphabetical" }
 ```
 
-These are converted to the group format at run time by `legacyFilterToGroup()`.
+They are read as the group format when the settings load.
 
 ## Importing from TabMaster
 

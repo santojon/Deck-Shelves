@@ -25,6 +25,10 @@ per area. The search box on top finds any setting, in any tab.
 The interface level, in the panel, decides which tabs show. Light keeps
 Shelves, Profiles and Data & Backup.
 
+Next to Settings in the page's header, **About** opens the guide: shelves,
+filters, smart shelves, sorting and the online features explained, with the
+project's links.
+
 ## Shortcuts
 
 Each action has a controller combination of up to three buttons, and a key on

@@ -6,7 +6,7 @@
 </p>
 
 [![CI](https://github.com/santojon/Deck-Shelves/actions/workflows/ci.yml/badge.svg)](https://github.com/santojon/Deck-Shelves/actions/workflows/ci.yml)
-[![Latest release](https://img.shields.io/github/v/release/santojon/Deck-Shelves?label=latest&color=blue)](https://github.com/santojon/Deck-Shelves/releases/latest)
+[![Release](https://img.shields.io/github/v/release/santojon/Deck-Shelves?include_prereleases&label=release&color=blue)](https://github.com/santojon/Deck-Shelves/releases)
 [![Downloads](https://img.shields.io/github/downloads/santojon/Deck-Shelves/total.svg?label=downloads&color=blue)](https://github.com/santojon/Deck-Shelves/releases)
 [![License](https://img.shields.io/github/license/santojon/Deck-Shelves?color=green)](LICENSE)
 
@@ -42,6 +42,7 @@ walks through the first shelves. Questions and ideas go to the
     - [Look](#look)
     - [Navigation and input](#navigation-and-input)
     - [Profiles and backup](#profiles-and-backup)
+    - [Your play, alerts and the Rewind](#your-play-alerts-and-the-rewind)
     - [Online (opt-in)](#online-opt-in)
     - [Extras](#extras)
   - [Installation](#installation)
@@ -90,6 +91,11 @@ walks through the first shelves. Questions and ideas go to the
 - Sorts by name, recent play, playtime, release date, size, Metacritic, review
   score, discount, price and more, each reversible, with tiebreaker keys.
 - Saved filters you can apply to any shelf.
+- Conditions and sorts on what other plugins add: with
+  [QuickLayer](https://github.com/santojon/QuickLayer) installed, a shelf can
+  filter and sort by the play it records on the device (sessions, time and days
+  played, the average and last session, battery per hour) and use "Played with
+  QuickLayer" as a source.
 - TabMaster tabs import as shelves, each filter mapped to the matching condition.
 
 ### Smart shelves
@@ -122,8 +128,9 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
   shelf take over the Recents row with Steam's own tiles (experimental).
 - [CSS Loader](https://github.com/DeckThemes/SDH-CssLoader) themes such as
   ArtHero, TiltedHome, Switch Like Home and Obsidian apply to the shelves too.
-- **Light mode** strips the Home and the panels down to the essentials;
-  **Advanced mode** adds diagnostics, snapshots and logs.
+- **Interface level**: **Light** strips the panels down to the essentials,
+  **Normal** is the default, and **Advanced** adds the finer options,
+  diagnostics, snapshots and logs.
 
 ### Navigation and input
 
@@ -143,9 +150,26 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 - **Per Steam account**: on a shared device each account keeps its own
   shelves and profiles.
 - **Snapshots** before every profile switch, import and account change,
-  restorable from Settings → Backup. Import and export as JSON.
-- **Sync across devices** on the same Steam account through Steam's own
-  storage (experimental, opt-in).
+  restorable from Settings → Data & Backup. Import and export as JSON, or
+  export everything (settings, history and Rewinds) in one file.
+- **Share a shelf** as a short code that someone else imports.
+- **Sync across devices** through your Steam account (not Steam Cloud;
+  experimental, opt-in).
+
+### Your play, alerts and the Rewind
+
+- **Play history**: which games you open, when and for how long, and how you
+  use your shelves, kept on the device and never sent anywhere. It is on by
+  default; Settings → Data & Backup turns it off or removes it.
+- **Statistics**: your library, your shelves and, from the history, how you
+  have been playing lately.
+- **Suggestions**: shelf ideas from your library, and games to discover,
+  picked on this device, each with the reason it is there.
+- **Alerts** follow a shelf or a saved filter and tell you when a game enters
+  it, such as a wishlist game going on sale. See [alerts](docs/alerts.md).
+- **Deck Shelves Rewind**: once a year, in late December, the story of your
+  year of play, built on the device from your history, with an archive of past
+  years. See [the Rewind](docs/rewind.md).
 
 ### Online (opt-in)
 
@@ -157,8 +181,14 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 ### Extras
 
 - **Settings page** (gear icon in the Quick Access title bar) with tabs for
-  shelves, profiles, integrations, shortcuts, backup, suggestions and
-  statistics.
+  shelves, profiles, alerts, integrations, shortcuts, data and backup,
+  suggestions and statistics, plus advanced tools and developer tools at the
+  Advanced level. See [settings](docs/settings.md).
+- **Search** at the top of the panel, of Settings and of the guide finds any
+  row, tab or heading, and your shelves and profiles by name, and takes you
+  there.
+- **Side column**: a column beside the Quick Access menu that lists the
+  panel's rows, each with an eye to show or hide it in the panel.
 - **Showcase mode**: cycles through your shelves while the Home is idle; any
   input stops it.
 - **Screensaver** (experimental): a slideshow of your shelves, optionally with
@@ -178,14 +208,18 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 
 ## Installation
 
-Each version is published on the
-[Releases page](https://github.com/santojon/Deck-Shelves/releases/latest). Both
-ways need [Decky Loader](https://decky.xyz).
+Deck Shelves 3.5 is in beta. It is published as a pre-release, on the
+[3.5.0-beta.1 release page](https://github.com/santojon/Deck-Shelves/releases/tag/v3.5.0-beta.1),
+and needs a Steam client that runs ES modules (see
+[What changes in 3.5](#what-changes-in-35)); on an earlier client, use
+[3.4.2](https://github.com/santojon/Deck-Shelves/releases/tag/v3.4.2). Every
+version is on the [Releases page](https://github.com/santojon/Deck-Shelves/releases).
+Both ways need [Decky Loader](https://decky.xyz).
 
 ### From a zip
 
-1. Download the latest `deck-shelves-v*.zip` from the
-   [Releases page](https://github.com/santojon/Deck-Shelves/releases/latest).
+1. Download `deck-shelves-v3.5.0-beta.1.zip` from the
+   [release page](https://github.com/santojon/Deck-Shelves/releases/tag/v3.5.0-beta.1).
 2. In Gaming Mode, open Decky's settings → Developer → Install from zip file.
 3. Pick the zip and confirm. Restart Steam if asked.
 
@@ -197,14 +231,14 @@ zip. Use it only if you need it:
 
 1. Decky's settings → General → enable Developer mode.
 2. Developer → Install from URL.
-3. Paste the `deck-shelves-v*.zip` link from the
-   [Releases page](https://github.com/santojon/Deck-Shelves/releases/latest).
+3. Paste the `deck-shelves-v3.5.0-beta.1.zip` link from the
+   [release page](https://github.com/santojon/Deck-Shelves/releases/tag/v3.5.0-beta.1).
 
 Settings survive reinstalls and updates. A 2.x version installed from the
 Decky Store keeps its settings where 3.5 does not look, so 3.5 starts without
-them. To bring them along: in 2.x, export your settings to a file; in 3.5, turn
-on Advanced mode, then on the Advanced tools page import that file under
-Snapshots and restore it.
+them. To bring them along: in 2.x, export your settings to a file; in 3.5, set
+the interface level to Advanced, then in Settings → Advanced tools import that
+file under Snapshots and restore it.
 
 ### Checking a download
 
@@ -225,9 +259,14 @@ workflow; the manifest and the list can be checked the same way.
 
 Deck Shelves 3.5 shows what 3.4 shows, but runs on the Deck Shelves core
 package: the shelves, the panel, the editors and the settings come from it, and
-this plugin fills in what only the loader and the Steam client can give.
+this plugin fills in what only the loader and the Steam client can give. It
+adds the play history, Statistics and Suggestions built on it, alerts, the
+Rewind, shelf sharing and QuickLayer's fields.
 [RELEASE_NOTES.md](RELEASE_NOTES.md) has the full list; the parts to know
 before updating:
+
+- **It is a beta.** 3.5.0-beta.1 is a pre-release, so the Releases page still
+  marks 3.4.2 as the latest version until 3.5 is stable.
 
 - **It needs a Steam client that runs ES modules.** 3.5 runs on the Steam
   client builds that run their interface as ES modules, under Decky Loader 4;
@@ -262,8 +301,9 @@ Steam session, and the backend's fallback sends your account's Steam ID, and
 for a private wishlist your session's token, to that API. Artwork the Steam
 client has not cached loads from Steam's image servers, as it does in Steam
 itself. The update check (on by default, can be turned off) asks GitHub's
-releases API. There is no analytics, and your settings keep a salted key of
-your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.
+releases API. The play history, the Rewind and the discoveries are built and
+kept on the device. There is no analytics, and your settings keep a salted key
+of your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.
 
 ## Documentation
 
@@ -282,6 +322,8 @@ your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.
   friends
 - [Alerts](docs/alerts.md): being told when a game enters a shelf
 - [Deck Shelves Rewind](docs/rewind.md): the story of your year
+- [Deck Shelves 3.5](https://shelveslabs.github.io/deck-shelves/) on the
+  Shelves Labs site: what changes in 3.5
 - [Troubleshooting](docs/troubleshooting.md): notices, Safe Mode and recovery
 - [Developer tools](docs/developer-tools.md): the Developer tab
 - [Architecture](docs/architecture.md): how the plugin is put together, data

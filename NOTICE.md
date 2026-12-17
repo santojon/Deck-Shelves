@@ -22,19 +22,12 @@ not a claim of endorsement or affiliation.
 
 ## Inspirations & interoperability
 
-- **[TabMaster](https://github.com/Tormak9970/TabMaster)** — inspired Deck
-  Shelves' filter model: the nested **filter-group** shape (AND/OR groups of
-  typed filters). Up to 3.4.1, Deck Shelves also carried some of TabMaster's
-  CSS rules in its two stylesheets, and its filter editor, row action menus,
-  action bar and name field followed TabMaster's components. In 3.4.2 those
-  parts were removed and written again from functional descriptions by someone
-  who did not read TabMaster's code, and an independent comparison found none of
-  its code or structure in the result. Deck Shelves also reads the settings file
-  TabMaster saves, so the tabs it holds can be imported as shelves; it does not
-  read TabMaster's state while it runs.
-  *Used in: the filter-group system (the Deck Shelves core, `@deck-shelves/core`)
-  and TabMaster interop (`src/tab-import/` and `src/backend/tab_settings.py`: reading its saved
-  file and turning each tab into a shelf).*
+- **[TabMaster](https://github.com/Tormak9970/TabMaster)** — Deck Shelves reads
+  the settings file this plugin saves (`settings.json` and its backups, never
+  written) to import its tabs as shelves, each tab's filters mapped to Deck
+  Shelves' own conditions; it does not read the plugin's state while it runs.
+  The code is Deck Shelves' own, reimplemented from a functional description.
+  *Used in: `src/tab-import/` and `src/backend/tab_settings.py`.*
 
 - **[UnifiDeck](https://github.com/mubaraknumann/unifideck)** — Deck Shelves
   interoperates with UnifiDeck, reading the collections and library tabs it

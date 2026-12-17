@@ -6,7 +6,7 @@ Thanks for taking the time. Commands are in
 
 ## Getting started
 
-You need Node.js 26+, pnpm 12+ and Python 3.9+ with `ruff` and `pytest`
+You need Node.js 26+, pnpm 12+ and Python 3.11+ with `ruff` and `pytest`
 (`python3 -m pip install ruff pytest`). To test on hardware, a Steam Deck (or
 another device in Gaming Mode) with [Decky Loader](https://decky.xyz),
 reachable over SSH.

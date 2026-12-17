@@ -13,11 +13,9 @@ this plugin's bindings, and the tools available to measure it.
   re-evaluate on Steam events or on a one-shot timer set to the next boundary.
   The bindings read the Steam client when the core asks, and follow the
   client's own notices rather than reading again on a clock.
-- **The plugin's own polls wait.** The few readings that have no notice (the
-  device's readings, the friends' activity, the details a shown shelf needs)
-  pause while a game runs or the system sleeps, and the performance counters,
-  frame rate and peripherals are read only while a rule or a shown shelf reads
-  them, as the core tells the plugin.
+- **Nothing is read that nobody shows.** The performance counters, frame rate
+  and peripherals are read only while a rule or a shown shelf uses them, as the
+  core tells the plugin.
 - **Every timer, observer and subscription is disposed.** Effects clean up on
   unmount; observers follow the plugin's own mount, not the whole document.
   The performance panel counts the active ones, so a leak shows up as a number
@@ -36,8 +34,8 @@ this plugin's bindings, and the tools available to measure it.
 
 ### Performance panel and debug overlay
 
-Settings → Developer (turn on Advanced mode, then Developer mode in Advanced
-tools):
+Settings → Developer (set the interface level to Advanced, then turn on
+developer mode in Settings → Advanced tools):
 
 - **Performance** shows a read-only snapshot of the Home layer: critical boot
   time and mount time, cards processed and fetches during mount, active

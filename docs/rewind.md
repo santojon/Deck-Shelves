@@ -19,8 +19,8 @@ past the screen's foot, the card lies over the top of that row's art if the row
 is as tall as the Home's large art, as a full-page shelf is, and over the row's
 title otherwise, its games still whole below the card.
 
-It needs the play history, which you turn on in Settings → Data & Backup →
-Privacy and history. A year with only part of the history says which days it
+It needs the play history, which is on unless you turn it off in Settings →
+Data & Backup → Privacy and history. A year with only part of the history says which days it
 covers.
 
 ## The story

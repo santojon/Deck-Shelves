@@ -67,11 +67,10 @@ this — both optional, both fully backwards-compatible:
   shared default hours for that day. Days without overrides still use the
   default hours.
 
-**Boundary handling:** `HomeInject` schedules a one-shot `setTimeout` to the
-next visibility boundary so the shelf appears / disappears exactly when the
-window flips, with no polling. Modes with **internal** time logic (currently
-`spare_time`) get a boundary timer too via `getModeVisibilityWindows(mode)`,
-even when no explicit `visibleHours` is configured.
+**Boundary handling:** a one-shot timer set to the next visibility boundary
+makes the shelf appear or disappear exactly when the window flips, with no
+polling. Modes with **internal** time logic (currently `spare_time`) get a
+boundary timer too, even when no explicit `visibleHours` is configured.
 
 ## Position
 
@@ -301,9 +300,9 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 - `app_type = 1` (game) or unknown — excludes tools, Proton, redistributables, servers, SDKs
 - `playtime_forever = 0`
 - `last_played = 0` (never opened)
-- `rt_purchased_time` (or `user_added_ts`) > 0 AND < (now − 3 years)
+- purchase date (or, without one, the date the game entered the library) > 0 AND < (now − 3 years)
 
-**Sort:** oldest acquisition date first (ascending by `rt_purchased_time`).
+**Sort:** oldest acquisition date first.
 
 **When it disappears:** when every game in the "never played" backlog was acquired less than 3 years ago, or when all games have been started at least once.
 

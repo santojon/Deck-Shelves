@@ -3,7 +3,7 @@
 ## Prerequisites
 
 - Node.js 26+ and pnpm 12+
-- Python 3.9+ with `ruff` and `pytest` (`python3 -m pip install ruff pytest`)
+- Python 3.11+ with `ruff` and `pytest` (`python3 -m pip install ruff pytest`)
 - For testing on hardware: a Steam Deck (or another device running Steam in
   Gaming Mode) with [Decky Loader](https://decky.xyz), reachable over SSH
 

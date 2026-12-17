@@ -106,7 +106,7 @@ Shows installed games where the user has put in more than 3 hours — the titles
 
 **Source:** filter — `filterGroup` containing `cloudAvailable`, sort `alphabetical`
 
-Shows games with Steam Cloud support — saves sync across devices. Wraps `cloudAvailable` in a `filterGroup` because the field is not on the flat `ShelfFilter` schema.
+Shows games with Steam Cloud support — saves sync across devices. Wraps `cloudAvailable` in a `filterGroup` because the field has no form in the flat filter format.
 
 ---
 
