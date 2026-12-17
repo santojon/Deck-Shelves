@@ -728,6 +728,28 @@ describe("the block above the recents", () => {
     expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
   });
 
+  it("stops measuring for a header that is not drawn until a size changes", async () => {
+    const b = await topped();
+    const { block } = await laidOut(b, { block: 144, row: 397, label: 96 });
+    const header = b.home.page.getElementById("header") as HTMLElement;
+    const drawn = header.getBoundingClientRect;
+    header.getBoundingClientRect = () => new DOMRect();
+    Object.assign(b.home.view, { innerWidth: 900 });
+    b.home.view.dispatchEvent(new Event("resize"));
+    for (let look = 0; look < 8; look++) {
+      b.home.box.append(b.home.page.createElement("section"));
+      await b.home.frame();
+    }
+    header.getBoundingClientRect = drawn;
+    b.home.box.append(b.home.page.createElement("section"));
+    await b.home.frame();
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("");
+    Object.assign(b.home.view, { innerWidth: 854 });
+    b.home.view.dispatchEvent(new Event("resize"));
+    await b.home.frame();
+    expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
+  });
+
   it("leaves a shelf whose title has room for it where it stands, measured again", async () => {
     const b = await topped();
     b.port.hideNative?.("recents");

@@ -237,11 +237,12 @@ layer above the highest of that row's, and the cards stay whole. A row that
 fits stands as far from the block's foot as it stands from the header's without
 the block, since the client's row keeps room for the header above its label.
 The measure is taken again when the window, the block or that row changes size,
-the row's kind changes, or another row comes under it, and again while the
-client's header is not drawn yet. The block is outside the client's navigation,
-so the edition takes the D-pad there: down from the header and up from the
-first row under the block land on it, and from it up and down go back to those.
-Whatever brings the focus into the block, the page is scrolled back to its top.
+the row's kind changes, or another row comes under it, and at the next few
+placings while the client's header is not drawn yet. The block is outside the
+client's navigation, so the edition takes the D-pad there: down from the header
+and up from the first row under the block land on it, and from it up and down
+go back to those. Whatever brings the focus into the block, the page is
+scrolled back to its top.
 
 With "Use shelf as Recents" on, a patch on the Home's route draws the first
 shelf's games in the client's own recents row instead.

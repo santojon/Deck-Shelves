@@ -33,9 +33,12 @@ export interface Lying {
   /** The row and the sizes the last measure went by; any change asks for a new one. */
   row: Element | undefined;
   seen: string;
+  /** How many more placings may measure again while the header is not drawn. */
+  tries: number;
 }
 
 const LAYER = 1;
+const TRIES = 8;
 
 export const lying = (): Lying => ({
   over: false,
@@ -47,11 +50,13 @@ export const lying = (): Lying => ({
   z: LAYER,
   row: undefined,
   seen: "",
+  tries: TRIES,
 });
 
 /** Asks for a new measure the next time the block is placed. */
 export function stale(l: Lying): void {
   l.seen = "";
+  l.tries = TRIES;
 }
 
 // A shelf of the plugin's as tall as the client's large art: one drawn full page, or the one in the
@@ -213,9 +218,18 @@ export function lie(l: Lying, root: HTMLElement, p: Placing): void {
   lay(root, p, l);
   const row = p.row();
   if (row === l.row && sizesOf(root, row, p.height) === l.seen) return;
+  if (l.seen) l.tries = TRIES;
   l.row = row;
   const holds = measure(l, root, p, row);
   lay(root, p, l);
   // The block's height as the measure left it, the room above its content included.
-  l.seen = holds ? sizesOf(root, row, root.offsetHeight) : "";
+  l.seen = settled(l, holds) ? sizesOf(root, row, root.offsetHeight) : "";
+}
+
+// Without the header the next placings measure again, a few at most: then only a change of size
+// or of row does, or the Home coming back.
+function settled(l: Lying, holds: boolean): boolean {
+  if (holds) return true;
+  l.tries -= 1;
+  return l.tries <= 0;
 }
