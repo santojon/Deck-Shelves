@@ -478,10 +478,13 @@ async function laidOut(b: Awaited<ReturnType<typeof topped>>, laid: Laid) {
   const header = sized(b.home.page.createElement("div"), { width: 600, height: 40 });
   header.className = "Focusable";
   b.home.page.body.prepend(header);
-  const block = sized(b.block() as HTMLElement, { width: 800, height: laid.block });
+  const block = b.block() as HTMLElement;
   const area = b.home.root() as HTMLElement;
   const px = (value: string) => Number.parseFloat(value || "0");
-  const foot = () => 16 + px(block.style.marginTop) + laid.block;
+  // The core's card takes the room the block reaches up into on top of its own.
+  const tall = () => laid.block + px(block.style.getPropertyValue("--ds-home-top-reach"));
+  Object.defineProperty(block, "offsetHeight", { configurable: true, get: tall });
+  const foot = () => 16 + px(block.style.marginTop) + tall();
   const rowTop = () => foot() + px(block.style.marginBottom) + px(area.style.marginTop);
   const rect = (el: HTMLElement, top: () => number, height: number) => {
     el.getBoundingClientRect = () => new DOMRect(0, top(), 134, height);
@@ -496,7 +499,10 @@ async function laidOut(b: Awaited<ReturnType<typeof topped>>, laid: Laid) {
   const card = clientCard(b.home.page, CARD_BOX);
   card.setAttribute("data-ds-card", "");
   (hidden ? row : b.home.grid).append(card);
-  rect(block, () => foot() - laid.block + px(block.style.top), laid.block);
+  block.getBoundingClientRect = () => {
+    const top = foot() - tall() + px(block.style.top);
+    return new DOMRect(0, top, 800, tall());
+  };
   rect(row, rowTop, laid.row);
   rect(card, () => rowTop() + laid.label, CARD_BOX.height);
   b.home.box.append(b.home.page.createElement("section"));
@@ -547,7 +553,7 @@ describe("the block above the recents", () => {
     expect(block.style.zIndex).toBe("1");
     expect(block.getBoundingClientRect().top).toBe(0);
     expect(block.style.getPropertyValue("--ds-home-top-reach")).toBe("40px");
-    expect(block.style.marginBottom).toBe("-120px");
+    expect(block.style.marginBottom).toBe("-160px");
     expect(block.style.marginTop).toBe("");
   });
 
@@ -606,7 +612,7 @@ describe("the block above the recents", () => {
   it("leaves the row in its place when it fits in the room of the row's label", async () => {
     const b = await topped();
     const { block, card } = await laidOut(b, { block: 40, row: 600, label: 96 });
-    expect(block.style.marginBottom).toBe("-24px");
+    expect(block.style.marginBottom).toBe("-64px");
     expect(card.getBoundingClientRect().top).toBe(16 + 96);
     expect(block.getBoundingClientRect().bottom).toBeLessThan(16 + 96);
   });
@@ -653,6 +659,18 @@ describe("the block above the recents", () => {
     }
   });
 
+  it("leaves a shelf whose title has room for it where it stands, measured again", async () => {
+    const b = await topped();
+    b.port.hideNative?.("recents");
+    const { card } = await laidOut(b, { block: 144, row: 600, label: 182 });
+    for (const innerWidth of [854, 900]) {
+      Object.assign(b.home.view, { innerWidth });
+      b.home.view.dispatchEvent(new Event("resize"));
+      await b.home.frame();
+      expect(card.getBoundingClientRect().top).toBe(16 + 56 + 182);
+    }
+  });
+
   it("brings the page back to its top whenever the focus comes into it", async () => {
     const b = await topped();
     const button = b.block()?.appendChild(b.home.page.createElement("button"));
@@ -679,7 +697,7 @@ describe("the block above the recents", () => {
     const b = await topped();
     b.home.box.classList.add("BigArtMode");
     const { block } = await laidOut(b, { block: 144, row: 600, label: 96 });
-    expect(block.style.marginBottom).toBe("-144px");
+    expect(block.style.marginBottom).toBe("-184px");
     b.home.box.classList.remove("BigArtMode");
     b.home.view.dispatchEvent(new Event("resize"));
     await b.home.frame();

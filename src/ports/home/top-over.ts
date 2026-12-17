@@ -22,6 +22,8 @@ export interface Lying {
   shift: number;
   /** How far the block's top lies above its content: the header's height. */
   reach: number;
+  /** The block's height without that room. */
+  bare: number;
   /** In the layout, how far the block is moved up so that its top is the window's. */
   lift: number;
   /** In the layout, how far the row under it is moved down from the block's foot, up below 0. */
@@ -39,6 +41,7 @@ export const lying = (): Lying => ({
   over: false,
   shift: 0,
   reach: 0,
+  bare: 0,
   lift: 0,
   pull: 0,
   z: LAYER,
@@ -105,7 +108,7 @@ function inRow(style: CSSStyleDeclaration, l: Lying): void {
 // block were not there. Its ground reaches up behind the header, its content starting below it.
 function lay(root: HTMLElement, p: Placing, l: Lying): void {
   const drawn = p.height > 0;
-  if (l.over) overRow(root.style, p.height, l);
+  if (l.over) overRow(root.style, l.bare + l.reach, l);
   else inRow(root.style, l);
   pixels(root.style, REACH, l.reach);
   root.style.zIndex = `${l.z}`;
@@ -197,10 +200,11 @@ function measure(l: Lying, root: HTMLElement, p: Placing, row: Element | undefin
 
 /** Lays the block on the row under it, measured again once the row or a size changed. */
 export function lie(l: Lying, root: HTMLElement, p: Placing): void {
+  // The content's room above it makes the block taller; the measure goes by the block without it.
+  l.bare = p.height - l.reach;
   lay(root, p, l);
   const row = p.row();
-  // The content's room above it makes the block taller; the measure goes by the block without it.
-  const seen = sizesOf(root, row, p.height - l.reach);
+  const seen = sizesOf(root, row, l.bare);
   if (row === l.row && seen === l.seen) return;
   l.row = row;
   l.seen = seen;
