@@ -5,13 +5,16 @@
 export const REACH = "--ds-home-top-reach";
 // A stop of the client's.
 const CLIENT_STOP = ".Focusable";
+// The block is moved by whole pixels on a page laid out in fractions of one, so its content can
+// start a little above the header's foot.
+const ROUNDING = 2;
 
 const contentTop = (block: HTMLElement) =>
   block.getBoundingClientRect().top + (Number.parseFloat(block.style.getPropertyValue(REACH)) || 0);
 
 /** Whether the element lies wholly above the block's content. */
 export const above = (at: Element, block: HTMLElement) =>
-  !block.contains(at) && at.getBoundingClientRect().bottom <= contentTop(block);
+  !block.contains(at) && at.getBoundingClientRect().bottom <= contentTop(block) + ROUNDING;
 
 /** The client's stop right above the block: the lowest of those wholly above it. */
 export function nearestAbove(block: HTMLElement): Element | undefined {

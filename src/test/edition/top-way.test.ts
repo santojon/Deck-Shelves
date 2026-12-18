@@ -103,6 +103,19 @@ describe("the way to the block at the top of the Home", () => {
     expect(h.navigation.taken).toEqual([h.button, h.field]);
   });
 
+  it("reaches the header's field from a block that lies a pixel above its room", () => {
+    const h = home();
+    laid(h.block, -1, 164);
+    h.block.style.setProperty("--ds-home-top-reach", "40px");
+    const unseen = element(document.body, 0, 0);
+    unseen.className = "Focusable";
+    h.navigation.node(unseen);
+    h.press(h.tile, BUTTONS.DIR_UP);
+    h.press(h.button, BUTTONS.DIR_UP);
+    h.press(h.field, BUTTONS.DIR_DOWN);
+    expect(h.navigation.taken).toEqual([h.button, h.field, h.button]);
+  });
+
   it("goes by the area's first row while the recents row is hidden", () => {
     const h = home({ recents: false });
     h.press(h.card, BUTTONS.DIR_UP);
