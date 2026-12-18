@@ -155,6 +155,31 @@ describe("the area on the client's Home", () => {
     await shown({ home });
     expect(home.root()).toBeNull();
   });
+
+  it("stays on the Home while the page opened from it shows tabs of its own", async () => {
+    const b = await shown();
+    b.port.hideNative?.("tabs");
+    const { page } = b.home;
+    const list = page.createElement("div");
+    list.setAttribute("role", "tablist");
+    list.textContent = `${TEXTS["#HomeTab_Friends"]} e chat`;
+    const column = page.createElement("div");
+    column.append(list);
+    const other = page.createElement("div");
+    other.append(column, page.createElement("div"));
+    b.home.go("/settings/general");
+    b.home.box.style.display = "none";
+    page.body.prepend(other);
+    await b.home.frame();
+    expect(other.querySelector(`#${ROOT_ID}`)).toBeNull();
+    expect(column.hasAttribute("data-ds-hidden")).toBe(false);
+    other.remove();
+    b.home.box.style.display = "";
+    b.home.go("/library/home");
+    await b.home.frame();
+    expect(b.home.root()?.previousElementSibling).toBe(b.home.recents);
+    expect(b.home.tabs.getAttribute("data-ds-hidden")).toBe("tabs");
+  });
 });
 
 describe("the Home the client builds again", () => {

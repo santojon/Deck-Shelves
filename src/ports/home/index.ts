@@ -307,9 +307,10 @@ function arrive(a: Area, spot: Spot): void {
 }
 
 // The root lies in the page: it goes back to its place when the client moved it. It can also
-// come back by itself, with the box that held it.
+// come back by itself, with the box that held it. Its place is looked for at the Home alone: the
+// Home can stay in the page under the page opened from it, whose tabs are not the Home's.
 function settle(a: Area, root: HTMLElement): void {
-  const spot = spotIn(root.ownerDocument, root, names(a));
+  const spot = atHome(a.port.main) ? spotIn(root.ownerDocument, root, names(a)) : undefined;
   if (spot && !sitsAt(root, spot)) put(a, root, spot);
   if (a.placed) hold(a, root, spot);
   else taken(a, root, spot);
