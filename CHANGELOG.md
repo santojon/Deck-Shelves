@@ -6,6 +6,14 @@ can select on the Home is in [docs/theming.md](docs/theming.md).
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0-beta.2] - 2026-12-18
+
+- Import tab settings files from release 3.2
+- Keep the area off the pages opened from the Home
+- Release straight from the prepare workflow
+- Reach the header's search from the rewind card
+- Use core 0.2.0 and ui 1.0.0-beta.2
+
 ## [3.5.0-beta.1] - 2026-12-17
 
 - Build the plugin on the shared core and ui
