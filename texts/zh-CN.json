@@ -28,5 +28,11 @@
   "tab_import_profiles": "标签页配置文件不会导入",
   "tab_import_shared": "与他人共享的标签页不会导入",
   "tab_import_flattened": "扁平化的分组不会导入",
-  "tab_import_tag_adjustments": "标签调整不会导入"
+  "tab_import_tag_adjustments": "标签调整不会导入",
+  "tab_import_local_copy": "本地收藏夹“{{name}}”以今天其中游戏的副本导入",
+  "tab_import_local_missing": "本地收藏夹“{{name}}”不在此账户中，因此其筛选不匹配任何游戏",
+  "tab_import_local_other": "本地收藏夹“{{name}}”属于账户 {{account}}，因此其筛选不匹配任何游戏",
+  "tab_import_local_unused": "没有标签页使用的本地收藏夹不会导入（{{count}}）",
+  "tab_import_skipped_collections": "“{{title}}”列出的是收藏夹而不是游戏，已跳过",
+  "tab_import_skipped_remote_play": "“{{title}}”取决于接收串流的设备，已跳过"
 }

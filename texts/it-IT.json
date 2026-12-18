@@ -28,5 +28,11 @@
   "tab_import_profiles": "I profili delle schede non vengono importati",
   "tab_import_shared": "Le schede condivise con altri non vengono importate",
   "tab_import_flattened": "I gruppi appiattiti non vengono importati",
-  "tab_import_tag_adjustments": "Le modifiche ai tag non vengono importate"
+  "tab_import_tag_adjustments": "Le modifiche ai tag non vengono importate",
+  "tab_import_local_copy": "La raccolta locale \"{{name}}\" arriva come copia dei suoi giochi di oggi",
+  "tab_import_local_missing": "La raccolta locale \"{{name}}\" non è in questo account, quindi il suo filtro non corrisponde a nessun gioco",
+  "tab_import_local_other": "La raccolta locale \"{{name}}\" appartiene all'account {{account}}, quindi il suo filtro non corrisponde a nessun gioco",
+  "tab_import_local_unused": "Le raccolte locali che nessuna scheda usa non vengono importate ({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\" elenca raccolte, non giochi, ed è stata saltata",
+  "tab_import_skipped_remote_play": "\"{{title}}\" dipende dal dispositivo che riceve lo streaming ed è stata saltata"
 }

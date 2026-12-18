@@ -28,5 +28,11 @@
   "tab_import_profiles": "Los perfiles de pestañas no se importan",
   "tab_import_shared": "Las pestañas compartidas con otros no se importan",
   "tab_import_flattened": "Los grupos aplanados no se importan",
-  "tab_import_tag_adjustments": "Los ajustes de etiquetas no se importan"
+  "tab_import_tag_adjustments": "Los ajustes de etiquetas no se importan",
+  "tab_import_local_copy": "La colección local \"{{name}}\" llega como una copia de sus juegos de hoy",
+  "tab_import_local_missing": "La colección local \"{{name}}\" no está en esta cuenta, así que su filtro no coincide con ningún juego",
+  "tab_import_local_other": "La colección local \"{{name}}\" es de la cuenta {{account}}, así que su filtro no coincide con ningún juego",
+  "tab_import_local_unused": "Las colecciones locales que ninguna pestaña usa no se traen ({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\" lista colecciones, no juegos, y se omitió",
+  "tab_import_skipped_remote_play": "\"{{title}}\" depende del dispositivo que recibe la transmisión y se omitió"
 }

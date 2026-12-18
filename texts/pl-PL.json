@@ -28,5 +28,11 @@
   "tab_import_profiles": "Profile kart nie zostają przeniesione",
   "tab_import_shared": "Karty udostępnione innym nie zostają przeniesione",
   "tab_import_flattened": "Spłaszczone grupy nie zostają przeniesione",
-  "tab_import_tag_adjustments": "Zmiany tagów nie zostają przeniesione"
+  "tab_import_tag_adjustments": "Zmiany tagów nie zostają przeniesione",
+  "tab_import_local_copy": "Lokalna kolekcja „{{name}}” przychodzi jako kopia dzisiejszych gier",
+  "tab_import_local_missing": "Lokalnej kolekcji „{{name}}” nie ma na tym koncie, więc jej filtr nie pasuje do żadnej gry",
+  "tab_import_local_other": "Lokalna kolekcja „{{name}}” należy do konta {{account}}, więc jej filtr nie pasuje do żadnej gry",
+  "tab_import_local_unused": "Lokalne kolekcje, których nie używa żadna karta, nie są przenoszone ({{count}})",
+  "tab_import_skipped_collections": "„{{title}}” pokazuje kolekcje, a nie gry, i została pominięta",
+  "tab_import_skipped_remote_play": "„{{title}}” zależy od urządzenia, na które idzie strumień, i została pominięta"
 }

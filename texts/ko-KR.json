@@ -28,5 +28,11 @@
   "tab_import_profiles": "탭 프로필은 가져오지 않습니다",
   "tab_import_shared": "다른 사람과 공유한 탭은 가져오지 않습니다",
   "tab_import_flattened": "평면화한 그룹은 가져오지 않습니다",
-  "tab_import_tag_adjustments": "태그 조정은 가져오지 않습니다"
+  "tab_import_tag_adjustments": "태그 조정은 가져오지 않습니다",
+  "tab_import_local_copy": "로컬 컬렉션 \"{{name}}\"은(는) 오늘 기준 게임의 복사본으로 가져옵니다",
+  "tab_import_local_missing": "로컬 컬렉션 \"{{name}}\"이(가) 이 계정에 없어서 필터와 맞는 게임이 없습니다",
+  "tab_import_local_other": "로컬 컬렉션 \"{{name}}\"은(는) {{account}} 계정의 것이라 필터와 맞는 게임이 없습니다",
+  "tab_import_local_unused": "어떤 탭도 쓰지 않는 로컬 컬렉션은 가져오지 않습니다({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\"은(는) 게임이 아니라 컬렉션을 보여 주므로 건너뛰었습니다",
+  "tab_import_skipped_remote_play": "\"{{title}}\"은(는) 스트리밍을 받는 기기에 따라 달라지므로 건너뛰었습니다"
 }

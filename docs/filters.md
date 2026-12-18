@@ -526,13 +526,14 @@ They are read as the group format when the settings load.
 
 A TabMaster tab imports as a shelf whose conditions are the tab's filters under
 the tab's own any/all mode, each mapped to the condition above that reads the
-same data (TabMaster 3.1):
+same data (files up to its 3.2 release):
 
 | TabMaster filter | Condition here |
 |---|---|
 | collection, installed, regex, whitelist, blacklist (negated), merge | `collection`, `installed`, `nameRegex`, `appIdList`, `appIdList` negated, `merge` |
 | platform | `nonSteam`, negated for Steam |
-| deck compatibility, steamos compatibility | `deckCompatibility`, `steamosCompatibility` |
+| deck, steamos, machine and frame compatibility | `deckCompatibility`, `steamosCompatibility`, `machineCompatibility`, `frameCompatibility` |
+| local collection | `appIdList` with the collection's games on the day of the import; one the account does not have matches no game |
 | review score, time played, size on disk | `reviewScore`, `playtimeRange`, `installedSizeRange` |
 | release date, purchase date (a day, month or year; days ago; unknown) | `releaseDate`, `purchaseDate` |
 | last played (since / not since) | `playedWithinDays` / `neglected` |
@@ -542,6 +543,10 @@ same data (TabMaster 3.1):
 | achievements (count or percentage, above / below) | `achievements` or `achievementPercentRange` |
 | friends (any / all of the listed friends) | `friends` counting those friends |
 | sd card, install folder | `libraryLocation` by the library's category (an SD card and a folder under `/run/media` are external) |
+
+A tab of Steam's own imports as the library tab source of the same rule: All Games, Installed,
+Favorites, Great on Deck, Ready to Play, Great on Steam Machine, Great on Steam Frame, SteamOS
+Compatible, Non-Steam and Soundtracks. Collections has no shelf source and is listed as skipped.
 
 > **Note:** if you are importing shelves from a backup or from TabMaster, the conversion to the group format happens automatically — you do not need to migrate manually. A TabMaster filter with no equivalent here keeps its own name and imports as an unavailable condition, so the shelf is empty until you change it, instead of matching everything.
 

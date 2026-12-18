@@ -28,5 +28,11 @@
   "tab_import_profiles": "頁籤設定檔不會匯入",
   "tab_import_shared": "與他人共用的頁籤不會匯入",
   "tab_import_flattened": "扁平化的群組不會匯入",
-  "tab_import_tag_adjustments": "標籤調整不會匯入"
+  "tab_import_tag_adjustments": "標籤調整不會匯入",
+  "tab_import_local_copy": "本機收藏「{{name}}」以今天其中遊戲的副本匯入",
+  "tab_import_local_missing": "本機收藏「{{name}}」不在這個帳號中，因此其篩選不符合任何遊戲",
+  "tab_import_local_other": "本機收藏「{{name}}」屬於帳號 {{account}}，因此其篩選不符合任何遊戲",
+  "tab_import_local_unused": "沒有頁籤使用的本機收藏不會匯入（{{count}}）",
+  "tab_import_skipped_collections": "「{{title}}」列出的是收藏而不是遊戲，已略過",
+  "tab_import_skipped_remote_play": "「{{title}}」取決於接收串流的裝置，已略過"
 }

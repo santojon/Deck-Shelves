@@ -28,5 +28,11 @@
   "tab_import_profiles": "Tab profiles do not come over",
   "tab_import_shared": "Tabs shared with others do not come over",
   "tab_import_flattened": "Flattened groups do not come over",
-  "tab_import_tag_adjustments": "Tag adjustments do not come over"
+  "tab_import_tag_adjustments": "Tag adjustments do not come over",
+  "tab_import_local_copy": "The local collection \"{{name}}\" comes over as a copy of its games today",
+  "tab_import_local_missing": "The local collection \"{{name}}\" is not on this account, so its filter matches no game",
+  "tab_import_local_other": "The local collection \"{{name}}\" belongs to account {{account}}, so its filter matches no game",
+  "tab_import_local_unused": "Local collections no tab uses do not come over ({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\" lists collections, not games, and was skipped",
+  "tab_import_skipped_remote_play": "\"{{title}}\" depends on the device a game streams to and was skipped"
 }

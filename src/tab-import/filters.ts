@@ -4,6 +4,7 @@
 import type { ConditionGroup, FilterCondition } from "@deck-shelves/core";
 import { numberOf, textOf } from "../client/values";
 import { isObject, memberOf } from "../ports/shape";
+import type { LocalCollection } from "./file";
 
 export type Tree = FilterCondition | ConditionGroup;
 export type Constant = "everything" | "nothing";
@@ -24,12 +25,21 @@ export interface World {
   /** The import's time, in milliseconds. */
   readonly now: number;
   readonly collections: readonly { readonly id: string; readonly name: string }[];
+  /** The plugin's own collections of the account imported. */
+  readonly localCollections?: readonly LocalCollection[];
+  /** The plugin's own collections of the file's other accounts, by account number. */
+  readonly otherAccounts?: readonly {
+    readonly account: string;
+    readonly collections: readonly LocalCollection[];
+  }[];
 }
 
 export interface Walk {
   readonly world: World;
   /** Where the lines of what did not come over as it was go. */
   readonly notes: Note[];
+  /** The ids of the plugin's own collections a filter copied. */
+  readonly copied?: Set<string>;
 }
 
 type Params = Readonly<Record<string, unknown>>;
@@ -128,6 +138,32 @@ const collection: Rule = (p, world) => {
   const chosen = held ? id : (world.collections.find((c) => c.name === p.name)?.id ?? id);
   return chosen === undefined ? LEFT : filter("collection", { collectionId: chosen });
 };
+
+const LOCAL_COLLECTION = "local collection";
+
+const localOf = (p: Params, own: readonly LocalCollection[]) =>
+  own.find((c) => c.id === p.id) ?? own.find((c) => c.name === p.name);
+
+// A collection the account does not have matches no game; the plugin's file may say whose it is.
+function missingLocal(p: Params, walk: Walk): Piece {
+  const name = textOf(p.name) ?? textOf(p.id) ?? "";
+  const holder = walk.world.otherAccounts?.find((a) => a.collections.some((c) => c.id === p.id));
+  walk.notes.push(
+    holder
+      ? { key: "tab_import_local_other", values: { name, account: holder.account } }
+      : { key: "tab_import_local_missing", values: { name } },
+  );
+  return NOTHING;
+}
+
+// The plugin's own collection by its id, else the one named the same, as its apps today.
+function localCollection(p: Params, walk: Walk): Piece {
+  const found = localOf(p, walk.world.localCollections ?? []);
+  if (!found) return missingLocal(p, walk);
+  walk.copied?.add(found.id);
+  walk.notes.push({ key: "tab_import_local_copy", values: { name: found.name } });
+  return appList(found.apps, true);
+}
 
 const installFolder: Rule = (p) => {
   const drive = textOf(p.driveName);
@@ -271,6 +307,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   "deck compatibility": rating("deckCompatibility"),
   demo: (p) => when(p.isDemo === false, filter("shortcutType", { kinds: ["demo"] })),
   "family sharing": (p) => when(p.isFamilyShared === false, filter("familySharing")),
+  "frame compatibility": rating("frameCompatibility"),
   friends: (p) => {
     const friends = friendIds(p.friends);
     const min = p.mode === "and" ? friends.length : 1;
@@ -279,6 +316,7 @@ const RULES: Readonly<Record<string, Rule>> = {
   "install folder": installFolder,
   installed: (p) => when(p.installed === false, filter("installed")),
   "last played": lastPlayed,
+  "machine compatibility": rating("machineCompatibility"),
   platform,
   "purchase date": dated("purchaseDate"),
   regex,
@@ -305,7 +343,7 @@ const CLOSE: Readonly<Record<string, (p: Params) => boolean>> = {
 };
 
 /** The filter types the file's releases write. */
-export const MAPPED_TYPES: readonly string[] = [...Object.keys(RULES), "merge"];
+export const MAPPED_TYPES: readonly string[] = [...Object.keys(RULES), LOCAL_COLLECTION, "merge"];
 
 // Earlier releases kept two options under other names.
 const EARLIER: Readonly<Record<string, (p: Params) => Params>> = {
@@ -358,6 +396,7 @@ function pieceOf(read: Read, place: Place, walk: Walk): Piece {
     const negations = place.negations + (read.inverted ? 1 : 0);
     return groupOf(read.params.mode, read.params.filters, negations, walk);
   }
+  if (read.type === LOCAL_COLLECTION) return localCollection(read.params, walk);
   const rule = RULES[read.type];
   if (rule) return noted(read, rule(read.params, walk.world), place, walk);
   walk.notes.push({ key: "tab_import_unknown", values: { type: read.type } });

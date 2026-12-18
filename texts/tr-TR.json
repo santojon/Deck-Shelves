@@ -28,5 +28,11 @@
   "tab_import_profiles": "Sekme profilleri aktarılmaz",
   "tab_import_shared": "Başkalarıyla paylaşılan sekmeler aktarılmaz",
   "tab_import_flattened": "Düzleştirilmiş gruplar aktarılmaz",
-  "tab_import_tag_adjustments": "Etiket düzenlemeleri aktarılmaz"
+  "tab_import_tag_adjustments": "Etiket düzenlemeleri aktarılmaz",
+  "tab_import_local_copy": "\"{{name}}\" yerel koleksiyonu bugünkü oyunlarının bir kopyası olarak gelir",
+  "tab_import_local_missing": "\"{{name}}\" yerel koleksiyonu bu hesapta yok, bu yüzden filtresi hiçbir oyunla eşleşmez",
+  "tab_import_local_other": "\"{{name}}\" yerel koleksiyonu {{account}} hesabına ait, bu yüzden filtresi hiçbir oyunla eşleşmez",
+  "tab_import_local_unused": "Hiçbir sekmenin kullanmadığı yerel koleksiyonlar gelmez ({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\" oyunları değil koleksiyonları listeler, atlandı",
+  "tab_import_skipped_remote_play": "\"{{title}}\" yayının gittiği cihaza bağlıdır, atlandı"
 }

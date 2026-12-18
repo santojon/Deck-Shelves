@@ -16,10 +16,19 @@ export interface Tab {
   readonly autoHide: boolean;
 }
 
+/** A list of apps the plugin keeps on the device for one account, apart from the client's
+ *  collections. */
+export interface LocalCollection {
+  readonly id: string;
+  readonly name: string;
+  readonly apps: readonly number[];
+}
+
 export interface Entry {
   /** The account's 32-bit number, as the file keys it; none for a file with tabs at the top. */
   readonly account?: string;
   readonly tabs: readonly Tab[];
+  readonly localCollections: readonly LocalCollection[];
 }
 
 /** An option of the file that does not come over, named once per file. */
@@ -101,13 +110,30 @@ function tabOf([key, raw]: [string, unknown]): Tab[] {
 
 const tabsIn = (raw: unknown): Tab[] => keyed(memberOf(raw, "tabs")).flatMap(tabOf);
 
+const appsOf = (value: unknown): number[] =>
+  Array.isArray(value) ? value.filter((app): app is number => Number.isInteger(app)) : [];
+
+function localOf([id, raw]: [string, unknown]): LocalCollection[] {
+  if (!isObject(raw)) return [];
+  return [{ id, name: textOf(memberOf(raw, "name")) ?? "", apps: appsOf(memberOf(raw, "apps")) }];
+}
+
+const localIn = (raw: unknown): LocalCollection[] =>
+  Object.entries(memberOf(raw, "local_collections") ?? {}).flatMap(localOf);
+
+const entryOf = (raw: object, account?: string): Entry => ({
+  account,
+  tabs: tabsIn(raw),
+  localCollections: localIn(raw),
+});
+
 function entriesOf(doc: object): Entry[] | undefined {
   const users = memberOf(doc, "usersDict");
   if (isObject(users))
     return Object.entries(users).flatMap(([account, raw]) =>
-      isObject(raw) ? [{ account, tabs: tabsIn(raw) }] : [],
+      isObject(raw) ? [entryOf(raw, account)] : [],
     );
-  return isObject(memberOf(doc, "tabs")) ? [{ tabs: tabsIn(doc) }] : undefined;
+  return isObject(memberOf(doc, "tabs")) ? [entryOf(doc)] : undefined;
 }
 
 // Every place an option may sit in: the file, each account entry and each tab.

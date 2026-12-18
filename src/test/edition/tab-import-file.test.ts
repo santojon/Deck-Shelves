@@ -26,19 +26,41 @@ describe("reading the tab plugin's settings file", () => {
       },
     });
     expect(file.entries).toEqual([
-      { account: "7", tabs: [] },
+      { account: "7", tabs: [], localCollections: [] },
       {
         account: "42",
         tabs: [
           expect.objectContaining({ id: "a", title: "Couch", position: 0, filters: [], filtersMode: "or" }),
         ],
+        localCollections: [],
       },
     ]);
   });
 
   it("reads a file with tabs at the top as one entry without an account", () => {
     const file = read({ tabs: { a: { title: "A", position: 1 } } });
-    expect(file.entries).toEqual([{ tabs: [expect.objectContaining({ id: "a", title: "A" })] }]);
+    expect(file.entries).toEqual([
+      { tabs: [expect.objectContaining({ id: "a", title: "A" })], localCollections: [] },
+    ]);
+  });
+
+  it("reads each account's own collections by id, with their names and apps", () => {
+    const file = read({
+      usersDict: {
+        "42": {
+          tabs: {},
+          local_collections: {
+            "c-1": { name: "Couch", apps: [620, "x", 440.5, 730] },
+            "c-2": { apps: [] },
+            "c-3": "not one",
+          },
+        },
+      },
+    });
+    expect(file.entries[0]?.localCollections).toEqual([
+      { id: "c-1", name: "Couch", apps: [620, 730] },
+      { id: "c-2", name: "", apps: [] },
+    ]);
   });
 
   it("reads whether hidden games were in, as the app types the earlier releases meant", () => {

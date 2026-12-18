@@ -28,5 +28,11 @@
   "tab_import_profiles": "Les profils d'onglets ne sont pas importés",
   "tab_import_shared": "Les onglets partagés avec d'autres ne sont pas importés",
   "tab_import_flattened": "Les groupes aplatis ne sont pas importés",
-  "tab_import_tag_adjustments": "Les ajustements de balises ne sont pas importés"
+  "tab_import_tag_adjustments": "Les ajustements de balises ne sont pas importés",
+  "tab_import_local_copy": "La collection locale « {{name}} » arrive comme une copie de ses jeux d'aujourd'hui",
+  "tab_import_local_missing": "La collection locale « {{name}} » n'est pas sur ce compte, son filtre ne correspond donc à aucun jeu",
+  "tab_import_local_other": "La collection locale « {{name}} » appartient au compte {{account}}, son filtre ne correspond donc à aucun jeu",
+  "tab_import_local_unused": "Les collections locales qu'aucun onglet n'utilise ne sont pas reprises ({{count}})",
+  "tab_import_skipped_collections": "« {{title}} » liste des collections, pas des jeux, et a été ignoré",
+  "tab_import_skipped_remote_play": "« {{title}} » dépend de l'appareil qui reçoit le streaming et a été ignoré"
 }

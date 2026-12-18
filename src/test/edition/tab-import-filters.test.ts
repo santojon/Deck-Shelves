@@ -31,10 +31,11 @@ function one(type: string, params: Record<string, unknown>, inverted = false): u
 }
 
 const seconds = (date: Date) => Math.floor(date.getTime() / 1000);
+const NOTHING_PIECE = { constant: "nothing" };
 
 describe("each filter type of the tab plugin", () => {
-  it("knows the twenty-five types the file's releases write", () => {
-    expect(MAPPED_TYPES).toHaveLength(25);
+  it("knows the twenty-eight types the file's releases write", () => {
+    expect(MAPPED_TYPES).toHaveLength(28);
   });
 
   it("maps achievements as a percentage range or an unlocked count", () => {
@@ -114,6 +115,14 @@ describe("each filter type of the tab plugin", () => {
       filter: "steamosCompatibility",
       options: { levels: ["playable"] },
     });
+    expect(one("machine compatibility", { category: 3 })).toEqual({
+      filter: "machineCompatibility",
+      options: { levels: ["verified"] },
+    });
+    expect(one("frame compatibility", { category: 0 })).toEqual({
+      filter: "frameCompatibility",
+      options: { levels: ["unknown"] },
+    });
   });
 
   it("maps friends, at least one, or all of them for and", () => {
@@ -177,6 +186,50 @@ describe("each filter type of the tab plugin", () => {
 
   it("maps a name pattern", () => {
     expect(one("regex", { regex: "^Half" })).toEqual({ filter: "nameRegex", options: { pattern: "^Half" } });
+  });
+});
+
+describe("the plugin's own collections", () => {
+  const local: World = {
+    ...WORLD,
+    localCollections: [
+      { id: "c-1", name: "Couch", apps: [620, 730] },
+      { id: "c-2", name: "Empty", apps: [] },
+    ],
+    otherAccounts: [{ account: "7", collections: [{ id: "c-9", name: "Theirs", apps: [10] }] }],
+  };
+
+  function copied(params: Record<string, unknown>, inverted = false) {
+    const notes: Note[] = [];
+    const copies = new Set<string>();
+    const filters = [{ type: "local collection", inverted, params }];
+    const piece = groupOf("and", filters, 0, { world: local, notes, copied: copies });
+    return { piece, notes, copies: [...copies] };
+  }
+
+  it("become the list of their apps today, by id and else by exact name", () => {
+    const byId = copied({ id: "c-1", name: "Old name" });
+    const list = { filter: "appIdList", options: { appIds: [620, 730] } };
+    expect(byId.piece).toEqual({ tree: { match: "all", conditions: [list] } });
+    expect(byId.notes).toEqual([{ key: "tab_import_local_copy", values: { name: "Couch" } }]);
+    expect(byId.copies).toEqual(["c-1"]);
+    expect(copied({ id: "gone", name: "Couch" }).copies).toEqual(["c-1"]);
+  });
+
+  it("match nothing when empty or missing, and everything inverted", () => {
+    expect(copied({ id: "c-2" }).piece).toEqual(NOTHING_PIECE);
+    expect(copied({ id: "gone", name: "Nowhere" })).toMatchObject({
+      piece: NOTHING_PIECE,
+      notes: [{ key: "tab_import_local_missing", values: { name: "Nowhere" } }],
+      copies: [],
+    });
+    expect(copied({ id: "gone", name: "Nowhere" }, true).piece).toEqual({ constant: "everything" });
+  });
+
+  it("say which account a collection of another account belongs to", () => {
+    expect(copied({ id: "c-9", name: "Theirs" }).notes).toEqual([
+      { key: "tab_import_local_other", values: { name: "Theirs", account: "7" } },
+    ]);
   });
 });
 

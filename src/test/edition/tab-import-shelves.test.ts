@@ -77,31 +77,88 @@ describe("native tabs", () => {
       Favorites: { title: "Favorites", position: 2 },
       GreatOnDeck: { title: "Great on Deck", position: 3 },
       DeckGames: { title: "Old Deck tab", position: 4 },
+      ReadyToPlay: { title: "Ready to Play", position: 5 },
+      GreatOnMachine: { title: "Machine", position: 6 },
+      GreatOnFrame: { title: "Frame", position: 7 },
+      SteamOSCompatible: { title: "SteamOS", position: 8 },
+      DesktopApps: { title: "Desktop", position: 9 },
+      Soundtracks: { title: "Music", position: 10 },
+      Xbox: { title: "Controller", position: 11 },
+      PS4: { title: "PS4", position: 12 },
+      PS5: { title: "PS5", position: 13 },
     });
-    expect(plan.shelves.map((s) => s.shelf.source)).toEqual([
-      { type: "tab", tab: "all" },
-      { type: "tab", tab: "installed" },
-      { type: "tab", tab: "favorites" },
-      { type: "tab", tab: "great_on_deck" },
-      { type: "tab", tab: "great_on_deck" },
-    ]);
+    expect(plan.shelves.map((s) => s.shelf.source)).toEqual(
+      [
+        "all",
+        "installed",
+        "favorites",
+        "great_on_deck",
+        "great_on_deck",
+        "ready_to_play",
+        "great_on_machine",
+        "great_on_frame",
+        "steamos_compatible",
+        "nonsteam",
+        "soundtracks",
+        "controller_friendly",
+        "dualshock",
+        "dualsense",
+      ].map((tab) => ({ type: "tab", tab })),
+    );
+    expect(plan.notes).toEqual([]);
   });
 
   it("are skipped and reported when no shelf source matches them", () => {
     const plan = planned({
-      DesktopApps: { title: "Desktop", position: 0 },
-      Soundtracks: { title: "Music", position: 1 },
-      Collections: { title: "Collections", position: 2 },
-      mystery: { title: "Mystery", position: 3 },
-      ok: custom(4),
+      Collections: { title: "Collections", position: 0 },
+      RemotePlay: { title: "Remote", position: 1 },
+      mystery: { title: "Mystery", position: 2 },
+      ok: custom(3),
     });
-    expect(plan.shelves.map((s) => s.title)).toEqual(["Tab 4"]);
-    expect(plan.notes).toEqual(
-      ["Desktop", "Music", "Collections", "Mystery"].map((title) => ({
-        key: "tab_import_skipped",
-        values: { title },
-      })),
-    );
+    expect(plan.shelves.map((s) => s.title)).toEqual(["Tab 3"]);
+    expect(plan.notes).toEqual([
+      { key: "tab_import_skipped_collections", values: { title: "Collections" } },
+      { key: "tab_import_skipped_remote_play", values: { title: "Remote" } },
+      { key: "tab_import_skipped", values: { title: "Mystery" } },
+    ]);
+  });
+});
+
+const local = (id: string, name: string) => ({
+  filters: [{ type: "local collection", params: { id, name } }],
+});
+
+describe("the plugin's own collections", () => {
+  const usersDict = {
+    "42": {
+      tabs: {
+        couch: custom(0, local("c-1", "Couch")),
+        theirs: custom(1, local("c-9", "Theirs")),
+      },
+      local_collections: {
+        "c-1": { name: "Couch", apps: [620] },
+        "c-2": { name: "Spare", apps: [730] },
+        "c-3": { name: "Spare too", apps: [] },
+      },
+    },
+    "7": { tabs: {}, local_collections: { "c-9": { name: "Theirs", apps: [10] } } },
+  };
+  const file = readTabFile(JSON.stringify({ usersDict })) as ReadFile;
+  const plan = planOf(file.entries.find((e) => e.account === "42") as Entry, file, world());
+
+  it("copy a collection's apps, and leave a shelf off on another account's collection", () => {
+    const [couch, theirs] = plan.shelves;
+    expect(couch?.state).toBe("shown");
+    expect(couch?.notes).toEqual([{ key: "tab_import_local_copy", values: { name: "Couch" } }]);
+    expect(theirs?.state).toBe("off");
+    expect(theirs?.notes).toEqual([
+      { key: "tab_import_local_other", values: { name: "Theirs", account: "7" } },
+      { key: "tab_import_nothing" },
+    ]);
+  });
+
+  it("count the collections no tab uses in the file's lines", () => {
+    expect(plan.notes).toEqual([{ key: "tab_import_local_unused", values: { count: "2" } }]);
   });
 });
 

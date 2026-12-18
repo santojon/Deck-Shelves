@@ -28,5 +28,11 @@
   "tab_import_profiles": "Tabbladprofielen komen niet over",
   "tab_import_shared": "Met anderen gedeelde tabbladen komen niet over",
   "tab_import_flattened": "Platgeslagen groepen komen niet over",
-  "tab_import_tag_adjustments": "Tagaanpassingen komen niet over"
+  "tab_import_tag_adjustments": "Tagaanpassingen komen niet over",
+  "tab_import_local_copy": "De lokale verzameling \"{{name}}\" komt mee als kopie van de games van vandaag",
+  "tab_import_local_missing": "De lokale verzameling \"{{name}}\" staat niet op dit account, dus het filter past bij geen enkele game",
+  "tab_import_local_other": "De lokale verzameling \"{{name}}\" hoort bij account {{account}}, dus het filter past bij geen enkele game",
+  "tab_import_local_unused": "Lokale verzamelingen die geen tabblad gebruikt, komen niet mee ({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\" toont verzamelingen, geen games, en is overgeslagen",
+  "tab_import_skipped_remote_play": "\"{{title}}\" hangt af van het apparaat waarnaar wordt gestreamd en is overgeslagen"
 }

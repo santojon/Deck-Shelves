@@ -28,5 +28,11 @@
   "tab_import_profiles": "Os perfis de separadores não são importados",
   "tab_import_shared": "Os separadores partilhados com outros não são importados",
   "tab_import_flattened": "Os grupos achatados não são importados",
-  "tab_import_tag_adjustments": "Os ajustes de etiquetas não são importados"
+  "tab_import_tag_adjustments": "Os ajustes de etiquetas não são importados",
+  "tab_import_local_copy": "A coleção local \"{{name}}\" vem como uma cópia dos jogos dela de hoje",
+  "tab_import_local_missing": "A coleção local \"{{name}}\" não existe nesta conta, por isso o filtro não corresponde a nenhum jogo",
+  "tab_import_local_other": "A coleção local \"{{name}}\" é da conta {{account}}, por isso o filtro não corresponde a nenhum jogo",
+  "tab_import_local_unused": "Coleções locais que nenhum separador usa não vêm junto ({{count}})",
+  "tab_import_skipped_collections": "\"{{title}}\" lista coleções, não jogos, e foi ignorado",
+  "tab_import_skipped_remote_play": "\"{{title}}\" depende do dispositivo que recebe a transmissão e foi ignorado"
 }

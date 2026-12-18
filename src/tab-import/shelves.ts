@@ -44,6 +44,21 @@ const NATIVE: Readonly<Record<string, string>> = {
   Installed: "installed",
   Favorites: "favorites",
   GreatOnDeck: "great_on_deck",
+  ReadyToPlay: "ready_to_play",
+  GreatOnMachine: "great_on_machine",
+  GreatOnFrame: "great_on_frame",
+  SteamOSCompatible: "steamos_compatible",
+  DesktopApps: "nonsteam",
+  Soundtracks: "soundtracks",
+  Xbox: "controller_friendly",
+  PS4: "dualshock",
+  PS5: "dualsense",
+};
+
+// Why a native tab with no shelf source here was skipped, when there is more to say.
+const SKIPPED: Readonly<Record<string, string>> = {
+  Collections: "tab_import_skipped_collections",
+  RemotePlay: "tab_import_skipped_remote_play",
 };
 
 // The client's games are its own kind of app with the demos, the betas and the shortcuts folded
@@ -147,19 +162,33 @@ function shapeOf(tab: Tab, walk: Walk, skipped: Note[]): Shaped | undefined {
   if (tab.filters) return customSource(tab, walk);
   const native = NATIVE[tab.id];
   if (native) return { source: { type: "tab", tab: native }, nothing: false };
-  skipped.push({ key: "tab_import_skipped", values: { title: tab.title } });
+  skipped.push({ key: SKIPPED[tab.id] ?? "tab_import_skipped", values: { title: tab.title } });
   return undefined;
+}
+
+// The plugin's own collections of the file's other accounts, to say whose a missing one is.
+const othersOf = (entry: Entry, file: ReadFile) =>
+  file.entries
+    .filter((other) => other !== entry)
+    .map((other) => ({ account: other.account ?? "", collections: other.localCollections }));
+
+function unusedNotes(entry: Entry, copied: ReadonlySet<string>): Note[] {
+  const count = entry.localCollections.filter((c) => !copied.has(c.id)).length;
+  return count > 0 ? [{ key: "tab_import_local_unused", values: { count: String(count) } }] : [];
 }
 
 /** The entry's tabs as the shelves an import would create, with the report. */
 export function planOf(entry: Entry, file: ReadFile, world: PlanWorld): Plan {
   const used = new Set(world.taken);
   const skipped: Note[] = [];
+  const copied = new Set<string>();
+  const otherAccounts = othersOf(entry, file);
+  const own = { ...world, localCollections: entry.localCollections, otherAccounts };
   const shelves = ordered(entry.tabs).flatMap((tab) => {
     const notes: Note[] = [];
-    const shaped = shapeOf(tab, { world, notes }, skipped);
+    const shaped = shapeOf(tab, { world: own, notes, copied }, skipped);
     return shaped ? [planned(tab, shaped, notes, freshId(world, used))] : [];
   });
   const uncarried = file.uncarried.map((name) => ({ key: UNCARRIED_NOTES[name] }));
-  return { shelves, notes: [...skipped, ...uncarried] };
+  return { shelves, notes: [...skipped, ...unusedNotes(entry, copied), ...uncarried] };
 }

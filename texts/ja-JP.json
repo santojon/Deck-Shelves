@@ -28,5 +28,11 @@
   "tab_import_profiles": "タブのプロファイルは取り込まれません",
   "tab_import_shared": "他の人と共有したタブは取り込まれません",
   "tab_import_flattened": "フラット化したグループは取り込まれません",
-  "tab_import_tag_adjustments": "タグの調整は取り込まれません"
+  "tab_import_tag_adjustments": "タグの調整は取り込まれません",
+  "tab_import_local_copy": "ローカルコレクション「{{name}}」は今日のゲームのコピーとして取り込まれます",
+  "tab_import_local_missing": "ローカルコレクション「{{name}}」はこのアカウントにないため、そのフィルターに合うゲームはありません",
+  "tab_import_local_other": "ローカルコレクション「{{name}}」はアカウント {{account}} のものなので、そのフィルターに合うゲームはありません",
+  "tab_import_local_unused": "どのタブも使っていないローカルコレクションは取り込まれません（{{count}}）",
+  "tab_import_skipped_collections": "「{{title}}」はゲームではなくコレクションを並べるため、スキップしました",
+  "tab_import_skipped_remote_play": "「{{title}}」はストリーミング先の端末によって変わるため、スキップしました"
 }
