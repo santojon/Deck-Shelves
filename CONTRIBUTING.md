@@ -57,7 +57,9 @@ Git Bash or WSL, and `pnpm run deck:send:win` sends the build from PowerShell.
 
 A release is prepared by the Prepare release workflow: it writes the
 `CHANGELOG.md` section from the commit titles, sets the version and, for a final
-release, moves the `[Unreleased]` entries of `RELEASE_NOTES.md` under it. Its tag
+release, moves the `[Unreleased]` entries of `RELEASE_NOTES.md` under it. Then
+it opens a release pull request, whose merge commit gets the tag, or, with
+`direct`, commits the release on the branch and pushes the tag itself. The tag
 builds the package and publishes the release, whose text comes from
 `RELEASE_NOTES.md`. Don't edit the version in `package.json`, `CHANGELOG.md` or
 the version headers yourself.
