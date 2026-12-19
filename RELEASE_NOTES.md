@@ -24,7 +24,7 @@ release and the announcements. Technical detail is in
 
 - **Sharing a shelf**: Share, in a shelf's menu, gives a short code; Import shared, in the panel and in Data & Backup, adds the shelf on another device. What only makes sense on yours, such as a condition on your friends, stays out.
 
-- **Interface level**: the Light mode and Advanced mode switches are now one choice, Light, Normal or Advanced, and a search hit in another level offers to switch to it.
+- **Interface level**: the Light mode and Advanced mode switches are now one choice of three, Light, Normal or Advanced, picked right in the panel's row, and a search hit in another level offers to switch to it.
 
 - **Data & Backup**: the Backup tab is now Data & Backup. It shows what the data takes, and **Export all data** writes one file with your settings, history and archived Rewinds that any device reads back.
 
