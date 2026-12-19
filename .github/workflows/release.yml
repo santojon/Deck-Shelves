@@ -1,8 +1,9 @@
 name: "Release · Publish"
 
-# A tag vX.Y.Z pushed on the merge commit of a release pull request: the package is built, checked,
-# attested and published as the GitHub release, a pre-release for a beta or a release candidate,
-# then announced.
+# A tag vX.Y.Z pushed on the merge commit of a release pull request. The package job builds and
+# checks with a read-only token; the release job installs nothing, attests the files the package
+# job made and publishes them as the GitHub release, a pre-release for a beta or a release
+# candidate; then the release is announced.
 
 on:
   push:
@@ -19,15 +20,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  package:
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
     outputs:
       version: ${{ steps.version.outputs.version }}
       final: ${{ steps.version.outputs.final }}
+      sums: ${{ steps.sums.outputs.sums }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -55,11 +53,12 @@ jobs:
         run: |
           section=Unreleased
           [ "$FINAL" = "false" ] || section=$VERSION
+          mkdir -p "$RUNNER_TEMP/notes"
           awk -v section="[$section]" '
             /^## / { if (found) exit; found = $2 == section; next }
             found
-          ' RELEASE_NOTES.md > "$RUNNER_TEMP/notes.md"
-          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+          ' RELEASE_NOTES.md > "$RUNNER_TEMP/notes/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes/notes.md"; then
             echo "::error::RELEASE_NOTES.md has nothing under [$section]."
             exit 1
           fi
@@ -79,6 +78,68 @@ jobs:
         env:
           PACKAGE: ${{ steps.package.outputs.package }}
         run: python3 scripts/ci/elf-arch-audit.py "$PACKAGE" --forbid x86_64 --forbid i386
+
+      # The release job publishes only files with these sums.
+      - name: Sum the files
+        id: sums
+        env:
+          FILES: ${{ steps.package.outputs.files }}
+        run: |
+          mapfile -t files <<< "$FILES"
+          {
+            echo "sums<<SUMS"
+            sha256sum "${files[@]}"
+            echo "SUMS"
+          } >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package
+          path: ${{ steps.package.outputs.files }}
+          if-no-files-found: error
+          retention-days: 1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes/notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      # Only the release scripts, which need nothing installed.
+      - name: Checkout the release scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: scripts/ci
+          persist-credentials: false
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package
+          path: ${{ runner.temp }}/package
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: notes
+          path: ${{ runner.temp }}/notes
+
+      - name: Check the files are the ones the package job made
+        working-directory: ${{ runner.temp }}/package
+        env:
+          SUMS: ${{ needs.package.outputs.sums }}
+        run: printf '%s\n' "$SUMS" | sha256sum --check --strict
+
+      - name: Pick the package
+        id: package
+        run: python3 scripts/ci/release_assets.py pick "$RUNNER_TEMP/package" >> "$GITHUB_OUTPUT"
 
       # Keyless provenance for the package and the files beside it; a failure stops the release here.
       - name: Attest build provenance
@@ -103,8 +164,8 @@ jobs:
           token: ${{ github.token }}
           tag_name: ${{ github.ref_name }}
           name: Deck Shelves ${{ github.ref_name }}
-          body_path: ${{ runner.temp }}/notes.md
-          prerelease: ${{ steps.version.outputs.final == 'false' }}
+          body_path: ${{ runner.temp }}/notes/notes.md
+          prerelease: ${{ needs.package.outputs.final == 'false' }}
           draft: true
           files: ${{ steps.package.outputs.files }}
 
