@@ -6,6 +6,12 @@ can select on the Home is in [docs/theming.md](docs/theming.md).
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.0-rc.1] - 2026-12-19
+
+- Use core 0.2.1
+- Build with a read-only token and publish in its own job
+- Describe 3.5.0-rc.1 as the release candidate
+
 ## [3.5.0-beta.2] - 2026-12-18
 
 - Import tab settings files from release 3.2
