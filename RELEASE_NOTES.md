@@ -8,7 +8,7 @@ release and the announcements. Technical detail is in
 
 - **Steam client**: 3.5 runs on the Steam client builds that run their interface as ES modules, under Decky Loader 4. On an earlier client build, keep 3.4.2.
 
-- **A beta**: 3.5.0-beta.1 is a pre-release. The Releases page keeps 3.4.2 as the latest version until 3.5 is stable.
+- **A release candidate**: 3.5.0-rc.1 is a pre-release. The Releases page keeps 3.4.2 as the latest version until 3.5 is stable.
 
 - **Play history with its own controls**: Deck Shelves keeps on the device which games you open, when and for how long, and how you use your shelves, and sends none of it anywhere. Statistics, Suggestions and the Rewind read it, and backups and restore points carry it. It is on by default; Settings → Data & Backup → Privacy and history turns it off, or removes a year or all of it.
 

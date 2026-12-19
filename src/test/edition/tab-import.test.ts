@@ -163,8 +163,11 @@ describe("where the import shows", () => {
     const stop = tabImport(reachOf().reach).follow(core.start);
     await settle();
 
-    expect(core.translations.map(([language]) => language).sort()).toEqual(
-      [...EDITION_LANGUAGES].sort(),
+    // Each language's catalog is its own chunk, so a busy machine may still be loading some.
+    await vi.waitFor(() =>
+      expect(core.translations.map(([language]) => language).sort()).toEqual(
+        [...EDITION_LANGUAGES].sort(),
+      ),
     );
     for (const [language, dict] of core.translations) {
       const catalog = await editionCatalogOf(language);
