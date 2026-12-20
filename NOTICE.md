@@ -16,7 +16,9 @@ not a claim of endorsement or affiliation.
   and toasts. Where the plugin's own way gives nothing, the loader stands in for
   navigation, the focus target and the controller's button table, the class names
   of the client's cards and rows, the client's `createRoot` for the Home's area
-  and the tab sections, and the file picker. All of it goes through one
+  and the tab sections, and the file picker. Its library also lends the rows,
+  buttons, text fields, choice row and section the screens draw where the client
+  has none of them mounted. All of it goes through one
   adapter module (`src/runtime/host/decky.ts`).
   *Used throughout.*
 

@@ -117,6 +117,13 @@ describe("the edition's bindings", () => {
     expect(shown).toHaveBeenCalledTimes(1);
   });
 
+  it("give the UI library the client's look to follow", () => {
+    const bound = bindings(fakeLoader({ library }).loader, quietLog, client());
+    const components = bound.ports.ui?.components as { clientLook?: { read(): unknown } };
+    expect(components.clientLook?.read()).toEqual({});
+    bound.stop();
+  });
+
   it("are written for the major of the ports the core has", () => {
     expect(PORTS_VERSION.split(".")[0]).toBe(CORE_PORTS.split(".")[0]);
   });

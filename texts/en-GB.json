@@ -34,5 +34,18 @@
   "tab_import_local_other": "The local collection \"{{name}}\" belongs to account {{account}}, so its filter matches no game",
   "tab_import_local_unused": "Local collections no tab uses do not come over ({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\" lists collections, not games, and was skipped",
-  "tab_import_skipped_remote_play": "\"{{title}}\" depends on the device a game streams to and was skipped"
+  "tab_import_skipped_remote_play": "\"{{title}}\" depends on the device a game streams to and was skipped",
+  "update_failed": "Download failed. Nothing was saved.",
+  "update_failed_address": "The download's address isn't one of Deck Shelves' releases. Nothing was saved.",
+  "update_failed_disk": "The file couldn't be written. Nothing was saved.",
+  "update_failed_folder": "There's no Downloads or Desktop folder to save to. Nothing was saved.",
+  "update_failed_installed": "The installed version couldn't be read. Nothing was saved.",
+  "update_failed_network": "The package couldn't be fetched from GitHub. Nothing was saved.",
+  "update_failed_pre_release": "This is a pre-release, and pre-releases are turned off. Nothing was saved.",
+  "update_failed_size": "The package is larger than any Deck Shelves release. Nothing was saved.",
+  "update_failed_time": "The download took too long. Nothing was saved.",
+  "update_failed_unanswered": "The download didn't answer in time. Check Downloads before trying again.",
+  "update_failed_version": "This version isn't newer than the installed one. Nothing was saved.",
+  "update_latest": "Already on the latest version.",
+  "update_no_answer": "No answer from GitHub. Try again later."
 }

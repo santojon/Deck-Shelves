@@ -7,6 +7,7 @@ import { editionUpdates } from "../../updates";
 import { answerOf, releaseChecks, type UpdateAnswer } from "../../updates/check";
 import { updateDownload } from "../../updates/download";
 import { isNewer, newestOf, releaseOf } from "../../updates/release";
+import { placeTexts } from "../../places/texts";
 import { quietLog } from "./fake-loader";
 
 const REPO = "https://github.com/santojon/Deck-Shelves";
@@ -410,7 +411,7 @@ describe("the updates page", () => {
         return call(method, args);
       },
       tell: (kind, body) => void told.push([kind, body]),
-      texts: () => translator("en-US"),
+      texts: placeTexts(undefined).current,
       browse: (address) => void opened.push(address),
       releases: `${REPO}/releases`,
       log: quietLog,
@@ -445,29 +446,62 @@ describe("the updates page", () => {
     expect(d.opened).toEqual([]);
   });
 
-  it("opens the release's page when the download fails", async () => {
-    for (const call of [() => ({ ok: false, error: "version_not_newer" }), () => Promise.reject(new Error("timed-out")), () => undefined]) {
+  it("says why a download failed in a sentence of its own, and opens nothing", async () => {
+    const cases: [() => unknown, string][] = [
+      [() => ({ ok: false, error: "version_not_newer" }), "This version isn't newer than the installed one. Nothing was saved."],
+      [() => ({ ok: false, error: "version_unknown" }), "The installed version couldn't be read. Nothing was saved."],
+      [() => ({ ok: false, error: "pre_release_off" }), "This is a pre-release, and pre-releases are turned off. Nothing was saved."],
+      [() => ({ ok: false, error: "bad filename" }), "The download's address isn't one of Deck Shelves' releases. Nothing was saved."],
+      [() => ({ ok: false, error: "no download folder" }), "There's no Downloads or Desktop folder to save to. Nothing was saved."],
+      [() => ({ ok: false, error: "download exceeds the size cap" }), "The package is larger than any Deck Shelves release. Nothing was saved."],
+      [() => ({ ok: false, error: "timed-out" }), "The download took too long. Nothing was saved."],
+      [() => ({ ok: false, error: "offline" }), "The package couldn't be fetched from GitHub. Nothing was saved."],
+      [() => ({ ok: false, error: "not_saved" }), "The file couldn't be written. Nothing was saved."],
+      [() => ({ ok: false, error: "something else" }), "Download failed. Nothing was saved."],
+      [() => Promise.reject(new Error("no answer")), "The download didn't answer in time. Check Downloads before trying again."],
+      [() => undefined, "The download didn't answer in time. Check Downloads before trying again."],
+    ];
+    for (const [call, sentence] of cases) {
       const d = download(call);
       await d.run(found());
-      expect(d.told.at(-1)).toEqual(["error", "Download failed — opening the release page instead."]);
-      expect(d.opened).toEqual([`${REPO}/releases/tag/v3.5.0`]);
+      expect(d.told.at(-1)).toEqual(["error", sentence]);
+      expect(d.opened).toEqual([]);
     }
   });
 
-  it("opens a page instead where there is no update or no package", async () => {
+  it("opens the release's page only for a release with no package", async () => {
     const d = download();
-    await d.run(undefined);
-    await d.run(found({ hasUpdate: false }));
     await d.run(found({ assetUrl: null }));
     expect(d.calls).toEqual([]);
-    expect(d.opened).toEqual([`${REPO}/releases`, `${REPO}/releases/tag/v3.5.0`, `${REPO}/releases/tag/v3.5.0`]);
+    expect(d.opened).toEqual([`${REPO}/releases/tag/v3.5.0`]);
+  });
+
+  it("says when there is no newer version, or no answer, and fetches nothing", async () => {
+    const d = download();
+    await d.run(found({ hasUpdate: false }));
+    await d.run(undefined);
+    await d.run(found({ hasUpdate: false }), async () => undefined);
+    expect(d.told).toEqual([
+      ["success", "Already on the latest version."],
+      ["error", "No answer from GitHub. Try again later."],
+      ["error", "No answer from GitHub. Try again later."],
+    ]);
+    expect([d.calls, d.opened]).toEqual([[], []]);
   });
 
   it("opens only a page under the releases', whatever the answer names", async () => {
-    const d = download(() => ({ ok: false, error: "failed" }));
-    await d.run(found({ releaseUrl: "https://example.com/releases/tag/v3.5.0" }));
+    const d = download();
+    await d.run(found({ assetUrl: null, releaseUrl: "https://example.com/releases/tag/v3.5.0" }));
     await d.run(found({ assetUrl: null, releaseUrl: `${REPO}/releases-elsewhere` }));
     expect(d.opened).toEqual([`${REPO}/releases`, `${REPO}/releases`]);
+  });
+
+  it("takes a fresh answer where the one at hand offers nothing to download", async () => {
+    const d = download();
+    await d.run(undefined, async () => found());
+    await d.run(found({ hasUpdate: false }), async () => found());
+    expect(d.calls).toHaveLength(2);
+    expect(d.opened).toEqual([]);
   });
 
   it("does nothing on a second press while a download runs", async () => {
@@ -495,6 +529,18 @@ describe("the updates page", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(run.calls).toHaveLength(2);
     expect(run.toasts).toHaveLength(2);
+    run.stop();
+  });
+
+  it("checks on a press the core heard no answer for, and downloads what it finds", async () => {
+    const run = started({ settings: { updateNotifyEnabled: false }, call: () => ({ ok: true, path: "/a.zip" }) });
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(run.asked).toEqual([]);
+    run.updates.ports.hostPage?.open("updates");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(run.asked.map((one) => one.address)).toEqual([LATEST]);
+    expect(run.calls).toEqual([{ method: "download_release", args: expect.objectContaining({ sha256: DIGEST }) }]);
+    expect(run.opened).toEqual([]);
     run.stop();
   });
 });

@@ -8,7 +8,7 @@ release and the announcements. Technical detail is in
 
 - **Steam client**: 3.5 runs on the Steam client builds that run their interface as ES modules, under Decky Loader 4. On an earlier client build, keep 3.4.2.
 
-- **A release candidate**: 3.5.0-rc.1 is a pre-release. The Releases page keeps 3.4.2 as the latest version until 3.5 is stable.
+- **A release candidate**: 3.5.0-rc.2 is a pre-release. The Releases page keeps 3.4.2 as the latest version until 3.5 is stable.
 
 - **Play history with its own controls**: Deck Shelves keeps on the device which games you open, when and for how long, and how you use your shelves, and sends none of it anywhere. Statistics, Suggestions and the Rewind read it, and backups and restore points carry it. It is on by default; Settings → Data & Backup → Privacy and history turns it off, or removes a year or all of it.
 
@@ -47,7 +47,7 @@ release and the announcements. Technical detail is in
 - **Deck Shelves' own Quick Access tab**: with its option on, in Experimental, the tab sits in the block of plugin tabs after Performance, below QuickLayer's tab when both are installed, and a tab another plugin already keeps right after Performance stays where it is. Steam still knows it as the tab it knew in 3.4, so the menu opens on it again when you left it there.
 - **The own Quick Access tab without a restart**: turning its option on or off shows or removes the tab right away, and Steam no longer asks to restart.
 
-- **Update downloads**: Download fetches only a release newer than the one installed, a pre-release only with the pre-release option on, and opens only Deck Shelves' own release pages; pressing it again while a download runs does nothing, and a download that takes longer than 45 seconds stops and says it failed. The package goes to your Downloads folder, or to Desktop without one. A file already there with the package's name is kept: the new package is saved next to it as `deck-shelves-v<version>-2.zip`, and the toast says where. At start, update checks stop retrying while update notices are off.
+- **Update downloads**: Download fetches only a release newer than the one installed, a pre-release only with the pre-release option on, and opens only Deck Shelves' own release pages; pressing it again while a download runs does nothing, and a download that takes longer than 45 seconds stops. A download that fails says why in its notice and saves nothing; the release page opens only for a release without a package. Pressed with no newer release, or with no answer from GitHub, it says so. The package goes to your Downloads folder, or to Desktop without one. A file already there with the package's name is kept: the new package is saved next to it as `deck-shelves-v<version>-2.zip`, and the toast says where. At start, update checks stop retrying while update notices are off.
 
 - **Your wishlist through your Steam session**: Deck Shelves reads your wishlist from the Steam store's record of your account, with the session the Steam client already has. Only when that gives no list does it ask Steam's Web API, with your account's ID and, for a private wishlist, your session's token, as before; that read gives up after 15 seconds.
 
@@ -62,6 +62,8 @@ release and the announcements. Technical detail is in
 - **Releases you can check**: each release's ZIP comes with a list of every file in it and where it comes from, a list of the libraries it includes with their licenses, and SHA-256 sums, and a release is published only after its build provenance checks out (`gh attestation verify <file> --repo santojon/Deck-Shelves`). Diagnostics also shows the core the backend runs, and says so when the plugin and its backend come from different builds.
 
 - **"Force CSS Loader themes" is gone**: your CSS Loader themes reach every shelf on their own, so the Experimental section no longer has the switch.
+
+- **Steam's own controls again**: the switches, sliders, buttons, fields, dropdowns and sections of the panel, the settings and the dialogs are Steam's own again, as in 3.4.2, so they follow the active theme. What Deck Shelves draws itself takes Steam's colours, corners, font and focus look, and a theme change reaches it at once.
 
 - **Copied diagnostics in English**: the lines about Steam, the theme and other plugins in the text Diagnostics copies are in English, as in bug reports.
 

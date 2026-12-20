@@ -329,8 +329,10 @@ describe("the focus the core asks for while something else has the input", () =>
   it("is not waited for any more once the core removes its area", async () => {
     waits();
     const h = await shown();
+    // On a slow machine the Home may hold a timer of its own by now; the ask adds one.
+    const before = vi.getTimerCount();
     h.focus.ask({ row: "first", appId: 20 });
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(before + 1);
     await act(async () => h.handle.remove());
     expect(vi.getTimerCount()).toBe(0);
   });

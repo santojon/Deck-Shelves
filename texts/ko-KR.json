@@ -34,5 +34,18 @@
   "tab_import_local_other": "로컬 컬렉션 \"{{name}}\"은(는) {{account}} 계정의 것이라 필터와 맞는 게임이 없습니다",
   "tab_import_local_unused": "어떤 탭도 쓰지 않는 로컬 컬렉션은 가져오지 않습니다({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\"은(는) 게임이 아니라 컬렉션을 보여 주므로 건너뛰었습니다",
-  "tab_import_skipped_remote_play": "\"{{title}}\"은(는) 스트리밍을 받는 기기에 따라 달라지므로 건너뛰었습니다"
+  "tab_import_skipped_remote_play": "\"{{title}}\"은(는) 스트리밍을 받는 기기에 따라 달라지므로 건너뛰었습니다",
+  "update_failed": "다운로드 실패. 아무것도 저장되지 않았습니다.",
+  "update_failed_address": "다운로드 주소가 Deck Shelves 릴리스가 아닙니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_disk": "파일을 쓸 수 없습니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_folder": "저장할 다운로드 또는 바탕 화면 폴더가 없습니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_installed": "설치된 버전을 읽을 수 없습니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_network": "GitHub에서 패키지를 가져올 수 없습니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_pre_release": "사전 릴리스인데 사전 릴리스가 꺼져 있습니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_size": "패키지가 어떤 Deck Shelves 릴리스보다도 큽니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_time": "다운로드가 너무 오래 걸렸습니다. 아무것도 저장되지 않았습니다.",
+  "update_failed_unanswered": "다운로드가 제시간에 응답하지 않았습니다. 다시 시도하기 전에 다운로드 폴더를 확인하세요.",
+  "update_failed_version": "이 버전은 설치된 버전보다 새롭지 않습니다. 아무것도 저장되지 않았습니다.",
+  "update_latest": "이미 최신 버전입니다.",
+  "update_no_answer": "GitHub에서 응답이 없습니다. 나중에 다시 시도하세요."
 }

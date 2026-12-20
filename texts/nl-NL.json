@@ -34,5 +34,18 @@
   "tab_import_local_other": "De lokale verzameling \"{{name}}\" hoort bij account {{account}}, dus het filter past bij geen enkele game",
   "tab_import_local_unused": "Lokale verzamelingen die geen tabblad gebruikt, komen niet mee ({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\" toont verzamelingen, geen games, en is overgeslagen",
-  "tab_import_skipped_remote_play": "\"{{title}}\" hangt af van het apparaat waarnaar wordt gestreamd en is overgeslagen"
+  "tab_import_skipped_remote_play": "\"{{title}}\" hangt af van het apparaat waarnaar wordt gestreamd en is overgeslagen",
+  "update_failed": "Downloaden mislukt. Er is niets opgeslagen.",
+  "update_failed_address": "Het adres van de download hoort bij geen release van Deck Shelves. Er is niets opgeslagen.",
+  "update_failed_disk": "Het bestand kon niet worden geschreven. Er is niets opgeslagen.",
+  "update_failed_folder": "Er is geen map Downloads of Bureaublad om in op te slaan. Er is niets opgeslagen.",
+  "update_failed_installed": "De geïnstalleerde versie kon niet worden gelezen. Er is niets opgeslagen.",
+  "update_failed_network": "Het pakket kon niet van GitHub worden opgehaald. Er is niets opgeslagen.",
+  "update_failed_pre_release": "Dit is een pre-release en pre-releases staan uit. Er is niets opgeslagen.",
+  "update_failed_size": "Het pakket is groter dan elke release van Deck Shelves. Er is niets opgeslagen.",
+  "update_failed_time": "Het downloaden duurde te lang. Er is niets opgeslagen.",
+  "update_failed_unanswered": "De download antwoordde niet op tijd. Kijk in Downloads voordat je het opnieuw probeert.",
+  "update_failed_version": "Deze versie is niet nieuwer dan de geïnstalleerde. Er is niets opgeslagen.",
+  "update_latest": "Je hebt al de nieuwste versie.",
+  "update_no_answer": "Geen antwoord van GitHub. Probeer het later opnieuw."
 }

@@ -34,5 +34,18 @@
   "tab_import_local_other": "La colección local \"{{name}}\" es de la cuenta {{account}}, así que su filtro no coincide con ningún juego",
   "tab_import_local_unused": "Las colecciones locales que ninguna pestaña usa no se traen ({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\" lista colecciones, no juegos, y se omitió",
-  "tab_import_skipped_remote_play": "\"{{title}}\" depende del dispositivo que recibe la transmisión y se omitió"
+  "tab_import_skipped_remote_play": "\"{{title}}\" depende del dispositivo que recibe la transmisión y se omitió",
+  "update_failed": "Error al descargar. No se guardó nada.",
+  "update_failed_address": "La dirección de la descarga no es de ninguna versión de Deck Shelves. No se guardó nada.",
+  "update_failed_disk": "No se pudo escribir el archivo. No se guardó nada.",
+  "update_failed_folder": "No hay carpeta de Descargas ni de Escritorio para guardar. No se guardó nada.",
+  "update_failed_installed": "No se pudo leer la versión instalada. No se guardó nada.",
+  "update_failed_network": "No se pudo obtener el paquete de GitHub. No se guardó nada.",
+  "update_failed_pre_release": "Es una versión preliminar y las versiones preliminares están desactivadas. No se guardó nada.",
+  "update_failed_size": "El paquete es más grande que cualquier versión de Deck Shelves. No se guardó nada.",
+  "update_failed_time": "La descarga tardó demasiado. No se guardó nada.",
+  "update_failed_unanswered": "La descarga no respondió a tiempo. Revisa Descargas antes de volver a intentarlo.",
+  "update_failed_version": "Esta versión no es más reciente que la instalada. No se guardó nada.",
+  "update_latest": "Ya tienes la versión más reciente.",
+  "update_no_answer": "GitHub no respondió. Inténtalo de nuevo más tarde."
 }

@@ -18,6 +18,15 @@ type Scope = Host & { [INSTANCES]?: { decky?: Entry } };
 const published = (scope: object): unknown[] =>
   ((Reflect.get(scope, COPIES) ?? []) as { state: unknown }[]).map((entry) => entry.state);
 
+const TRIGGERS = "Enable trigger-based switching";
+const CLOSED = '.sh-collapsible__header[aria-expanded="false"]';
+const INSTALLED = {
+  id: "installed",
+  title: "Installed",
+  enabled: true,
+  source: { type: "filter", filter: { condition: { filter: "installed" } } },
+};
+
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
 
 beforeEach(() => {
@@ -64,6 +73,27 @@ describe("the plugin's entry", () => {
     await act(async () => enable?.click());
     await settle();
     expect(fake.written()).toMatchObject({ enabled: true });
+
+    await act(async () => root.unmount());
+    plugin.onDismount();
+    await settle();
+  });
+
+  it("draws the triggers' switch as its own row, beside the loader's switches", async () => {
+    const ToggleField = (props: { label: string }) =>
+      createElement("div", { "data-lent-switch": "" }, props.label);
+    const settings = { enabled: true, advancedModeEnabled: true, shelves: [INSTALLED] };
+    const fake = fakeLoader({ settings, library: { ToggleField } });
+    const plugin = startEdition(fake.loader, {});
+    const { container, root } = await drawn(plugin);
+    for (const header of container.querySelectorAll<HTMLElement>(CLOSED)) {
+      await act(async () => header.click());
+    }
+    const lent = Array.from(container.querySelectorAll("[data-lent-switch]"), (r) => r.textContent);
+    expect(lent).toContain("Enable shelves on Home");
+    expect(lent).not.toContain(TRIGGERS);
+    const own = Array.from(container.querySelectorAll('[role="switch"] .sh-row__label'));
+    expect(own.map((label) => label.textContent)).toContain(TRIGGERS);
 
     await act(async () => root.unmount());
     plugin.onDismount();

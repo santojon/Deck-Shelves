@@ -34,5 +34,18 @@
   "tab_import_local_other": "ローカルコレクション「{{name}}」はアカウント {{account}} のものなので、そのフィルターに合うゲームはありません",
   "tab_import_local_unused": "どのタブも使っていないローカルコレクションは取り込まれません（{{count}}）",
   "tab_import_skipped_collections": "「{{title}}」はゲームではなくコレクションを並べるため、スキップしました",
-  "tab_import_skipped_remote_play": "「{{title}}」はストリーミング先の端末によって変わるため、スキップしました"
+  "tab_import_skipped_remote_play": "「{{title}}」はストリーミング先の端末によって変わるため、スキップしました",
+  "update_failed": "ダウンロードに失敗しました。何も保存されていません。",
+  "update_failed_address": "ダウンロード先が Deck Shelves のリリースではありません。何も保存されていません。",
+  "update_failed_disk": "ファイルを書き込めませんでした。何も保存されていません。",
+  "update_failed_folder": "保存先のダウンロードまたはデスクトップのフォルダーがありません。何も保存されていません。",
+  "update_failed_installed": "インストール済みのバージョンを読み取れませんでした。何も保存されていません。",
+  "update_failed_network": "GitHub からパッケージを取得できませんでした。何も保存されていません。",
+  "update_failed_pre_release": "プレリリースですが、プレリリースはオフになっています。何も保存されていません。",
+  "update_failed_size": "パッケージが Deck Shelves のどのリリースよりも大きいです。何も保存されていません。",
+  "update_failed_time": "ダウンロードに時間がかかりすぎました。何も保存されていません。",
+  "update_failed_unanswered": "ダウンロードが時間内に応答しませんでした。再試行する前にダウンロードフォルダーを確認してください。",
+  "update_failed_version": "このバージョンはインストール済みのものより新しくありません。何も保存されていません。",
+  "update_latest": "すでに最新バージョンです。",
+  "update_no_answer": "GitHub から応答がありません。しばらくしてからもう一度お試しください。"
 }

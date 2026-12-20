@@ -134,12 +134,27 @@ function heardToggle(s: State): () => void {
   return stop ?? (() => {});
 }
 
-// The updates page runs the download, and a page's opening checks first.
-function portsWith(s: State, open: (answer: UpdateAnswer | undefined) => Promise<void>): CoreBindings {
+type Download = (
+  answer: UpdateAnswer | undefined,
+  fresh: () => Promise<UpdateAnswer | undefined>,
+) => Promise<void>;
+
+// A check made for the press itself, whatever the notices' switch says: the core hears what it
+// found, and the download takes it.
+async function pressed(s: State): Promise<UpdateAnswer | undefined> {
+  const { answer, reached } = await check(s);
+  if (reached) tell(s, answer, false);
+  return reached ? answer : undefined;
+}
+
+// The updates page runs the download for the answer the core heard, else for a check made then;
+// a page's opening checks first.
+function portsWith(s: State, open: Download): CoreBindings {
   const { hostPage, pages } = s.reach.ports;
   const updatesPage: HostPagePort | undefined = hostPage && {
     ...hostPage,
-    open: (page) => (page === "updates" ? void open(s.told) : hostPage.open(page)),
+    open: (page) =>
+      page === "updates" ? void open(s.told, () => pressed(s)) : hostPage.open(page),
   };
   const checkedPages: PagesPort | undefined = pages && {
     ...pages,

@@ -473,4 +473,23 @@ def test_the_download_says_why_it_gave_up(tmp_path, monkeypatch):
         answer = asyncio.run(edition_methods._saved(_release("v9.9.9"), NAME, _sha(b"PKzip")))
     finally:
         lookup.released.set()
-    assert answer == {"ok": False, "error": "<urlopen error name lookup past the time limit>"}
+    assert answer == {"ok": False, "error": "timed-out"}
+
+
+@pytest.mark.parametrize("error, code", [
+    (ValueError("download exceeds the size cap"), "download exceeds the size cap"),
+    (edition_methods.DigestError("digest_mismatch"), "digest_mismatch"),
+    (urllib.error.URLError(TimeoutError("past")), "timed-out"),
+    (urllib.error.URLError(ConnectionRefusedError()), "offline"),
+    (urllib.error.HTTPError(ASSET, 404, "Not Found", {}, None), "network"),
+    (http.client.RemoteDisconnected("closed"), "offline"),
+    (PermissionError("read-only"), "not_saved"),
+    (RuntimeError("other"), "failed"),
+])
+def test_a_download_that_saved_nothing_answers_a_code_for_its_cause(tmp_path, monkeypatch, error, code):
+    def fails(*_):
+        raise error
+    monkeypatch.setattr(edition_methods, "_download_folder", lambda: str(tmp_path))
+    monkeypatch.setattr(edition_methods, "_download_to", fails)
+    answer = asyncio.run(edition_methods._saved(_release("v9.9.9"), NAME, _sha(b"PKzip")))
+    assert answer == {"ok": False, "error": code}

@@ -34,5 +34,18 @@
   "tab_import_local_other": "A coleção local \"{{name}}\" é da conta {{account}}, então o filtro não corresponde a nenhum jogo",
   "tab_import_local_unused": "Coleções locais que nenhuma aba usa não vêm junto ({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\" lista coleções, não jogos, e foi ignorada",
-  "tab_import_skipped_remote_play": "\"{{title}}\" depende do aparelho que recebe a transmissão e foi ignorada"
+  "tab_import_skipped_remote_play": "\"{{title}}\" depende do aparelho que recebe a transmissão e foi ignorada",
+  "update_failed": "Falha no download. Nada foi salvo.",
+  "update_failed_address": "O endereço do download não é de uma versão do Deck Shelves. Nada foi salvo.",
+  "update_failed_disk": "Não foi possível gravar o arquivo. Nada foi salvo.",
+  "update_failed_folder": "Não há pasta Downloads nem Área de Trabalho para salvar. Nada foi salvo.",
+  "update_failed_installed": "Não foi possível ler a versão instalada. Nada foi salvo.",
+  "update_failed_network": "Não foi possível baixar o pacote do GitHub. Nada foi salvo.",
+  "update_failed_pre_release": "Esta é uma versão prévia, e as versões prévias estão desligadas. Nada foi salvo.",
+  "update_failed_size": "O pacote é maior que qualquer versão do Deck Shelves. Nada foi salvo.",
+  "update_failed_time": "O download demorou demais. Nada foi salvo.",
+  "update_failed_unanswered": "O download não respondeu a tempo. Confira a pasta Downloads antes de tentar de novo.",
+  "update_failed_version": "Esta versão não é mais nova que a instalada. Nada foi salvo.",
+  "update_latest": "Você já está na versão mais recente.",
+  "update_no_answer": "Sem resposta do GitHub. Tente de novo mais tarde."
 }

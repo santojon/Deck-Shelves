@@ -47,3 +47,10 @@ page of the client. The client's heading colour and page background reach the
 rows, the theme's corner reaches the panel, the dialogs and the cards, and the
 fill and letters a theme gives the client's toggles reach the new badge. The
 grey of uninstalled games stays off the store's games outside the library.
+
+## The panel, the settings and the dialogs
+
+Their switches, sliders, buttons, fields, dropdown rows and sections are the
+client's own, so a theme that styles the client's controls styles them too.
+What the plugin draws itself takes the client's colours, corners, font and focus
+look, and follows a theme change at once.
