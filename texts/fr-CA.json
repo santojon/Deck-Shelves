@@ -34,5 +34,18 @@
   "tab_import_local_other": "La collection locale « {{name}} » appartient au compte {{account}}, son filtre ne correspond donc à aucun jeu",
   "tab_import_local_unused": "Les collections locales qu'aucun onglet n'utilise ne sont pas reprises ({{count}})",
   "tab_import_skipped_collections": "« {{title}} » liste des collections, pas des jeux, et a été ignoré",
-  "tab_import_skipped_remote_play": "« {{title}} » dépend de l'appareil qui reçoit le streaming et a été ignoré"
+  "tab_import_skipped_remote_play": "« {{title}} » dépend de l'appareil qui reçoit le streaming et a été ignoré",
+  "update_failed": "Échec du téléchargement. Rien n’a été enregistré.",
+  "update_failed_address": "L’adresse du téléchargement n’est pas celle d’une version de Deck Shelves. Rien n’a été enregistré.",
+  "update_failed_disk": "Le fichier n’a pas pu être écrit. Rien n’a été enregistré.",
+  "update_failed_folder": "Aucun dossier Téléchargements ou Bureau où enregistrer. Rien n’a été enregistré.",
+  "update_failed_installed": "La version installée n’a pas pu être lue. Rien n’a été enregistré.",
+  "update_failed_network": "Le paquet n’a pas pu être récupéré sur GitHub. Rien n’a été enregistré.",
+  "update_failed_pre_release": "C’est une préversion, et les préversions sont désactivées. Rien n’a été enregistré.",
+  "update_failed_size": "Le paquet est plus gros que toute version de Deck Shelves. Rien n’a été enregistré.",
+  "update_failed_time": "Le téléchargement a pris trop de temps. Rien n’a été enregistré.",
+  "update_failed_unanswered": "Le téléchargement n’a pas répondu à temps. Vérifiez Téléchargements avant de réessayer.",
+  "update_failed_version": "Cette version n’est pas plus récente que celle installée. Rien n’a été enregistré.",
+  "update_latest": "Vous avez déjà la dernière version.",
+  "update_no_answer": "Aucune réponse de GitHub. Réessayez plus tard."
 }

@@ -34,5 +34,18 @@
   "tab_import_local_other": "本地收藏夹“{{name}}”属于账户 {{account}}，因此其筛选不匹配任何游戏",
   "tab_import_local_unused": "没有标签页使用的本地收藏夹不会导入（{{count}}）",
   "tab_import_skipped_collections": "“{{title}}”列出的是收藏夹而不是游戏，已跳过",
-  "tab_import_skipped_remote_play": "“{{title}}”取决于接收串流的设备，已跳过"
+  "tab_import_skipped_remote_play": "“{{title}}”取决于接收串流的设备，已跳过",
+  "update_failed": "下载失败，未保存任何内容。",
+  "update_failed_address": "下载地址不是 Deck Shelves 的发行版本，未保存任何内容。",
+  "update_failed_disk": "无法写入文件，未保存任何内容。",
+  "update_failed_folder": "没有可保存到的“下载”或“桌面”文件夹，未保存任何内容。",
+  "update_failed_installed": "无法读取已安装的版本，未保存任何内容。",
+  "update_failed_network": "无法从 GitHub 获取安装包，未保存任何内容。",
+  "update_failed_pre_release": "这是预发布版本，而预发布版本已关闭，未保存任何内容。",
+  "update_failed_size": "安装包比任何 Deck Shelves 发行版本都大，未保存任何内容。",
+  "update_failed_time": "下载耗时过长，未保存任何内容。",
+  "update_failed_unanswered": "下载未及时响应。重试前请先查看“下载”文件夹。",
+  "update_failed_version": "此版本并不比已安装的版本新，未保存任何内容。",
+  "update_latest": "已是最新版本。",
+  "update_no_answer": "GitHub 没有响应，请稍后再试。"
 }

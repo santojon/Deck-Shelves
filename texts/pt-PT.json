@@ -34,5 +34,18 @@
   "tab_import_local_other": "A coleção local \"{{name}}\" é da conta {{account}}, por isso o filtro não corresponde a nenhum jogo",
   "tab_import_local_unused": "Coleções locais que nenhum separador usa não vêm junto ({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\" lista coleções, não jogos, e foi ignorado",
-  "tab_import_skipped_remote_play": "\"{{title}}\" depende do dispositivo que recebe a transmissão e foi ignorado"
+  "tab_import_skipped_remote_play": "\"{{title}}\" depende do dispositivo que recebe a transmissão e foi ignorado",
+  "update_failed": "Falha na transferência. Nada foi guardado.",
+  "update_failed_address": "O endereço da transferência não é de uma versão do Deck Shelves. Nada foi guardado.",
+  "update_failed_disk": "Não foi possível escrever o ficheiro. Nada foi guardado.",
+  "update_failed_folder": "Não há pasta Transferências nem Ambiente de trabalho onde guardar. Nada foi guardado.",
+  "update_failed_installed": "Não foi possível ler a versão instalada. Nada foi guardado.",
+  "update_failed_network": "Não foi possível obter o pacote do GitHub. Nada foi guardado.",
+  "update_failed_pre_release": "Esta é uma versão prévia, e as versões prévias estão desligadas. Nada foi guardado.",
+  "update_failed_size": "O pacote é maior do que qualquer versão do Deck Shelves. Nada foi guardado.",
+  "update_failed_time": "A transferência demorou demasiado. Nada foi guardado.",
+  "update_failed_unanswered": "A transferência não respondeu a tempo. Verifique a pasta Transferências antes de tentar novamente.",
+  "update_failed_version": "Esta versão não é mais recente do que a instalada. Nada foi guardado.",
+  "update_latest": "Já tem a versão mais recente.",
+  "update_no_answer": "Sem resposta do GitHub. Tente novamente mais tarde."
 }

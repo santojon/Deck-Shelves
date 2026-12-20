@@ -34,5 +34,18 @@
   "tab_import_local_other": "Lokalna kolekcja „{{name}}” należy do konta {{account}}, więc jej filtr nie pasuje do żadnej gry",
   "tab_import_local_unused": "Lokalne kolekcje, których nie używa żadna karta, nie są przenoszone ({{count}})",
   "tab_import_skipped_collections": "„{{title}}” pokazuje kolekcje, a nie gry, i została pominięta",
-  "tab_import_skipped_remote_play": "„{{title}}” zależy od urządzenia, na które idzie strumień, i została pominięta"
+  "tab_import_skipped_remote_play": "„{{title}}” zależy od urządzenia, na które idzie strumień, i została pominięta",
+  "update_failed": "Pobieranie nie powiodło się. Nic nie zapisano.",
+  "update_failed_address": "Adres pobierania nie należy do żadnego wydania Deck Shelves. Nic nie zapisano.",
+  "update_failed_disk": "Nie udało się zapisać pliku. Nic nie zapisano.",
+  "update_failed_folder": "Brak folderu Pobrane lub Pulpit do zapisu. Nic nie zapisano.",
+  "update_failed_installed": "Nie udało się odczytać zainstalowanej wersji. Nic nie zapisano.",
+  "update_failed_network": "Nie udało się pobrać pakietu z GitHuba. Nic nie zapisano.",
+  "update_failed_pre_release": "To wersja przedpremierowa, a wersje przedpremierowe są wyłączone. Nic nie zapisano.",
+  "update_failed_size": "Pakiet jest większy niż każde wydanie Deck Shelves. Nic nie zapisano.",
+  "update_failed_time": "Pobieranie trwało zbyt długo. Nic nie zapisano.",
+  "update_failed_unanswered": "Pobieranie nie odpowiedziało na czas. Sprawdź folder Pobrane, zanim spróbujesz ponownie.",
+  "update_failed_version": "Ta wersja nie jest nowsza od zainstalowanej. Nic nie zapisano.",
+  "update_latest": "Masz już najnowszą wersję.",
+  "update_no_answer": "Brak odpowiedzi z GitHuba. Spróbuj ponownie później."
 }

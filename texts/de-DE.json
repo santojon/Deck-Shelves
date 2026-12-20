@@ -34,5 +34,18 @@
   "tab_import_local_other": "Die lokale Sammlung „{{name}}“ gehört zu Konto {{account}}, daher passt ihr Filter zu keinem Spiel",
   "tab_import_local_unused": "Lokale Sammlungen, die kein Tab nutzt, werden nicht übernommen ({{count}})",
   "tab_import_skipped_collections": "„{{title}}“ listet Sammlungen, keine Spiele, und wurde übersprungen",
-  "tab_import_skipped_remote_play": "„{{title}}“ hängt vom Gerät ab, auf das gestreamt wird, und wurde übersprungen"
+  "tab_import_skipped_remote_play": "„{{title}}“ hängt vom Gerät ab, auf das gestreamt wird, und wurde übersprungen",
+  "update_failed": "Download fehlgeschlagen. Nichts wurde gespeichert.",
+  "update_failed_address": "Die Adresse des Downloads gehört zu keinem Release von Deck Shelves. Nichts wurde gespeichert.",
+  "update_failed_disk": "Die Datei konnte nicht geschrieben werden. Nichts wurde gespeichert.",
+  "update_failed_folder": "Es gibt keinen Ordner „Downloads“ oder „Desktop“ zum Speichern. Nichts wurde gespeichert.",
+  "update_failed_installed": "Die installierte Version konnte nicht gelesen werden. Nichts wurde gespeichert.",
+  "update_failed_network": "Das Paket konnte nicht von GitHub geladen werden. Nichts wurde gespeichert.",
+  "update_failed_pre_release": "Das ist eine Vorabversion, und Vorabversionen sind ausgeschaltet. Nichts wurde gespeichert.",
+  "update_failed_size": "Das Paket ist größer als jedes Release von Deck Shelves. Nichts wurde gespeichert.",
+  "update_failed_time": "Der Download hat zu lange gedauert. Nichts wurde gespeichert.",
+  "update_failed_unanswered": "Der Download hat nicht rechtzeitig geantwortet. Sieh in „Downloads“ nach, bevor du es erneut versuchst.",
+  "update_failed_version": "Diese Version ist nicht neuer als die installierte. Nichts wurde gespeichert.",
+  "update_latest": "Bereits die neueste Version.",
+  "update_no_answer": "Keine Antwort von GitHub. Versuch es später noch einmal."
 }

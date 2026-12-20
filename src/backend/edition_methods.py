@@ -4,6 +4,7 @@ import asyncio
 import base64
 import hashlib
 import hmac
+import http.client
 import json
 import os
 import sqlite3
@@ -218,6 +219,18 @@ def _download_folder() -> Optional[str]:
     return None
 
 
+def _download_failure(error: Exception) -> str:
+    """The code a download that saved nothing answers: a refusal's own words, `timed-out` or
+    `offline` when the network gave no answer, `network` for any other failed request, and
+    `not_saved` when the file could not be written."""
+    if isinstance(error, ValueError):
+        return str(error)
+    if isinstance(error, (urllib.error.URLError, http.client.HTTPException, ConnectionError, TimeoutError)):
+        reason = failure_of(error)
+        return "network" if reason == "failed" else reason
+    return "not_saved" if isinstance(error, OSError) else "failed"
+
+
 async def _saved(url: str, name: str, sha256: Any) -> Dict[str, Any]:
     folder = _download_folder()
     if folder is None:
@@ -226,9 +239,8 @@ async def _saved(url: str, name: str, sha256: Any) -> Dict[str, Any]:
         loop = asyncio.get_event_loop()
         saved = await loop.run_in_executor(None, _download_to, url, folder, name, sha256)
     except Exception as e:
-        msg = _redact_secrets(str(e))
-        _log("error", f"download_release failed: {msg}")
-        return {"ok": False, "error": msg}
+        _log("error", f"download_release failed: {_redact_secrets(str(e))}")
+        return {"ok": False, "error": _download_failure(e)}
     _log("info", f"download_release saved: {saved}")
     return {"ok": True, "path": saved}
 

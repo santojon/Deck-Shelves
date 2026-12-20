@@ -34,5 +34,18 @@
   "tab_import_local_other": "\"{{name}}\" yerel koleksiyonu {{account}} hesabına ait, bu yüzden filtresi hiçbir oyunla eşleşmez",
   "tab_import_local_unused": "Hiçbir sekmenin kullanmadığı yerel koleksiyonlar gelmez ({{count}})",
   "tab_import_skipped_collections": "\"{{title}}\" oyunları değil koleksiyonları listeler, atlandı",
-  "tab_import_skipped_remote_play": "\"{{title}}\" yayının gittiği cihaza bağlıdır, atlandı"
+  "tab_import_skipped_remote_play": "\"{{title}}\" yayının gittiği cihaza bağlıdır, atlandı",
+  "update_failed": "İndirme başarısız. Hiçbir şey kaydedilmedi.",
+  "update_failed_address": "İndirme adresi bir Deck Shelves sürümüne ait değil. Hiçbir şey kaydedilmedi.",
+  "update_failed_disk": "Dosya yazılamadı. Hiçbir şey kaydedilmedi.",
+  "update_failed_folder": "Kaydedilecek İndirilenler veya Masaüstü klasörü yok. Hiçbir şey kaydedilmedi.",
+  "update_failed_installed": "Yüklü sürüm okunamadı. Hiçbir şey kaydedilmedi.",
+  "update_failed_network": "Paket GitHub'dan alınamadı. Hiçbir şey kaydedilmedi.",
+  "update_failed_pre_release": "Bu bir ön sürüm ve ön sürümler kapalı. Hiçbir şey kaydedilmedi.",
+  "update_failed_size": "Paket, herhangi bir Deck Shelves sürümünden daha büyük. Hiçbir şey kaydedilmedi.",
+  "update_failed_time": "İndirme çok uzun sürdü. Hiçbir şey kaydedilmedi.",
+  "update_failed_unanswered": "İndirme zamanında yanıt vermedi. Yeniden denemeden önce İndirilenler klasörüne bakın.",
+  "update_failed_version": "Bu sürüm yüklü olandan daha yeni değil. Hiçbir şey kaydedilmedi.",
+  "update_latest": "Zaten en son sürümdesiniz.",
+  "update_no_answer": "GitHub'dan yanıt yok. Daha sonra yeniden deneyin."
 }
