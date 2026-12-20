@@ -139,7 +139,7 @@ diagnostics.
 |---|---|
 | Lifecycle | a new id per activation, a new session per client start |
 | Environment | the loader's name, the system from the user agent, the client's language, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
-| UI | the client's React and mounted components; the loader's library for the menu, the modal stack, and focus and button codes the client lacks |
+| UI | the client's React, its mounted components (rows, buttons, fields, dropdowns and sections included) and its look; the loader's library for the menu, the modal stack, and the components, focus and button codes the client lacks |
 | Quick Access | the plugin's panel in the loader's list, and the plugin's own tab when that option is on |
 | Pages | pages under `/deck-shelves/` through the loader's router hook |
 | Notifications | the loader's toasts, with the toast's own picture or the plugin's logo |
@@ -175,12 +175,14 @@ router hook for its pages and for the Home area, the modal stack its dialogs
 open on, the client's menu its dropdowns and row menus open, and the toaster
 for its toasts. Everything else comes first from the plugin, the UI library and
 what the client itself has mounted: navigation, the focus target and the table
-of button codes, the class names of the client's cards and rows, and the roots
-the Home's area and the tab sections draw in. The file picker is the core's
+of button codes, the rows, buttons, fields, dropdowns and sections the screens
+draw, the class names of the client's cards and rows, and the roots the Home's
+area and the tab sections draw in. The file picker is the core's
 own, over the backend's folder listing. The loader stands in for each of those
 only where ours gives nothing: its navigation where the client's window offers
 no move, its focus target and button table while the client has none mounted,
-its class names where the client gives none, the client's `createRoot` where
+its rows, buttons, fields, dropdowns and sections where the client has none
+mounted, its class names where the client gives none, the client's `createRoot` where
 the bound React DOM makes no roots, and its picker where the backend lists no
 folders. The loader's library also gives the game menu's class and separator,
 its entry and submenu while the client's own are not at hand, and the class

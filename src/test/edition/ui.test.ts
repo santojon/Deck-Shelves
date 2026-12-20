@@ -1,6 +1,6 @@
 import type { HostUiPort } from "@shelveslabs/ui";
 import { describe, expect, it, vi } from "vitest";
-import { type ComponentSource, libraryComponents, uiPort } from "../../ports/ui";
+import { type ComponentSource, libraryComponents, lookWhileLoaded, uiPort } from "../../ports/ui";
 import { quietLog } from "./fake-loader";
 
 const Row = () => null;
@@ -19,15 +19,32 @@ const FULL_LIBRARY = {
   MenuSeparator: Row,
   showModal: () => ({ Close() {} }),
   ConfirmModal: Row,
+  DialogButton: Row,
+  Field: Row,
   ToggleField: Row,
+  SliderField: Row,
+  TextField: Row,
+  DropdownItem: Row,
+  PanelSection: Row,
+};
+
+const NO_CONTROLS = {
+  ...FULL_LIBRARY,
+  DialogButton: undefined,
+  Field: undefined,
+  ToggleField: undefined,
+  SliderField: undefined,
+  TextField: undefined,
+  DropdownItem: undefined,
+  PanelSection: undefined,
 };
 
 describe("the loader's library as a source", () => {
   it("lends its focus target, its button table, its menu and its modal opener", () => {
     const port = libraryComponents(FULL_LIBRARY);
     expect(port.focus).toEqual({ FocusTarget: Row, buttonCodes: { OK: 1 } });
-    expect(Object.keys(port)).toEqual(["focus", "choice", "dialogs"]);
-    expect(port.choice).toEqual({
+    expect(Object.keys(port)).toEqual(["focus", "choice", "dialogs", "controls", "page"]);
+    expect(port.choice).toMatchObject({
       openMenu: expect.any(Function),
       ActionMenu: Row,
       ActionMenuItem: Row,
@@ -35,6 +52,37 @@ describe("the loader's library as a source", () => {
       ActionMenuLine: Row,
     });
     expect(Object.keys(port.dialogs ?? {})).toEqual(["open"]);
+  });
+
+  it("lends its rows, buttons, fields, dropdown rows and sections", () => {
+    const port = libraryComponents(FULL_LIBRARY);
+    expect(port.controls).toEqual({
+      ActionButton: expect.any(Function),
+      LabeledRow: Row,
+      ToggleRow: Row,
+      SliderRow: Row,
+      TextInput: Row,
+    });
+    expect(port.choice).toMatchObject({ PickerRow: Row });
+    expect(port.page).toEqual({ ControlGroup: Row });
+  });
+
+  it("calls the button's action on the pad's A as on a click", () => {
+    const onClick = vi.fn();
+    const Button = libraryComponents(FULL_LIBRARY).controls?.ActionButton as (props: object) => {
+      type: unknown;
+      props: Record<string, unknown>;
+    };
+    const drawn = Button({ onClick, disabled: true });
+    expect(drawn.type).toBe(Row);
+    expect(drawn.props).toEqual({ onClick, onOKButton: onClick, disabled: true });
+  });
+
+  it("lends no row, button or field the library lacks", () => {
+    const port = libraryComponents(NO_CONTROLS);
+    expect(Object.values(port.controls ?? {}).filter(Boolean)).toEqual([]);
+    expect(Object.values(port.page ?? {}).filter(Boolean)).toEqual([]);
+    expect(port.choice).toMatchObject({ PickerRow: undefined, ActionMenu: Row });
   });
 
   it("opens the client's menu at the control it is given", () => {
@@ -77,7 +125,7 @@ describe("the UI port", () => {
     expect(focus).toEqual({ FocusTarget: Other, moveTo: undefined, buttonCodes: { OK: 1 } });
   });
 
-  it("gives the focus family, the menu and the modal opener alone: dialogs and rows are the UI library's own", () => {
+  it("takes no dialog frame from any source", () => {
     const open = () => {};
     const openMenu = () => {};
     const source = fixed({
@@ -100,9 +148,27 @@ describe("the UI port", () => {
       ActionMenuItem: Other,
       ActionMenuBranch: undefined,
       ActionMenuLine: Row,
+      PickerRow: Row,
     });
-    expect(components.controls).toBeUndefined();
+    expect(components.controls?.ToggleRow).toBe(Row);
     expect(components.focus).toEqual({ FocusTarget: Row, moveTo: undefined, buttonCodes: undefined });
+  });
+
+  it("takes the rows the client has mounted first, and the library's where it has none", () => {
+    const mounted = fixed({ controls: { ToggleRow: Other }, page: { ControlGroup: Other } });
+    const lent = fixed(libraryComponents(FULL_LIBRARY));
+    const components = componentsOf(uiPort({}, [mounted, lent], quietLog).port);
+    expect(components.controls?.ToggleRow).toBe(Other);
+    expect(components.page?.ControlGroup).toBe(Other);
+    expect(components.controls?.SliderRow).toBe(Row);
+    expect(components.choice?.PickerRow).toBe(Row);
+  });
+
+  it("puts a lent row aside once it fails, and keeps the others", () => {
+    const components = componentsOf(uiPort({}, [fixed(libraryComponents(FULL_LIBRARY))], quietLog).port);
+    components.reportFailure("controls.ToggleRow", "TypeError: no switch");
+    expect(components.controls?.ToggleRow).toBeUndefined();
+    expect(components.controls?.SliderRow).toBe(Row);
   });
 
   it("puts a member that failed aside for every source, and logs it once", () => {
@@ -113,6 +179,33 @@ describe("the UI port", () => {
     components.reportFailure("focus.FocusTarget", "TypeError: no target");
     expect(components.focus?.FocusTarget).toBeUndefined();
     expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells its listeners after a member comes, changes or fails, until they leave", () => {
+    let map: HostUiPort = {};
+    let told = () => {};
+    const source = {
+      current: () => map,
+      subscribe: (listener: () => void) => {
+        told = listener;
+        return () => {};
+      },
+    };
+    const ui = uiPort(null, [source], quietLog);
+    const components = componentsOf(ui.port) as ReturnType<typeof componentsOf> & {
+      subscribe(listener: () => void): () => void;
+    };
+    const heard = vi.fn();
+    const stop = components.subscribe(heard);
+    map = { controls: { ToggleRow: Row } };
+    told();
+    map = { ...map, focus: { FocusTarget: Row } };
+    told();
+    components.reportFailure("controls.ToggleRow", "threw");
+    stop();
+    map = {};
+    told();
+    expect(heard).toHaveBeenCalledTimes(3);
   });
 
   it("follows a source whose members change, on the object the core keeps", () => {
@@ -132,5 +225,39 @@ describe("the UI port", () => {
     expect(components.focus?.FocusTarget).toBe(Row);
     ui.stop();
     expect(listeners.size).toBe(0);
+  });
+
+  it("tells no listener after it stops", () => {
+    const ui = uiPort({}, [], quietLog);
+    const components = componentsOf(ui.port) as ReturnType<typeof componentsOf> & {
+      subscribe(listener: () => void): () => void;
+      reportFailure(path: string, detail: string): void;
+    };
+    const heard = vi.fn();
+    components.subscribe(heard);
+    ui.stop();
+    components.reportFailure("controls.ToggleRow", "threw");
+    expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe("the client's look while the plugin is loaded", () => {
+  it("passes reads and notices through and drops every listener on stop", () => {
+    const heard = new Set<Parameters<NonNullable<HostUiPort["clientLook"]>["subscribe"]>[0]>();
+    const look = lookWhileLoaded({
+      read: () => ({}),
+      subscribe(listener) {
+        heard.add(listener);
+        return () => heard.delete(listener);
+      },
+    });
+    expect(look.source.read()).toEqual({});
+    const own = look.source.subscribe(() => {});
+    look.source.subscribe(() => {});
+    own();
+    own();
+    expect(heard.size).toBe(1);
+    look.stop();
+    expect(heard.size).toBe(0);
   });
 });

@@ -2,7 +2,12 @@
 import type { Logger } from "@deck-shelves/core";
 import type { CoreBindings, CoreStart } from "@deck-shelves/core/integrations";
 import { version as CORE_VERSION } from "@deck-shelves/core/package.json";
-import { createAppLifecycle, createClientPlaces, createClientUi } from "@open-gaming-tools/steam";
+import {
+  createAppLifecycle,
+  createClientLook,
+  createClientPlaces,
+  createClientUi,
+} from "@open-gaming-tools/steam";
 import { type HostUiPort, isShRoot } from "@shelveslabs/ui";
 import React from "react";
 import { clientOf } from "../client/client";
@@ -41,7 +46,7 @@ import { memberOf } from "./shape";
 import { sidecar } from "./sidecar";
 import { deviceStorage, storagePort } from "./storage";
 import { tabSectionsPort } from "./tab-sections";
-import { type ComponentSource, libraryComponents, uiPort } from "./ui";
+import { type ComponentSource, libraryComponents, lookWhileLoaded, uiPort } from "./ui";
 
 /** The ports version these bindings are written for. */
 export const PORTS_VERSION = "2.8.0";
@@ -78,8 +83,8 @@ export function bindings(
   const mounted = createClientUi({ react: React, pluginRoot: isShRoot });
   const lentComponents = libraryComponents(lent.library);
   // The first source that has a member gives it: the edition's own focus move and menu call (a
-  // list asked from the column opens in the panel), then what the client has mounted, then the
-  // loader's library, which alone holds the client's menu and a modal stack.
+  // list asked from the column opens in the panel), what the client has mounted, then the loader's
+  // library where the client has none mounted, and the client's menu and modal stack.
   const own: HostUiPort = { focus: { moveTo }, choice: { openMenu: column.openMenu } };
   const sources: ComponentSource[] = [
     { current: () => own },
@@ -87,6 +92,10 @@ export function bindings(
     { current: () => lentComponents },
   ];
   const ui = uiPort(React, sources, log);
+  // The client's look, which the UI library follows on its roots for as long as they are up and
+  // the plugin is loaded.
+  const look = lookWhileLoaded(createClientLook());
+  ui.lend("clientLook", look.source);
   const navigation = pageMovesOf(client, lent.library, log);
   const account = accountPort(client);
   // Every call waits until the backend's core is the bundle's.
@@ -175,6 +184,7 @@ export function bindings(
   });
   const stops = [
     ui.stop,
+    look.stop,
     library.stop,
     device.stop,
     input.stop,

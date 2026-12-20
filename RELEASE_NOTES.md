@@ -8,7 +8,7 @@ release and the announcements. Technical detail is in
 
 - **Steam client**: 3.5 runs on the Steam client builds that run their interface as ES modules, under Decky Loader 4. On an earlier client build, keep 3.4.2.
 
-- **A release candidate**: 3.5.0-rc.1 is a pre-release. The Releases page keeps 3.4.2 as the latest version until 3.5 is stable.
+- **A release candidate**: 3.5.0-rc.2 is a pre-release. The Releases page keeps 3.4.2 as the latest version until 3.5 is stable.
 
 - **Play history with its own controls**: Deck Shelves keeps on the device which games you open, when and for how long, and how you use your shelves, and sends none of it anywhere. Statistics, Suggestions and the Rewind read it, and backups and restore points carry it. It is on by default; Settings → Data & Backup → Privacy and history turns it off, or removes a year or all of it.
 
@@ -62,6 +62,8 @@ release and the announcements. Technical detail is in
 - **Releases you can check**: each release's ZIP comes with a list of every file in it and where it comes from, a list of the libraries it includes with their licenses, and SHA-256 sums, and a release is published only after its build provenance checks out (`gh attestation verify <file> --repo santojon/Deck-Shelves`). Diagnostics also shows the core the backend runs, and says so when the plugin and its backend come from different builds.
 
 - **"Force CSS Loader themes" is gone**: your CSS Loader themes reach every shelf on their own, so the Experimental section no longer has the switch.
+
+- **Steam's own controls again**: the switches, sliders, buttons, fields, dropdowns and sections of the panel, the settings and the dialogs are Steam's own again, as in 3.4.2, so they follow the active theme. What Deck Shelves draws itself takes Steam's colours, corners, font and focus look, and a theme change reaches it at once.
 
 - **Copied diagnostics in English**: the lines about Steam, the theme and other plugins in the text Diagnostics copies are in English, as in bug reports.
 
