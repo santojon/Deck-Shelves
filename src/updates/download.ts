@@ -1,5 +1,5 @@
-// The download behind the updates page: the backend saves the release's package once its digest
-// matches and its version is newer. A failed download says why in a sentence of its own and opens
+// The download behind the updates page: the backend asks GitHub for the version's release again and
+// saves its package once the digest that answer gives matches and the version is newer. A failed download says why in a sentence of its own and opens
 // nothing; the release's page opens only for a release with no package to save.
 import type { BackendPort, Logger } from "@deck-shelves/core";
 import type { Translate } from "@deck-shelves/core/presentation";
@@ -24,7 +24,7 @@ export interface DownloadReach {
 type Saved = { readonly path: string } | { readonly error?: string };
 
 async function save(reach: DownloadReach, answer: UpdateAnswer): Promise<Saved> {
-  const asked = { url: answer.assetUrl, filename: answer.assetName, sha256: answer.assetDigest };
+  const asked = { version: answer.latestVersion };
   const reply = await reach.call("download_release", asked).catch((error: unknown) => {
     reach.log.warn("the backend gave the download no answer", { error: String(error) });
   });
@@ -40,12 +40,13 @@ const FAILURES = new Map([
   ["digest_unsupported", "update_verify_failed"],
   ["digest_invalid", "update_verify_failed"],
   ["digest_mismatch", "update_verify_failed"],
-  ["untrusted url", "update_failed_address"],
-  ["bad filename", "update_failed_address"],
+  ["no_package", "update_failed_address"],
   ["download redirected off the release hosts", "update_failed_address"],
   ["version_not_newer", "update_failed_version"],
   ["version_unknown", "update_failed_installed"],
   ["pre_release_off", "update_failed_pre_release"],
+  // Another download is still on its way, and its file may land in Downloads.
+  ["busy", "update_failed_unanswered"],
   ["no download folder", "update_failed_folder"],
   ["download exceeds the size cap", "update_failed_size"],
   ["timed-out", "update_failed_time"],

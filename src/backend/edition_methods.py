@@ -15,7 +15,7 @@ import urllib.request
 import urllib.error
 import urllib.parse
 from contextlib import closing
-from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
 from plugin_host import logger
 
@@ -29,8 +29,8 @@ from library_location import get_library_locations as _library_locations
 from peripherals import get_bluetooth_state as _bt_state, get_audio_state as _audio_state
 from shortcuts import shortcut_tags as _shortcut_tags
 from ttl_cache import TtlCache, wants_force
-from secure_http import _WISHLIST_TOTAL_S, DeadlineHTTPS, _fetch_json_page, _redact_secrets, arriving, failure_of
-from release_download import ReleaseRedirects, _safe_zip_name, _expected_sha256, DigestError, installed_version, newer_refusal, pre_release, release_asset
+from secure_http import _WISHLIST_TOTAL_S, CheckedRedirects, DeadlineHTTPS, _capped, _fetch_json_page, _redact_secrets, arriving, failure_of
+from release_download import ReleaseRedirects, _expected_sha256, DigestError, installed_version, newer_refusal, pre_release, release_address, release_package
 from tab_settings import read_settings as _tab_settings
 from steam_session import _STEAM_ID64_BASE, _requested_steam_id64, aes_128_cbc, bcrypt_aes_gcm_decrypt, dpapi_unprotect, get_steam_id64, macos_safe_storage_password
 
@@ -42,10 +42,11 @@ _AUDIO_CACHE = TtlCache(10.0, _audio_state)
 
 _DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024
 # No request, read or redirect of the download starts past the total, and no wait on the network
-# lasts longer than the step, so the answer reaches the renderer before the Backend port's own 60 s
-# ceiling.
+# lasts longer than the step. The release is asked for again within one step before that, so the
+# answer reaches the renderer before the Backend port's own 60 s ceiling.
 _DOWNLOAD_TOTAL_S = 45
 _DOWNLOAD_STEP_S = 10
+_ONE_DOWNLOAD = asyncio.Lock()
 
 
 def _release_opener(deadline: float) -> urllib.request.OpenerDirector:
@@ -158,23 +159,6 @@ def _keep_renderer_line(given: Dict[str, Any]) -> bool:
     return True
 
 
-class _Download(NamedTuple):
-    url: Any
-    name: Any
-    digest: Any
-
-
-def _download_asked(url: Any, filename: Any, sha256: Any, kwargs: Dict[str, Any]) -> _Download:
-    """The release asset a call asks for, from one positional dictionary or from the arguments."""
-    if isinstance(url, dict):
-        filename = filename or str(url.get("filename") or "")
-        sha256 = sha256 or url.get("sha256") or ""
-        url = str(url.get("url") or "")
-    if not filename and isinstance(kwargs.get("filename"), str):
-        filename = kwargs.get("filename")
-    return _Download(url, filename, sha256)
-
-
 async def _pre_releases_wanted(plugin: Any) -> bool:
     """Whether the user's settings ask for pre-releases. The plugin class gets the core's
     `get_settings`; a class without it, or a read that fails, asks for none."""
@@ -186,28 +170,23 @@ async def _pre_releases_wanted(plugin: Any) -> bool:
     return isinstance(settings, dict) and settings.get("betaChannelEnabled") is True
 
 
-async def _channel_refusal(plugin: Any, url: str) -> str:
-    """A pre-release is refused while the user did not ask for them; "" otherwise."""
-    tag, _ = release_asset(url)
-    if pre_release(tag) and not await _pre_releases_wanted(plugin):
+def _release_answer(address: str) -> Any:
+    """The release as GitHub's API gives it now: one HTTPS GET within the step, no redirect
+    followed, its answer capped."""
+    deadline = time.monotonic() + _DOWNLOAD_STEP_S
+    req = urllib.request.Request(address, headers={"Accept": "application/vnd.github+json", "User-Agent": "Deck-Shelves"})
+    opener = urllib.request.build_opener(DeadlineHTTPS(deadline), CheckedRedirects(deadline))
+    with opener.open(req, timeout=_DOWNLOAD_STEP_S) as resp:
+        return json.loads(_capped(resp, deadline).decode("utf-8"))
+
+
+def _release_refusal(release: Any, pre_releases: bool) -> str:
+    """Why the release as GitHub gave it may not be fetched; "" when its package may."""
+    if not isinstance(release, dict) or release.get("draft") is not False:
+        return "no_package"
+    if release.get("prerelease") is not False and not pre_releases:
         return "pre_release_off"
-    return ""
-
-
-def _download_refusal(asked: _Download, installed: str) -> str:
-    """Why a download is refused before any request is made; "" when it may run. The name asked
-    must be the address's own file."""
-    asset = release_asset(asked.url)
-    if asset is None:
-        return "untrusted url"
-    tag, name = asset
-    if _safe_zip_name(asked.name) != name:
-        return "bad filename"
-    try:
-        _expected_sha256(asked.digest)
-    except DigestError as e:
-        return str(e)
-    return newer_refusal(tag, installed)
+    return "" if release_package(release) else "no_package"
 
 
 def _download_folder() -> Optional[str]:
@@ -229,6 +208,27 @@ def _download_failure(error: Exception) -> str:
         reason = failure_of(error)
         return "network" if reason == "failed" else reason
     return "not_saved" if isinstance(error, OSError) else "failed"
+
+
+async def _release_saved(address: str, pre_releases: bool) -> Dict[str, Any]:
+    """Asks for the release again and saves its package, as the answer names and sums it."""
+    try:
+        release = await asyncio.to_thread(_release_answer, address)
+    except Exception as e:
+        _log("error", f"download_release failed: {_redact_secrets(str(e))}")
+        return {"ok": False, "error": _download_failure(e)}
+    refused = _release_refusal(release, pre_releases)
+    if refused:
+        return {"ok": False, "error": refused}
+    return await _saved(*release_package(release))
+
+
+async def _one_download(address: str, pre_releases: bool) -> Dict[str, Any]:
+    """A second call while a download runs saves nothing."""
+    if _ONE_DOWNLOAD.locked():
+        return {"ok": False, "error": "busy"}
+    async with _ONE_DOWNLOAD:
+        return await _release_saved(address, pre_releases)
 
 
 async def _saved(url: str, name: str, sha256: Any) -> Dict[str, Any]:
@@ -465,16 +465,23 @@ class EditionMethods:
         asked = name.get("name", "") if isinstance(name, dict) else name or kwargs.get("name", "")
         return await asyncio.to_thread(_tab_settings, asked)
 
-    async def download_release(self, url: Any = "", filename: str = "", sha256: str = "", *args, **kwargs) -> Dict[str, Any]:
-        # Only this project's GitHub release assets of a version newer than the installed one are accepted,
-        # under the address's own .zip name, and a pre-release only while the user asked for them. The
-        # release digest is required: without a matching SHA-256 nothing is saved.
-        asked = _download_asked(url, filename, sha256, kwargs)
-        refused = _download_refusal(asked, installed_version(self.plugin_folder))
-        refused = refused or await _channel_refusal(self, asked.url)
+    async def download_release(self, version: Any = "", *args, **kwargs) -> Dict[str, Any]:
+        # Only a version newer than the installed one is fetched, a pre-release only while the user
+        # asked for them. GitHub is asked for that version's release again, and the package's
+        # address, name and digest come from its answer: without a matching SHA-256 nothing is
+        # saved.
+        asked = version.get("version") if isinstance(version, dict) else version or kwargs.get("version")
+        address = release_address(asked)
+        if not address:
+            return {"ok": False, "error": "version_unknown"}
+        tag = address.rsplit("/", 1)[1]
+        refused = newer_refusal(tag, installed_version(self.plugin_folder))
+        wanted = await _pre_releases_wanted(self)
+        if not refused and pre_release(tag) and not wanted:
+            refused = "pre_release_off"
         if refused:
             return {"ok": False, "error": refused}
-        return await _saved(asked.url, _safe_zip_name(asked.name), asked.digest)
+        return await _one_download(address, wanted)
 
     async def plugin_version(self, *args, **kwargs) -> str:
         """The version the package's package.json says, the one the loader shows; "" unread."""

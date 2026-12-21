@@ -266,9 +266,11 @@ plugin's own methods:
 - the wishlist, for when the store's record of the session, read in the
   renderer, gives none: the Web API's answer for the account, then, for a
   private list, the session's token read from the client's cookie store, all
-  within 15 s; and the update download, which takes only this project's
-  release (a pre-release only with the pre-release option on), checks its
-  SHA-256 and its version, ends within 45 s and never overwrites a file.
+  within 15 s; and the update download, which takes a version, asks GitHub's
+  API for that release again and takes from its answer the package's address,
+  name and digest (a pre-release only with the pre-release option on), runs one
+  at a time, checks the SHA-256 and the version, ends within 10 s for the
+  question and 45 s for the file, and never overwrites a file.
 
 `src/backend/loader_place.py` tells the core where it runs: the folder the
 loader gives the plugin, where the core keeps its files in a `core/` folder;

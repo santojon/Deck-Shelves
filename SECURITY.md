@@ -61,10 +61,12 @@ Usually out of scope, unless they lead to a practical exploit:
   sends nothing of yours: no account, no settings, no identifier. Turn off
   **Check for updates** in the panel's Additional features to stop it, or turn
   on **Offline mode** there to stop every request. A download started from the
-  updates page fetches only this repository's release assets, from
-  `github.com` and GitHub's asset hosts, and only a version newer than the one
-  installed (a pre-release only with the pre-release option on), kept only
-  when its SHA-256 matches the release's.
+  updates page asks GitHub for that version's release again and fetches only
+  the package that answer names, one download at a time, from this
+  repository's release assets on `github.com` and GitHub's asset hosts, and
+  only a version newer than the one installed (a pre-release only with the
+  pre-release option on), kept only when its SHA-256 matches the digest the
+  same answer gives.
 - **The wishlist uses your Steam session.** The plugin first reads the
   store's own record of the signed-in account, a request the Steam client
   sends with the cookies it already holds; the plugin's code does not see

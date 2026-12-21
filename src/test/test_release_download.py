@@ -123,11 +123,11 @@ def test_the_asset_hosts_are_githubs_three_over_https():
 
 
 def test_safe_zip_name_strips_traversal_and_requires_zip():
-    assert edition_methods._safe_zip_name("deck-shelves-v3.1.0.zip") == "deck-shelves-v3.1.0.zip"
-    assert edition_methods._safe_zip_name("../../etc/evil.zip") == "evil.zip"
-    assert edition_methods._safe_zip_name("/abs/path/pkg.zip") == "pkg.zip"
+    assert release_download._safe_zip_name("deck-shelves-v3.1.0.zip") == "deck-shelves-v3.1.0.zip"
+    assert release_download._safe_zip_name("../../etc/evil.zip") == "evil.zip"
+    assert release_download._safe_zip_name("/abs/path/pkg.zip") == "pkg.zip"
     for name in ("no-extension", "run.sh", "", None, 7):
-        assert edition_methods._safe_zip_name(name) == ""
+        assert release_download._safe_zip_name(name) == ""
 
 
 def test_a_release_address_is_this_projects_tag_and_file_and_nothing_else():
@@ -322,63 +322,98 @@ def _installed(tmp_path, monkeypatch, version="3.4.2", beta=False):
     return p, downloads
 
 
-def test_download_release_refuses_without_a_digest(tmp_path, monkeypatch, wire):
-    p, _ = _installed(tmp_path, monkeypatch)
-    url = _release("v9.9.9")
-    assert asyncio.run(p.download_release({"url": url, "filename": NAME})) == {"ok": False, "error": "digest_missing"}
-    assert asyncio.run(p.download_release(url, NAME)) == {"ok": False, "error": "digest_missing"}
-    res = asyncio.run(p.download_release({"url": url, "filename": NAME, "sha256": "sha512:" + "a" * 128}))
-    assert res == {"ok": False, "error": "digest_unsupported"}
-    assert wire.asked == []
+def _api(version):
+    return release_download._RELEASE_BY_TAG + f"v{version}"
 
 
-@pytest.mark.parametrize("url, name, error", [
-    (_release("v9.9.9/../../../../../other/repo/releases/download/v1"), NAME, "untrusted url"),
-    (_release("v9.9.9"), "other.zip", "bad filename"),
-    (_release("v9.9.9", "deck-shelves.tar.gz"), "deck-shelves.tar.gz", "bad filename"),
-    (_release("v9.9.9"), "", "bad filename"),
-])
-def test_download_release_refuses_an_address_or_a_name_that_is_not_the_release_files(
-        tmp_path, monkeypatch, wire, url, name, error):
+def _answer(version, digest="sha256:" + "a" * 64, name=NAME, url=None, **more):
+    """GitHub's answer for the release of `version`, with one package."""
+    tag = f"v{version}"
+    asset = {"name": name, "browser_download_url": url or _release(tag, name), "digest": digest}
+    release = {"tag_name": tag, "draft": False, "prerelease": release_download.pre_release(tag),
+               "assets": [{"name": "notes.txt", "browser_download_url": _release(tag, "notes.txt")}, asset], **more}
+    return ok(json.dumps(release).encode())
+
+
+def test_the_release_is_asked_again_by_its_tag_and_its_package_saved(tmp_path, monkeypatch, wire):
     p, downloads = _installed(tmp_path, monkeypatch)
-    assert asyncio.run(p.download_release(url, name, "sha256:" + "a" * 64)) == {"ok": False, "error": error}
-    assert wire.asked == [] and os.listdir(downloads) == []
+    wire.table = {_api("9.9.9"): _answer("9.9.9", "sha256:" + _sha(b"PKzip")),
+                  _release("v9.9.9"): moved(ASSET), ASSET: ok(b"PKzip")}
+    assert asyncio.run(p.download_release({"version": "9.9.9"})) == {"ok": True, "path": str(downloads / NAME)}
+    assert wire.asked == [_api("9.9.9"), _release("v9.9.9"), ASSET]
+    assert asyncio.run(p.download_release(version="9.9.9"))["path"] == str(downloads / "deck-shelves-2.zip")
 
 
-def test_download_release_saves_only_a_matching_body(tmp_path, monkeypatch, wire):
+def test_a_body_that_does_not_match_the_releases_digest_is_not_kept(tmp_path, monkeypatch, wire):
     p, downloads = _installed(tmp_path, monkeypatch)
-    url = _release("v9.9.9")
-    asked = {"url": url, "filename": NAME, "sha256": "sha256:" + _sha(b"PKzip")}
-    wire.table = {url: moved(ASSET), ASSET: ok(b"PKzip")}
-    assert asyncio.run(p.download_release(asked)) == {"ok": True, "path": str(downloads / NAME)}
-    (downloads / NAME).unlink()
-    wire.table[ASSET] = ok(b"PKzap")
-    assert asyncio.run(p.download_release(asked)) == {"ok": False, "error": "digest_mismatch"}
+    wire.table = {_api("9.9.9"): _answer("9.9.9", "sha256:" + _sha(b"PKzip")), _release("v9.9.9"): ok(b"PKzap")}
+    assert asyncio.run(p.download_release("9.9.9")) == {"ok": False, "error": "digest_mismatch"}
     assert os.listdir(downloads) == []
 
 
-@pytest.mark.parametrize("tag", ["v3.4.2", "v3.4.1", "3.4.2", "v3.4.2-beta.3", "v3.4.2+build.7", "v2.9.9"])
-def test_a_release_not_newer_than_the_installed_one_is_refused_before_any_request(tmp_path, monkeypatch, wire, tag):
+@pytest.mark.parametrize("digest, error", [
+    ("", "digest_missing"), (None, "digest_missing"), ("sha512:" + "a" * 128, "digest_unsupported"),
+])
+def test_a_release_without_a_sha256_digest_fetches_nothing(tmp_path, monkeypatch, wire, digest, error):
     p, downloads = _installed(tmp_path, monkeypatch)
-    answer = asyncio.run(p.download_release(_release(tag), NAME, "sha256:" + "a" * 64))
+    wire.table = {_api("9.9.9"): _answer("9.9.9", digest)}
+    assert asyncio.run(p.download_release("9.9.9")) == {"ok": False, "error": error}
+    assert wire.asked == [_api("9.9.9")] and os.listdir(downloads) == []
+
+
+@pytest.mark.parametrize("answer", [
+    _answer("9.9.9", name="other.zip", url=_release("v9.9.9", NAME)),
+    _answer("9.9.9", url=_release("v9.9.8")),
+    _answer("9.9.9", url="https://objects.githubusercontent.com/deck-shelves.zip"),
+    _answer("9.9.9", name="deck-shelves.tar.gz"),
+    _answer("9.9.9", draft=True),
+    _answer("9.9.9", assets=None),
+    ok(b"[]"),
+])
+def test_a_release_with_no_package_of_its_own_fetches_nothing(tmp_path, monkeypatch, wire, answer):
+    p, downloads = _installed(tmp_path, monkeypatch)
+    wire.table = {_api("9.9.9"): answer}
+    assert asyncio.run(p.download_release("9.9.9")) == {"ok": False, "error": "no_package"}
+    assert wire.asked == [_api("9.9.9")] and os.listdir(downloads) == []
+
+
+def test_a_release_answer_that_moves_is_not_followed(tmp_path, monkeypatch, wire):
+    p, _ = _installed(tmp_path, monkeypatch)
+    wire.table = {_api("9.9.9"): moved("https://api.github.com/repos/someone/else/releases/tags/v9.9.9")}
+    answer = asyncio.run(p.download_release("9.9.9"))
+    assert answer["ok"] is False and wire.asked == [_api("9.9.9")]
+
+
+@pytest.mark.parametrize("version", ["3.4.2", "3.4.1", "3.4.2-beta.3", "3.4.2+build.7", "2.9.9"])
+def test_a_release_not_newer_than_the_installed_one_is_refused_before_any_request(tmp_path, monkeypatch, wire, version):
+    p, downloads = _installed(tmp_path, monkeypatch)
+    answer = asyncio.run(p.download_release(version))
     assert answer == {"ok": False, "error": "version_not_newer"}
     assert wire.asked == [] and os.listdir(downloads) == []
 
 
-@pytest.mark.parametrize("tag, beta", [("v3.4.3", False), ("v3.5.0-beta.1", True), ("v4.0.0", True), ("v3.4.10", False)])
-def test_a_newer_release_reaches_the_download(tmp_path, monkeypatch, wire, tag, beta):
+@pytest.mark.parametrize("version, beta", [("3.4.3", False), ("3.5.0-beta.1", True), ("4.0.0", True), ("3.4.10", False)])
+def test_a_newer_release_reaches_the_download(tmp_path, monkeypatch, wire, version, beta):
     p, downloads = _installed(tmp_path, monkeypatch, beta=beta)
-    wire.table = {_release(tag): ok(b"PK")}
-    answer = asyncio.run(p.download_release(_release(tag), NAME, _sha(b"PK")))
+    wire.table = {_api(version): _answer(version, "sha256:" + _sha(b"PK")), _release(f"v{version}"): ok(b"PK")}
+    answer = asyncio.run(p.download_release(version))
     assert answer == {"ok": True, "path": str(downloads / NAME)}
 
 
-@pytest.mark.parametrize("tag", ["v3.5.0-beta.1", "v3.5.0-rc.2", "v4.0.0-alpha"])
-def test_a_pre_release_is_refused_while_the_user_did_not_ask_for_them(tmp_path, monkeypatch, wire, tag):
+@pytest.mark.parametrize("version", ["3.5.0-beta.1", "3.5.0-rc.2", "4.0.0-alpha"])
+def test_a_pre_release_is_refused_while_the_user_did_not_ask_for_them(tmp_path, monkeypatch, wire, version):
     p, downloads = _installed(tmp_path, monkeypatch)
-    answer = asyncio.run(p.download_release(_release(tag), NAME, "sha256:" + "a" * 64))
+    answer = asyncio.run(p.download_release(version))
     assert answer == {"ok": False, "error": "pre_release_off"}
     assert wire.asked == [] and os.listdir(downloads) == []
+
+
+def test_a_release_github_marks_as_a_pre_release_is_refused_while_the_user_did_not_ask_for_them(
+        tmp_path, monkeypatch, wire):
+    p, downloads = _installed(tmp_path, monkeypatch)
+    wire.table = {_api("9.9.9"): _answer("9.9.9", prerelease=True)}
+    assert asyncio.run(p.download_release("9.9.9")) == {"ok": False, "error": "pre_release_off"}
+    assert wire.asked == [_api("9.9.9")] and os.listdir(downloads) == []
 
 
 @pytest.mark.parametrize("settings", [None, "a read that fails", ["betaChannelEnabled"], {"betaChannelEnabled": "yes"}])
@@ -392,9 +427,23 @@ def test_without_the_option_read_a_pre_release_is_refused(tmp_path, monkeypatch,
                 raise OSError("unreadable")
             return settings
         p.get_settings = read
-    answer = asyncio.run(p.download_release(_release("v3.5.0-beta.1"), NAME, "sha256:" + "a" * 64))
+    answer = asyncio.run(p.download_release("3.5.0-beta.1"))
     assert answer == {"ok": False, "error": "pre_release_off"}
     assert wire.asked == []
+
+
+def test_one_download_runs_at_a_time(tmp_path, monkeypatch, wire):
+    p, downloads = _installed(tmp_path, monkeypatch)
+    wire.table = {_api("9.9.9"): _answer("9.9.9", "sha256:" + _sha(b"PK")), _release("v9.9.9"): ok(b"PK")}
+
+    async def both():
+        return await asyncio.gather(p.download_release("9.9.9"), p.download_release("9.9.9"))
+
+    first, second = asyncio.run(both())
+    assert first == {"ok": True, "path": str(downloads / NAME)}
+    assert second == {"ok": False, "error": "busy"}
+    assert os.listdir(downloads) == [NAME]
+    assert asyncio.run(p.download_release("9.9.9"))["ok"] is True
 
 
 def test_without_a_downloads_or_desktop_folder_nothing_is_fetched(tmp_path, monkeypatch, wire):
@@ -408,9 +457,10 @@ def test_without_a_downloads_or_desktop_folder_nothing_is_fetched(tmp_path, monk
     (home / "Desktop").mkdir()
     assert edition_methods._download_folder() == str(home / "Desktop")
     (home / "Desktop").rmdir()
-    answer = asyncio.run(p.download_release(_release("v9.9.9"), NAME, "sha256:" + "a" * 64))
+    wire.table = {_api("9.9.9"): _answer("9.9.9")}
+    answer = asyncio.run(p.download_release("9.9.9"))
     assert answer == {"ok": False, "error": "no download folder"}
-    assert wire.asked == [] and os.listdir(home) == []
+    assert wire.asked == [_api("9.9.9")] and os.listdir(home) == []
 
 
 @pytest.mark.parametrize("package", [None, "not json", json.dumps(["3.4.2"]), json.dumps({"name": "x"}), json.dumps({"version": 3})])
@@ -420,14 +470,15 @@ def test_without_a_readable_installed_version_nothing_is_downloaded(tmp_path, mo
     package_json.unlink()
     if package is not None:
         package_json.write_text(package)
-    answer = asyncio.run(p.download_release(_release("v9.9.9"), NAME, "sha256:" + "a" * 64))
+    answer = asyncio.run(p.download_release("9.9.9"))
     assert answer == {"ok": False, "error": "version_unknown"}
     assert wire.asked == []
 
 
-def test_a_tag_that_is_not_a_version_is_refused(tmp_path, monkeypatch, wire):
+@pytest.mark.parametrize("version", ["latest", "v9.9.9", "9.9.9/../x", "", None, 7, {"version": "v9.9.9"}])
+def test_what_is_not_a_bare_version_is_refused(tmp_path, monkeypatch, wire, version):
     p, _ = _installed(tmp_path, monkeypatch)
-    answer = asyncio.run(p.download_release(_release("latest"), NAME, "sha256:" + "a" * 64))
+    answer = asyncio.run(p.download_release(version))
     assert answer == {"ok": False, "error": "version_unknown"}
     assert wire.asked == []
 

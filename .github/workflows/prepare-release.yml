@@ -2,15 +2,11 @@ name: "Release · Prepare"
 
 # Run by hand from the branch to release. Writes the CHANGELOG.md section with git-cliff, sets the
 # version in package.json and moves the RELEASE_NOTES.md entries under the version for a final
-# release (a beta or a release candidate shows them from `[Unreleased]`). Then one of two:
-#
-# - By default it opens the `chore(release): vX.Y.Z` pull request with the repository's own token.
-#   A pull request opened with that token starts no workflow, so CI is run by hand on its branch,
-#   and its checks report on the pull request. After merging, tag the merge commit vX.Y.Z.
-# - With `direct`, it commits `chore(release): vX.Y.Z` on the branch and pushes the commit and the
-#   tag vX.Y.Z with the SUBMIT_TOKEN secret.
-#
-# The tag starts release.yml, which does the rest.
+# release (a beta or a release candidate shows them from `[Unreleased]`). Then it opens the
+# `chore(release): vX.Y.Z` pull request with the organization's GitHub App (the ORG_BOT_CLIENT_ID
+# variable and the ORG_BOT_PRIVATE_KEY secret), so the pull request's checks start by themselves
+# like any other's. Once it is merged and CI passes on the merge commit, ci.yml tags that commit
+# vX.Y.Z, and the tag starts release.yml, which does the rest.
 
 on:
   workflow_dispatch:
@@ -21,10 +17,6 @@ on:
         required: true
       dry-run:
         description: Only print the CHANGELOG.md section; change nothing and open no pull request.
-        type: boolean
-        default: false
-      direct:
-        description: Commit and tag on this branch, with no pull request (needs SUBMIT_TOKEN).
         type: boolean
         default: false
 
@@ -39,10 +31,19 @@ jobs:
   prepare:
     runs-on: ubuntu-latest
     permissions:
-      contents: write
-      pull-requests: write
-      actions: write
+      contents: read
     steps:
+      - name: Token of the organization's GitHub App
+        id: app
+        if: ${{ !inputs.dry-run }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -53,13 +54,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ inputs.version }}
-          DIRECT: ${{ inputs.direct && !inputs.dry-run }}
-          HAS_SUBMIT_TOKEN: ${{ secrets.SUBMIT_TOKEN != '' }}
         run: |
-          if [ "$DIRECT" = "true" ] && [ "$HAS_SUBMIT_TOKEN" != "true" ]; then
-            echo "::error::A direct release needs the SUBMIT_TOKEN secret."
-            exit 1
-          fi
           if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?$ ]]; then
             echo "::error::$VERSION is not X.Y.Z, X.Y.Z-beta.N or X.Y.Z-rc.N."
             exit 1
@@ -141,9 +136,9 @@ jobs:
           git config user.email "$GITHUB_ACTOR_ID+$GITHUB_ACTOR@users.noreply.github.com"
 
       - name: Open the release pull request
-        if: ${{ !inputs.dry-run && !inputs.direct }}
+        if: ${{ !inputs.dry-run }}
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ steps.app.outputs.token }}
           VERSION: ${{ inputs.version }}
           BASE: ${{ github.ref_name }}
         run: |
@@ -157,23 +152,4 @@ jobs:
           GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
             GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" git push -q origin "$branch"
           gh pr create --base "$BASE" --head "$branch" --title "chore(release): v$VERSION" \
-            --body "Sets the version to $VERSION and adds its CHANGELOG section. Tag the merge commit v$VERSION."
-          gh workflow run ci.yml --ref "$branch"
-
-      - name: Commit the release and push its tag
-        if: ${{ !inputs.dry-run && inputs.direct }}
-        env:
-          SUBMIT_TOKEN: ${{ secrets.SUBMIT_TOKEN }}
-          VERSION: ${{ inputs.version }}
-          BRANCH: ${{ github.ref_name }}
-        run: |
-          git add -A
-          git commit -q -m "chore(release): v$VERSION"
-          git tag -a "v$VERSION" -m "v$VERSION"
-          # A tag pushed with the repository's own token starts no workflow; with this one,
-          # release.yml starts. It goes as a header, as the checkout sends one, never in a URL.
-          auth=$(printf 'x-access-token:%s' "$SUBMIT_TOKEN" | base64 -w0)
-          echo "::add-mask::$auth"
-          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.$GITHUB_SERVER_URL/.extraheader" \
-            GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
-            git push -q --atomic origin "HEAD:refs/heads/$BRANCH" "refs/tags/v$VERSION"
+            --body "Sets the version to $VERSION and adds its CHANGELOG section. Once merged, CI tags the merge commit v$VERSION."

@@ -80,7 +80,19 @@ class Plugin(EditionMethods):
         pass
 
 
-# Every method the core's backend offers is one of the plugin's, under the same name.
-for _name, _method in inspect.getmembers(SettingsMethods, inspect.iscoroutinefunction):
-    if not _name.startswith("_"):
-        setattr(Plugin, _name, _core_method(_name, tuple(inspect.signature(_method).parameters)[1:]))
+# The core's methods the renderer may call, under the same names. One the core adds stays out of
+# the plugin until it is named here.
+CORE_METHODS = (
+    "core_version", "get_settings", "set_settings", "was_settings_recovered", "reset_settings",
+    "keep_account_salt", "list_backups", "create_backup", "create_safety_snapshot",
+    "restore_backup", "delete_backup", "clear_backups", "export_backup", "import_backup",
+    "export_settings", "data_status", "data_protocol", "data_call", "data_sizes", "data_recovery",
+    "export_full_backup", "inspect_full_backup", "import_full_backup", "erase_all_data",
+    "write_json_file", "read_json_file", "default_folder", "pictures_folder", "list_folder",
+    "save_picture", "read_image", "system_info", "hardware_info", "request",
+    "earlier_import_marker", "earlier_settings", "import_earlier_settings",
+)
+
+for _name in CORE_METHODS:
+    _takes = tuple(inspect.signature(getattr(SettingsMethods, _name)).parameters)[1:]
+    setattr(Plugin, _name, _core_method(_name, _takes))

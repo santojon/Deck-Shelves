@@ -46,3 +46,57 @@ jobs:
 
       - name: Package architecture audit
         run: python3 scripts/ci/elf-arch-audit.py deck-shelves-v*.zip --forbid x86_64 --forbid i386
+
+  # The merge commit of a release pull request gets its tag here, once both checks passed on it;
+  # the tag starts release.yml. The organization's GitHub App makes it, as a tag made with the
+  # repository's own token starts no workflow.
+  tag:
+    needs: [validate, validate-arm64]
+    if: >-
+      github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): v') &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check the commit is a merged release pull request
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          title=${MESSAGE%%$'\n'*}
+          if ! [[ "$title" =~ ^chore\(release\):\ v([0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?)\ \(#[0-9]+\)$ ]]; then
+            echo "::error::\"$title\" is not the title of a merged release pull request."
+            exit 1
+          fi
+          version=${BASH_REMATCH[1]}
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merged_at != null
+            and .head.ref == \"release-prep/v$version\" and .base.ref == \"$GITHUB_REF_NAME\")] | length")
+          if [ "$merged" = "0" ]; then
+            echo "::error::$GITHUB_SHA is not the merge of the release-prep/v$version pull request."
+            exit 1
+          fi
+          declared=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw" | jq -r .version)
+          if [ "$declared" != "$version" ]; then
+            echo "::error::package.json says $declared, not $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Token of the organization's GitHub App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Tag the merge commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" > /dev/null
