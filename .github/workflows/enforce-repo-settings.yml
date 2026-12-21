@@ -10,12 +10,27 @@ permissions: {}
 jobs:
   enforce:
     runs-on: ubuntu-latest
-    continue-on-error: true
     steps:
-      - name: Ensure squash merge and delete-branch-on-merge
-        uses: actions/github-script@v9
+      # A scheduled run carries no repository in its event.
+      - name: Repository name
+        id: repo
+        run: echo "name=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_OUTPUT"
+
+      # The organization's GitHub App, limited to this repository, its settings and its labels.
+      - name: Token of the organization's GitHub App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
+          client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
+          repositories: ${{ steps.repo.outputs.name }}
+          permission-administration: write
+          permission-issues: write
+
+      - name: Ensure squash merge and delete-branch-on-merge
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ steps.app.outputs.token }}
           script: |
             const { owner, repo } = context.repo;
             const repoResp = await github.rest.repos.get({ owner, repo });
@@ -34,9 +49,9 @@ jobs:
             }
 
       - name: Sync labels (create required, delete deprecated)
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
+          github-token: ${{ steps.app.outputs.token }}
           script: |
             const { owner, repo } = context.repo;
 
@@ -113,9 +128,9 @@ jobs:
             }
 
       - name: Ensure branch protection defaults
-        uses: actions/github-script@v9
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
-          github-token: ${{ secrets.ADMIN_GH_TOKEN || github.token }}
+          github-token: ${{ steps.app.outputs.token }}
           script: |
             const { owner, repo } = context.repo;
             const branch = (context.payload.repository && context.payload.repository.default_branch) || 'main';
@@ -135,5 +150,5 @@ jobs:
               });
               core.info(`Branch protection for ${branch} ensured.`);
             } catch (e) {
-              core.warning('Failed to update branch protection: ' + e.message);
+              core.setFailed('Failed to update branch protection: ' + e.message);
             }
