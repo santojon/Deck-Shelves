@@ -14,6 +14,7 @@ import pytest
 sys.modules.setdefault("decky", types.ModuleType("decky"))
 
 import main  # noqa: E402
+from deck_shelves_backend.methods import SettingsMethods  # noqa: E402
 from loader_place import LoaderPlace  # noqa: E402
 
 CORE = {
@@ -87,8 +88,15 @@ def test_the_plugin_offers_the_cores_methods_and_the_editions_own():
         name for name, _ in inspect.getmembers(main.Plugin, inspect.iscoroutinefunction)
         if not name.startswith("_")
     }
-    # data_call is the one name a copy of the core's backend may still lack.
-    assert offered | {"data_call"} == CORE | EDITION
+    assert offered == CORE | EDITION
+
+
+def test_every_method_the_core_offers_is_one_the_edition_names():
+    core = {
+        name for name, _ in inspect.getmembers(SettingsMethods, inspect.iscoroutinefunction)
+        if not name.startswith("_")
+    }
+    assert core == set(main.CORE_METHODS) == CORE
 
 
 def test_the_plugin_class_holds_nothing_private_but_the_loaders_hooks():
@@ -320,8 +328,7 @@ def test_the_plugin_reads_the_installed_version_beside_main_py(place, monkeypatc
 
     import edition_methods
     monkeypatch.setattr(edition_methods, "_download_to", no_download)
-    url = f"https://github.com/santojon/Deck-Shelves/releases/download/v{version}/deck-shelves.zip"
-    answer = run(main.Plugin().download_release({"url": url, "filename": "deck-shelves.zip", "sha256": "a" * 64}))
+    answer = run(main.Plugin().download_release({"version": version}))
     assert answer == {"ok": False, "error": "version_not_newer"}
 
 

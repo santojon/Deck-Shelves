@@ -423,7 +423,7 @@ describe("the updates page", () => {
     const d = download();
     await d.run(found());
     expect(d.calls).toEqual([
-      ["download_release", { url: `${REPO}/releases/download/v3.5.0/deck-shelves-v3.5.0.zip`, filename: "deck-shelves-v3.5.0.zip", sha256: DIGEST }],
+      ["download_release", { version: "3.5.0" }],
     ]);
     expect(d.told).toEqual([
       ["update", "Downloading update 3.5.0…"],
@@ -451,7 +451,8 @@ describe("the updates page", () => {
       [() => ({ ok: false, error: "version_not_newer" }), "This version isn't newer than the installed one. Nothing was saved."],
       [() => ({ ok: false, error: "version_unknown" }), "The installed version couldn't be read. Nothing was saved."],
       [() => ({ ok: false, error: "pre_release_off" }), "This is a pre-release, and pre-releases are turned off. Nothing was saved."],
-      [() => ({ ok: false, error: "bad filename" }), "The download's address isn't one of Deck Shelves' releases. Nothing was saved."],
+      [() => ({ ok: false, error: "no_package" }), "The download's address isn't one of Deck Shelves' releases. Nothing was saved."],
+      [() => ({ ok: false, error: "busy" }), "The download didn't answer in time. Check Downloads before trying again."],
       [() => ({ ok: false, error: "no download folder" }), "There's no Downloads or Desktop folder to save to. Nothing was saved."],
       [() => ({ ok: false, error: "download exceeds the size cap" }), "The package is larger than any Deck Shelves release. Nothing was saved."],
       [() => ({ ok: false, error: "timed-out" }), "The download took too long. Nothing was saved."],
@@ -519,7 +520,7 @@ describe("the updates page", () => {
     await vi.advanceTimersByTimeAsync(3000);
     run.updates.ports.hostPage?.open("updates");
     await vi.advanceTimersByTimeAsync(0);
-    expect(run.calls).toEqual([{ method: "download_release", args: expect.objectContaining({ sha256: DIGEST }) }]);
+    expect(run.calls).toEqual([{ method: "download_release", args: { version: "3.5.0" } }]);
     expect(run.toasts.map((toast) => [toast.kind, toast.title])).toEqual([
       ["update", "Deck Shelves"],
       ["success", "Deck Shelves"],
@@ -539,7 +540,7 @@ describe("the updates page", () => {
     run.updates.ports.hostPage?.open("updates");
     await vi.advanceTimersByTimeAsync(0);
     expect(run.asked.map((one) => one.address)).toEqual([LATEST]);
-    expect(run.calls).toEqual([{ method: "download_release", args: expect.objectContaining({ sha256: DIGEST }) }]);
+    expect(run.calls).toEqual([{ method: "download_release", args: { version: "3.5.0" } }]);
     expect(run.opened).toEqual([]);
     run.stop();
   });

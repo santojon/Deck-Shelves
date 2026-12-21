@@ -1,6 +1,6 @@
-"""What the manual-update download may fetch and how its file may be named: this project's
-release assets on GitHub's hosts, of a version newer than the installed one, saved under a bare
-.zip name."""
+"""What the manual-update download may fetch and how its file may be named: the package of this
+project's release of a version newer than the installed one, as GitHub's API gives the release
+when asked by its tag, from GitHub's hosts, saved under a bare .zip name."""
 import json
 import os
 import re
@@ -37,6 +37,36 @@ _SEGMENT = r"[A-Za-z0-9][A-Za-z0-9._+-]*"
 _RELEASE_ASSET = re.compile(
     re.escape("https://github.com/santojon/Deck-Shelves/releases/download/") + f"({_SEGMENT})/({_SEGMENT})"
 )
+
+
+_RELEASE_BY_TAG = "https://api.github.com/repos/santojon/Deck-Shelves/releases/tags/"
+
+
+def release_address(version: Any) -> str:
+    """Where GitHub's API answers the release of a version the renderer asks for, by its tag
+    `v<version>`; "" for anything that is not a bare version."""
+    if not isinstance(version, str) or version.startswith("v") or version_rank(version) is None:
+        return ""
+    tag = f"v{version}"
+    return _RELEASE_BY_TAG + tag if re.fullmatch(_SEGMENT, tag) else ""
+
+
+def _own_zip(asset: Any, tag: Any) -> Optional[Tuple[str, str, str]]:
+    if not isinstance(asset, dict):
+        return None
+    url, name, digest = asset.get("browser_download_url"), asset.get("name"), asset.get("digest")
+    if release_asset(url) != (tag, name) or _safe_zip_name(name) != name:
+        return None
+    return url, name, digest if isinstance(digest, str) else ""
+
+
+def release_package(release: Any) -> Optional[Tuple[str, str, str]]:
+    """The release's .zip at its own address under the release's tag, with its digest as GitHub
+    gives it ("" when it gives none): (address, name, digest); None when the release has none."""
+    if not isinstance(release, dict) or not isinstance(release.get("assets"), list):
+        return None
+    found = (_own_zip(asset, release.get("tag_name")) for asset in release["assets"])
+    return next((package for package in found if package), None)
 
 
 def release_asset(url: Any) -> Optional[Tuple[str, str]]:

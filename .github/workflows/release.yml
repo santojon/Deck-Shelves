@@ -1,9 +1,9 @@
 name: "Release · Publish"
 
-# A tag vX.Y.Z pushed on the merge commit of a release pull request. The package job builds and
-# checks with a read-only token; the release job installs nothing, attests the files the package
-# job made and publishes them as the GitHub release, a pre-release for a beta or a release
-# candidate; then the release is announced.
+# A tag vX.Y.Z, which CI puts on the merge commit of a release pull request once its checks pass
+# there. The package job checks that again, then builds and checks with a read-only token; the
+# release job installs nothing, attests the files the package job made and publishes them as the
+# GitHub release, a pre-release for a beta or a release candidate; then the release is announced.
 
 on:
   push:
@@ -22,6 +22,10 @@ concurrency:
 jobs:
   package:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
     outputs:
       version: ${{ steps.version.outputs.version }}
       final: ${{ steps.version.outputs.final }}
@@ -44,6 +48,27 @@ jobs:
           case "$version" in *-*) final=false ;; esac
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "final=$final" >> "$GITHUB_OUTPUT"
+
+      # A tag on any other commit, or on one whose checks did not pass, publishes nothing.
+      - name: Check the tag is on a merged release pull request that passed CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merged_at != null
+            and .head.ref == \"release-prep/v$VERSION\" and (.base.ref == \"main\" or (.base.ref | startswith(\"release/\"))))] | length")
+          if [ "$merged" = "0" ]; then
+            echo "::error::v$VERSION is not on the merge commit of the release-prep/v$VERSION pull request."
+            exit 1
+          fi
+          passed=" $(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?per_page=100" \
+            --jq '[.check_runs[] | select(.conclusion == "success") | .name] | unique | join(" ")') "
+          for check in validate validate-arm64; do
+            if [[ "$passed" != *" $check "* ]]; then
+              echo "::error::$check did not pass on $GITHUB_SHA."
+              exit 1
+            fi
+          done
 
       # A beta or a release candidate shows what is under [Unreleased]; a final release, its own section.
       - name: Read the release notes
