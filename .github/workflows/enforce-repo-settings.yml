@@ -2,6 +2,11 @@ name: "Ops · Enforce repo settings"
 
 on:
   workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Read the current settings and print what would change; change nothing.
+        type: boolean
+        default: true
   push:
     branches: [main]
     paths: [.github/labels.json]
@@ -24,22 +29,26 @@ jobs:
           persist-credentials: false
 
       - name: Sync labels with .github/labels.json
+        env:
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry-run }}
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         with:
           script: |
             const fs = require('node:fs');
             const { owner, repo } = context.repo;
+            const dryRun = process.env.DRY_RUN === 'true';
             const wanted = JSON.parse(fs.readFileSync('.github/labels.json', 'utf8'));
             const existing = await github.paginate(github.rest.issues.listLabelsForRepo, { owner, repo, per_page: 100 });
             const byName = new Map(existing.map((label) => [label.name, label]));
+            const say = dryRun ? core.notice : core.info;
             for (const label of wanted) {
               const current = byName.get(label.name);
               if (!current) {
-                await github.rest.issues.createLabel({ owner, repo, ...label });
-                core.info(`Created label: ${label.name}`);
+                if (!dryRun) await github.rest.issues.createLabel({ owner, repo, ...label });
+                say(`${dryRun ? 'Would create' : 'Created'} label: ${label.name}`);
               } else if (current.color.toLowerCase() !== label.color || (current.description ?? '') !== label.description) {
-                await github.rest.issues.updateLabel({ owner, repo, ...label });
-                core.info(`Updated label: ${label.name}`);
+                if (!dryRun) await github.rest.issues.updateLabel({ owner, repo, ...label });
+                say(`${dryRun ? 'Would update' : 'Updated'} label: ${label.name}`);
               }
             }
             // Removing a label takes it off every issue, so a label outside the set is only reported.
