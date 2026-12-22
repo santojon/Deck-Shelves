@@ -91,7 +91,7 @@ function tilted(): string {
   const oneWay = '[data-ds-theme-tilt-direction="one-way"]';
   const against = '[data-ds-theme-tilt-direction="opposites"]';
   const focused = "[data-ds-card]:is(:focus, .sh-focus)";
-  const after = "[data-ds-card].sh-focus ~ [data-ds-card]";
+  const after = `${CARDS} > :has(> [data-ds-card].sh-focus) ~ * > [data-ds-card]`;
   const moves = "transition: transform 0.4s !important;";
   return `
 ${on} ${CARDS} { overflow-y: visible !important; perspective: 600px !important; }
@@ -105,7 +105,7 @@ ${deep}${oneWay} ${focused} { transform: perspective(600px) rotateY(calc(2 * ${T
 ${deep}${against} ${focused} { transform: ${LIFT} !important; z-index: 3 !important; }
 ${skew} [data-ds-card="refresh"] ${END_ART} { transform: skew(${TILT}) ${AWAY} !important; ${moves} }
 ${deep} [data-ds-card="refresh"] ${END_ART} { transform: perspective(600px) rotateY(calc(-2 * ${TILT})) ${AWAY} !important; ${moves} }
-${on} ${CARDS} > [data-ds-card]:first-child { margin-left: var(--ren-most-recent-offset, 2%); }
+${on} ${CARDS} > :first-child > [data-ds-card] { margin-left: var(--ren-most-recent-offset, 2%); }
 ${skew} [data-ds-card] ${COMPAT} { transform: skew(calc(-1 * ${TILT})); }
 `;
 }
