@@ -54,9 +54,19 @@ def merged_coverage(a: Iterable[Any], b: Iterable[Any]) -> list[Any]:
     ]
 
 
-def _merged_tombstones(a: list[Any], b: list[Any]) -> list[Any]:
-    every = {compact(stone): stone for stone in [*a, *b]}
-    return [every[text] for text in sorted(every)]
+def _span_of(stone: Any) -> str:
+    return compact({key: value for key, value in stone.items() if key != "at"})
+
+
+def merged_tombstones(a: list[Any], b: list[Any]) -> list[Any]:
+    """One tombstone per series and range, the latest removal kept, in one stored order."""
+    every: dict[str, Any] = {}
+    for stone in [*a, *b]:
+        span = _span_of(stone)
+        own = every.get(span)
+        if own is None or stone["at"] > own["at"]:
+            every[span] = stone
+    return sorted(every.values(), key=compact)
 
 
 def merge_segments(current: Segment | None, incoming: Segment, revive: bool = False) -> Segment:
@@ -66,7 +76,7 @@ def merge_segments(current: Segment | None, incoming: Segment, revive: bool = Fa
     return {
         "records": ordered(unheld(_merged_records(base, incoming, revive))),
         "coverage": merged_coverage(base["coverage"], incoming["coverage"]),
-        "tombstones": _merged_tombstones(base["tombstones"], incoming["tombstones"]),
+        "tombstones": merged_tombstones(base["tombstones"], incoming["tombstones"]),
     }
 
 

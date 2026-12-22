@@ -3,7 +3,7 @@ files, and the operations over a whole folder (capture, snapshots, import, resto
 and history), as `data_*` methods a consumer's backend exposes to its renderer."""
 
 # The npm package's version; `npm version` keeps the two equal.
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 # Imported after the version, which the methods answer.
 from .datasets import Dataset

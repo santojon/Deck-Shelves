@@ -280,11 +280,10 @@ describe("the plugin's rules for the themes that style the Home", () => {
     await stop();
   });
 
-  it("give the new badge the fill and the letters a theme gives the client's toggles", async () => {
+  it("leave the new badge to the client's look", async () => {
     const { stop } = await started();
     const sheet = home.page.querySelector(SHEET)?.textContent ?? "";
-    expect(sheet).toContain("--ds-new-badge-bg: var(--colored-toggles-main-color);");
-    expect(sheet).toContain("--ds-new-badge-color: var(--colored-toggles-friends-text-color);");
+    expect(sheet).not.toContain("--ds-new-badge");
     await stop();
   });
 
