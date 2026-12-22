@@ -75,13 +75,15 @@ release and the announcements. Technical detail is in
 
 - **Random orders hold still**: a shelf's random order stays the same for the time chosen in "Shuffle again" (24 hours by default), also after a Steam restart, past midnight and when another plugin refreshes the shelf; Refresh shuffles it right away, and a time of 0 shuffles at every start, as 3.4.2 did. The first start of 3.5 keeps the order 3.4.2 last drew while its 24 hours last. A random recipe's draw stays the same while the plugin runs.
 
-- **Search**: the Quick Access panel, the settings and the documentation each have a search field at the top. It finds rows, sections, tabs, headings and your shelves and profiles by name, in your language and in English, and takes you there: it opens the sections on the way and moves the focus to what you picked. A row the panel hides is opened in the side column, and a row that only shows with another switch on leads to that switch. On the Home, search also finds your shelves by title and moves to the shelf's first game.
+- **Search**: the Quick Access panel, the settings and the documentation each have a search field at the top. It finds rows, sections, tabs, headings and your shelves and profiles by name, in your language and in English, and takes you there: it opens the sections on the way and moves the focus to what you picked. A row the panel hides is opened in the side column, and a row that only shows with another switch on leads to that switch. On the Home, search also finds your shelves by title and moves to the shelf's first game. Its field over the Home says "Search games" until you type.
 
 - **Prices and "New"**: discount and price filters leave out games without a price; with no price known they used to show the whole library. "New" looks at the purchase date, or the date the game entered your library, so a recent update no longer makes a game look new.
 
 - **Online metadata**: with it on, sorting by metacritic, review score or release date fetches the missing data on every kind of shelf (tabs, store, composite and filter shelves without conditions included), not only on filter, collection, recipe and list shelves. A store request that got no answer is asked again on the next pass instead of being kept as "no data" for 14 days, and in offline mode the screensaver no longer fetches store screenshots.
 
 - **Hand-written settings**: filters and visibility rules with values no editor writes, by hand or by another program, are read as stored. A level outside the scale or a collection id with spaces finds nothing, a limit or an hour written as text counts as a number, and a value that cannot be read leaves its condition without effect.
+
+- **Art you set for a game**: a cover, background or logo you set for a game in Steam shows on its cards, behind the shelf and in the logo's place as soon as Steam saves it, without restarting Steam.
 
 - **Visibility rules**: the Holidays rule keeps its date ranges when saved and applies on the right days after a restart, a regular shelf's visibility rules apply on the Home too, and smart shelves that depend on the dock, charging or an external display show and hide the moment that changes.
 
