@@ -18,6 +18,50 @@ from .system import System
 # The store search sends seven requests at once.
 REQUESTS_AT_ONCE = 8
 
+# The methods an edition exposes to the renderer, by what each does: `read` changes nothing,
+# `write` changes the settings or the restore points, `erase` removes what cannot be brought back,
+# `files` reads or writes outside the plugin's folders, `network` asks a server. A method of
+# SettingsMethods that is not here is never one the renderer can call.
+RENDERER_METHODS: dict[str, str] = {
+    "core_version": "read",
+    "get_settings": "read",
+    "set_settings": "write",
+    "was_settings_recovered": "read",
+    "reset_settings": "erase",
+    "keep_account_salt": "write",
+    "list_backups": "read",
+    "create_backup": "write",
+    "create_safety_snapshot": "write",
+    "restore_backup": "write",
+    "delete_backup": "erase",
+    "clear_backups": "erase",
+    "export_backup": "files",
+    "import_backup": "files",
+    "export_settings": "files",
+    "data_status": "read",
+    "data_protocol": "read",
+    "data_call": "write",
+    "data_sizes": "read",
+    "data_recovery": "read",
+    "export_full_backup": "files",
+    "inspect_full_backup": "files",
+    "import_full_backup": "files",
+    "erase_all_data": "erase",
+    "write_json_file": "files",
+    "read_json_file": "files",
+    "default_folder": "read",
+    "pictures_folder": "read",
+    "list_folder": "files",
+    "save_picture": "files",
+    "read_image": "files",
+    "system_info": "read",
+    "hardware_info": "read",
+    "request": "network",
+    "earlier_import_marker": "read",
+    "earlier_settings": "read",
+    "import_earlier_settings": "write",
+}
+
 
 class SettingsMethods:
     """The settings methods. Each runs off the event loop, so that a slow disk or a large document

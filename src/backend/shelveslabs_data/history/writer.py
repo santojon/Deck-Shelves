@@ -6,7 +6,7 @@ from typing import Any
 from ..datasets import Dataset
 from ..session import Session, transact
 from .records import EMPTY, Record, identity_of, join, ordered
-from .segments import Segment, merged_coverage
+from .segments import Segment, merged_coverage, merged_tombstones
 
 
 def _stored(current: Segment, record: Record) -> Record:
@@ -25,7 +25,13 @@ def _written(current: Segment | None, part: dict[str, Any]) -> Segment:
     ids = {identity_of(record) for record in records}
     kept = [item for item in base["records"] if identity_of(item) not in ids]
     coverage = merged_coverage(base["coverage"], part["coverage"])
-    return {**base, "records": ordered(kept + records), "coverage": coverage}
+    tombstones = merged_tombstones(base["tombstones"], [])
+    return {
+        **base,
+        "records": ordered(kept + records),
+        "coverage": coverage,
+        "tombstones": tombstones,
+    }
 
 
 def write_parts(
