@@ -6,6 +6,8 @@ release and the announcements. Technical detail is in
 
 ## [Unreleased]
 
+## [3.5.1] - 2026-12-23
+
 - **Recently played updates without restarting Steam**: a game you just played moves up in the shelves sorted by last played as soon as you are back on Home.
 
 - **A smaller download**: the package is over a quarter smaller, with the same texts in every language.
