@@ -1,0 +1,17 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Getting started
+    url: https://github.com/santojon/Deck-Shelves/discussions/48
+    about: A walk through the first shelves.
+  - name: Questions and ideas
+    url: https://github.com/santojon/Deck-Shelves/discussions
+    about: Ask, share your shelves or talk an idea through before it becomes a request.
+  - name: Discord
+    url: https://discord.gg/EChuVEDakk
+    about: Chat with other users.
+  - name: r/DeckShelves
+    url: https://www.reddit.com/r/DeckShelves/
+    about: Share your shelves and see others'.
+  - name: Report a security problem
+    url: https://github.com/santojon/Deck-Shelves/security/advisories/new
+    about: Privately, never in a public issue.

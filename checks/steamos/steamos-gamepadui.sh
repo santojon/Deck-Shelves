@@ -18,7 +18,7 @@ run_checks() {
     return $fail
   fi
 
-  local required_shims=("react.ts" "react-dom.ts" "react-dom-client.ts" "react-jsx-runtime.ts")
+  local required_shims=("react.ts" "host-api.ts")
   for shim in "${required_shims[@]}"; do
     if [[ -f "$shims_dir/$shim" ]]; then
       echo "  ✅ shim: $shim"
@@ -29,7 +29,7 @@ run_checks() {
     fi
   done
 
-  if grep -qE "external|alias.*react|shims/react" "$root/vite.plugin.config.ts" 2>/dev/null; then
+  if grep -qE "external|alias.*react|shims/react|host-react" "$root/vite.plugin.config.ts" 2>/dev/null; then
     echo "  ✅ Vite config isolates React (shims or externals)"
     ((pass++))
   else
@@ -60,7 +60,7 @@ run_checks() {
     ((fail += dom_issues))
   fi
 
-  if [[ -f "$root/src/runtime/platform.ts" ]]; then
+  if [[ -f "$root/src/ports/environment.ts" ]]; then
     echo "  ✅ Platform abstraction layer exists"
     ((pass++))
   else

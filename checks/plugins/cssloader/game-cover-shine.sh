@@ -6,33 +6,25 @@ run_checks() {
   local pass=0
   local fail=0
   local src="$root/src"
+  local home="$src/ports/home"
 
-  if grep -q 'useNativeCardClassInjection' "$src/components/shelf/GameCard.tsx" 2>/dev/null; then
-    echo "  ✅ Native card class promoted onto .ds-card (shine reaches DS cards)"
+  # The theme's shine targets the client's card class, so the plugin's cards carry it too.
+  if grep -q 'LibraryItemBox' "$home/appearance.ts" 2>/dev/null \
+     && grep -q 'classes:' "$home/appearance.ts" 2>/dev/null; then
+    echo "  ✅ The client's card class is handed to the plugin's cards"
     ((pass++))
   else
-    echo "  ❌ Missing native card class promotion — shine won't reach DS cards"
+    echo "  ❌ The client's card class is not handed on — the shine won't reach the plugin's cards"
     ((fail++))
   fi
 
   # Forcing ::after opacity turns the theme's focus animation into a static stripe.
-  local _shine_files="$src/components/shelf/shelfStylesheetTemplate.ts $src/components/shelf/shelfStyles.ts $src/themes/adapters/focusRoundCompat.ts"
-  if grep -qs '::after' $_shine_files \
-     && ! grep -qs '\.ds-card::after\s*{[^}]*opacity:\s*1' $_shine_files; then
+  if grep -qs '::after[^}]*opacity:\s*1' "$home/theme-rules.ts"; then
+    echo "  ❌ ::after opacity forced — breaks the shine animation"
+    ((fail++))
+  else
     echo "  ✅ ::after opacity left to the theme (no forced opacity 1)"
     ((pass++))
-  else
-    echo "  ❌ ::after opacity may be force-overridden — breaks shine animation"
-    ((fail++))
-  fi
-
-  if grep -qs 'data-ds-theme-focus-round-compat="true"' $_shine_files \
-     && grep -qs '\.ds-card.*::after' $_shine_files; then
-    echo "  ✅ Shine ::after suppressed under Round Compat flag"
-    ((pass++))
-  else
-    echo "  ❌ Missing Round Compat suppression for shine ::after"
-    ((fail++))
   fi
 
   if grep -rqi 'flangrande-game-cover-shine-color\s*:[^"]*=\|--flangrande-game-cover-shine-color[^"]*"\s*:' "$src" 2>/dev/null; then

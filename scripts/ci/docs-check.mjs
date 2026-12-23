@@ -1,38 +1,15 @@
 #!/usr/bin/env node
-/* Checks the docs against the code: coverage of filters, sorts, sources, smart-shelf
-   modes and templates; mermaid diagrams; inlined icons; shipped text. */
+/* Checks the docs against the code: coverage of the filter types, sort keys, built-in sources,
+   smart-shelf recipes and templates; mermaid diagrams; inlined icons; shipped text. */
 import { readFileSync, existsSync, readdirSync } from "node:fs";
 import { execSync } from "node:child_process";
+import { createRequire } from "node:module";
 import path from "node:path";
 
 const root = process.cwd();
 const read = (p) => readFileSync(path.join(root, p), "utf8");
 const failures = [];
 const ok = [];
-
-// Bracket matching keeps a file with several exported arrays unambiguous.
-function arrayBlock(src, name) {
-  const re = new RegExp(`(export\\s+)?const\\s+${name}\\b[^=]*=\\s*\\[`);
-  const m = re.exec(src);
-  if (!m) return "";
-  // Start at the `[` that OPENS the literal — the last one in the match, since a
-  // type annotation (`: FilterItemType[] =`) also contains brackets.
-  const open = m.index + m[0].length - 1;
-  let depth = 0;
-  for (let i = open; i < src.length; i++) {
-    if (src[i] === "[") depth++;
-    else if (src[i] === "]" && --depth === 0) return src.slice(open + 1, i);
-  }
-  return "";
-}
-
-function enumBlock(src, name) {
-  const m = new RegExp(`${name}\\s*=\\s*z\\.enum\\(\\[([\\s\\S]*?)\\]\\)`).exec(src);
-  return m ? m[1] : "";
-}
-
-const quoted = (block) => [...block.matchAll(/["'](\w+)["']/g)].map((m) => m[1]);
-const valueIds = (block) => [...block.matchAll(/value:\s*["']([\w_]+)["']/g)].map((m) => m[1]);
 
 function checkCoverage(label, ids, docPath) {
   const unique = [...new Set(ids)];
@@ -48,19 +25,23 @@ function checkCoverage(label, ids, docPath) {
   else ok.push(`${label}: ${unique.length}/${unique.length} documented in ${docPath}`);
 }
 
-// coverage
-const filterUtils = read("src/components/conditions/utils.tsx");
-const editorConsts = read("src/components/qam/modals/editShelf/constants.ts");
-const types = read("src/types.ts");
-const templates = read("src/domain/templates.ts");
+// coverage: the game criteria the core is built on list the filter types and sort keys, and the
+// core lists what its editors offer.
+const fromCore = createRequire(createRequire(path.join(root, "package.json")).resolve("@deck-shelves/core/package.json"));
+const { FILTERS, SORTS } = fromCore("@open-gaming-tools/game-criteria");
+const { EDITOR_IDS } = await import("@deck-shelves/core");
 
-checkCoverage("Filter types", quoted(arrayBlock(filterUtils, "ALL_FILTER_TYPES")), "docs/filters.md");
-checkCoverage("Sort keys", valueIds(arrayBlock(editorConsts, "SORT_OPTIONS")), "docs/filters.md");
-checkCoverage("Built-in sources", valueIds(arrayBlock(editorConsts, "V3_SOURCE_OPTIONS")), "docs/filters.md");
-checkCoverage("Smart-shelf modes", quoted(enumBlock(types, "SmartShelfModeSchema")), "docs/smart-shelves.md");
+checkCoverage("Filter types", Object.keys(FILTERS), "docs/filters.md");
+checkCoverage("Sort keys", Object.keys(SORTS), "docs/filters.md");
+checkCoverage("Built-in sources", EDITOR_IDS.builtInSources, "docs/filters.md");
+checkCoverage(
+  "Smart-shelf recipes",
+  [...EDITOR_IDS.smartRecipes, ...EDITOR_IDS.retiredSmartRecipes],
+  "docs/smart-shelves.md",
+);
 checkCoverage(
   "Shelf templates",
-  [...templates.matchAll(/id:\s*["']([\w_]+)["']/g)].map((m) => m[1]),
+  [...EDITOR_IDS.shelfTemplates, ...EDITOR_IDS.onlineTemplates],
   "docs/shelf-templates.md",
 );
 
@@ -95,7 +76,6 @@ const rectSet = (src) =>
     .map((m) => `${m[1]},${m[2]},${m[3]},${m[4]}`));
 const ICON_PAIRS = [
   { svg: "assets/icon.svg", tsx: "src/components/icons.tsx", marker: "translate(-340.6,-224.7) scale(0.76)", name: "DeckShelvesLogo", min: 10 },
-  { svg: "assets/tab-icon.svg", tsx: "src/index.tsx", marker: "rotate(-6 18.6 18.5)", name: "DeckShelvesIcon", min: 3 },
 ];
 for (const { svg, tsx, marker, name, min } of ICON_PAIRS) {
   const svgSrc = read(svg);
@@ -127,7 +107,9 @@ for (const { svg, tsx, marker, name, min } of ICON_PAIRS) {
     try { return execSync(`git ls-files -- ${paths}`, { cwd: root, encoding: "utf8" }).split("\n").filter(Boolean); } catch { return null; }
   };
   const docs = tracked("README.md CHANGELOG.md RELEASE_NOTES.md docs");
-  const code = tracked("src scripts main.py");
+  // The backend packages kept in src/backend/ are their packages' text, checked there.
+  const copied = ["src/backend/deck_shelves_backend/", "src/backend/shelveslabs_data/"];
+  const code = tracked("src scripts main.py")?.filter((f) => !copied.some((folder) => f.startsWith(folder)));
   if (!docs || !code) ok.push("Shipped text: skipped (not a git checkout)");
   else {
     const hits = [];

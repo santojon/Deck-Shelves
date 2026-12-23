@@ -14,7 +14,7 @@ _STEAM_ID64_BASE = 76561197960265728
 def _requested_steam_id64(arg: Any) -> Optional[str]:
     """The SteamID64 the frontend read from the running client, kept only when it is an individual account's."""
     sid = arg.get("steamid") if isinstance(arg, dict) else None
-    if isinstance(sid, str) and re.fullmatch(r"7656119\d{10}", sid) and int(sid) > _STEAM_ID64_BASE:
+    if isinstance(sid, str) and re.fullmatch(r"7656119[0-9]{10}", sid) and int(sid) > _STEAM_ID64_BASE:
         return sid
     return None
 
@@ -53,31 +53,54 @@ def get_steam_id64(requested: Optional[str] = None) -> Optional[str]:
         return None
 
 
-def aes_128_cbc(key: bytes, body: bytes) -> str:
+# Chromium's cookie key is PBKDF2-SHA1 of a password over this salt, 16 bytes, with an IV of spaces.
+_COOKIE_SALT = b"saltysalt"
+_COOKIE_IV = b" " * 16
+
+
+def _openssl_env() -> dict:
+    # The loader's LD_LIBRARY_PATH points at its bundled libssl, which breaks the system openssl CLI.
+    return {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
+
+
+def _unpadded(data: bytes) -> str:
+    pad = data[-1] if data else 0
+    if 0 < pad <= 16:
+        data = data[:-pad]
+    return data.decode("utf-8", errors="replace")
+
+
+def _openssl_decrypt(password_fd: int, iterations: int, body: bytes):
+    # -saltlen needs OpenSSL 3.2 or later: the salt is nine bytes, one more than its default.
+    return _sp_run(
+        ["openssl", "enc", "-d", "-aes-128-cbc", "-nopad", "-pbkdf2", "-md", "sha1",
+         "-iter", str(iterations), "-S", _COOKIE_SALT.hex(), "-saltlen", str(len(_COOKIE_SALT)),
+         "-iv", _COOKIE_IV.hex(), "-pass", f"fd:{password_fd}"],
+        input=body, capture_output=True, timeout=5, env=_openssl_env(), pass_fds=(password_fd,),
+    )
+
+
+def aes_128_cbc(password: bytes, iterations: int, body: bytes) -> str:
+    """A Chromium cookie value decrypted by openssl, which derives the key from the password itself:
+    the password goes through a pipe, so neither it nor the key is on a command line. "" on any
+    failure."""
     try:
-        iv = b" " * 16
-        # The loader's LD_LIBRARY_PATH points at its bundled libssl, which breaks the system openssl CLI.
-        env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
-        result = _sp_run(
-            ["openssl", "enc", "-aes-128-cbc", "-d",
-             "-K", key.hex(), "-iv", iv.hex(), "-nopad"],
-            input=body, capture_output=True, timeout=5, env=env,
-        )
-        if result.returncode != 0:
-            return ""
-        dec = result.stdout
-        pad = dec[-1] if dec else 0
-        if 0 < pad <= 16:
-            dec = dec[:-pad]
-        return dec.decode("utf-8", errors="replace")
+        read, write = os.pipe()
+        try:
+            with os.fdopen(write, "wb") as pipe:
+                pipe.write(password)
+            result = _openssl_decrypt(read, iterations, body)
+        finally:
+            os.close(read)
+        return _unpadded(result.stdout) if result.returncode == 0 else ""
     except Exception:
         return ""
 
 
 def macos_safe_storage_password() -> Optional[bytes]:
-    """The Chromium "Safe Storage" password from the login Keychain. The
+    """The Chromium "Safe Storage" password of Steam's web views from the login Keychain. The
     service name varies by app, so try the likely ones fail-soft."""
-    for service in ("Steam Safe Storage", "Chromium Safe Storage", "Chrome Safe Storage"):
+    for service in ("Steam Safe Storage", "Chromium Safe Storage"):
         try:
             r = _sp_run(["security", "find-generic-password", "-w", "-s", service],
                         capture_output=True, timeout=4)

@@ -1,10 +1,131 @@
 # Release Notes
 
 What changed in each Deck Shelves release. This is the text used for the GitHub
-release, the Decky store update and the announcements. Technical detail is in
+release and the announcements. Technical detail is in
 [CHANGELOG.md](CHANGELOG.md).
 
 ## [Unreleased]
+
+## [3.5.1] - 2026-12-23
+
+- **Recently played updates without restarting Steam**: a game you just played moves up in the shelves sorted by last played as soon as you are back on Home.
+
+- **A smaller download**: the package is over a quarter smaller, with the same texts in every language.
+
+- **Back to where you were in each shelf**: moving up or down to a shelf returns to the last game you were on in it.
+
+- **Online shelves no longer offer the library**: a shelf that joins only wishlist and store games no longer ends with a "View more" that opens your library.
+
+## [3.5.0] - 2026-12-22
+
+- **Steam client**: 3.5 runs on the Steam client builds that run their interface as ES modules, under Decky Loader 4. On an earlier client build, keep 3.4.2.
+
+- **Play history with its own controls**: Deck Shelves keeps on the device which games you open, when and for how long, and how you use your shelves, and sends none of it anywhere. Statistics, Suggestions and the Rewind read it, and backups and restore points carry it. It is on by default; Settings → Data & Backup → Privacy and history turns it off, or removes a year or all of it.
+
+- **Deck Shelves Rewind**: once a year, on one day between 15 and 23 December, Deck Shelves tells the story of your year of play, in chapters that end with the kind of player the year made you. A row in the panel opens it until 6 January, and a card at the top of the Home until you put it away. Each card can be saved as a picture or copied, the year's games can become a shelf, and past years stay in an archive in Settings → Statistics.
+
+- **Alerts**: an alert follows a shelf or a saved filter and tells you when a game enters it, or leaves it if you ask, such as a wishlist game going on sale. Alerts are checked while you are not in a game, and the Alerts tab in Settings says where each one stands.
+
+- **Statistics from your play**: the Statistics tab adds how you have been playing lately, from the play history, and the archive of your Rewinds.
+
+- **Games to discover**: the Suggestions tab picks games from your library on the device (ones to pick up again, added recently, never started, like the ones you play most, and more), each with the reason it is there, and any set can be saved as a filter.
+
+- **QuickLayer's fields**: with QuickLayer installed, shelves can filter and sort by the play it records on the device (sessions, time and days played, the average and last session, battery per hour), and "Played with QuickLayer" is a shelf source.
+
+- **Sharing a shelf**: Share, in a shelf's menu, gives a short code; Import shared, in the panel and in Data & Backup, adds the shelf on another device. What only makes sense on yours, such as a condition on your friends, stays out.
+
+- **Interface level**: the Light mode and Advanced mode switches are now one choice of three, Light, Normal or Advanced, picked right in the panel's row, and a search hit in another level offers to switch to it.
+
+- **Data & Backup**: the Backup tab is now Data & Backup. It shows what the data takes, and **Export all data** writes one file with your settings, history and archived Rewinds that any device reads back.
+
+- **Your 3.4 settings come along**: the first time 3.5 starts, it takes from 3.4 your shelves, smart shelves, saved filters, profiles, snapshots, statistics, play history, pinned games, queue and custom tags, with each Steam account's own shelves on a shared Deck, and says "Settings imported from Deck Shelves 3.x" once. Nobody is asked again which account owns which shelves. The update changes nothing of 3.4: its files, what it kept in Steam and its synced copy stay as they were.
+
+- **Going back to 3.4**: installing 3.4 again shows your settings as they were the day you updated; what you changed in 3.5 is not there. Clearing the update, tabs, theme discovery or adaptive timeout cache in 3.5 also clears what 3.4 kept there, and 3.4 builds it again.
+
+- **Updating again after going back**: 3.5 opens with its own settings, as you left them in 3.5. What you changed in 3.4 meanwhile comes over only when you ask: "Import from Deck Shelves 3.x" in Settings → Data & Backup shows when 3.4 last saved and what it holds, and takes a snapshot of your 3.5 settings before it brings 3.4's in.
+
+- **Settings sync between 3.4 and 3.5**: with sync on, 3.5 reads the copy 3.4 synced once, at its first sync, and keeps a copy of its own after that. A device still on 3.4 and one on 3.5 no longer sync with each other; update both to keep them in step.
+
+- **What 3.4 does not understand**: 3.5 keeps pinned games, the queue and custom tags with your settings, and saves conditions on data other plugins add; 3.4 reads neither, so a backup made in 3.5 and restored in 3.4 goes without them.
+
+- **Plugins made for version 4 of the Deck Shelves API**: plugins that add shelf sources, filters or sorts through it stop working in 3.5 until they move to version 5. The shelves that use them keep their settings.
+
+- **TabMaster tabs with a preview**: "Import from TabMaster" in the shelf list now shows every shelf it would create from your TabMaster tabs, in their order, with what did not come over exactly (a filter left out, a close match, a sort), and imports the ones you keep ticked after your shelves, in one go, with a snapshot first. Hidden tabs become hidden shelves, a tab that matches no game comes in turned off, and each tab keeps the kinds of apps and the hidden games setting it had. Settings → Data & Backup can also import a copy of the TabMaster settings file. Files from its 3.2 release come over too: a local collection becomes a copy of its games on the day of the import, said in the report; one this account does not have matches no game, so a tab that depends on it comes in turned off, with the reason and, when the file keeps it under another account, which one; local collections no tab uses are counted and left out; the Steam Machine and Steam Frame compatibility filters keep their level. Each of Steam's own library tabs a file can hold becomes the shelf source of the same rule, Ready to Play, Great on Steam Machine, Great on Steam Frame, SteamOS Compatible, Non-Steam and Soundtracks included; Collections is listed as skipped.
+
+- **Deck Shelves in the Quick Access tabs**: the new "Native integrations" switch, right after Enabled in the panel, puts a Deck Shelves section at the top of the client's own Quick Settings tab, turned on by you after Deck Shelves asks. There you choose the active profile, turn automatic switching on or off, see the profile a trigger holds, and open Profiles.
+
+- **Deck Shelves' own Quick Access tab**: with its option on, in Experimental, the tab sits in the block of plugin tabs after Performance, below QuickLayer's tab when both are installed, and a tab another plugin already keeps right after Performance stays where it is. Steam still knows it as the tab it knew in 3.4, so the menu opens on it again when you left it there.
+- **The own Quick Access tab without a restart**: turning its option on or off shows or removes the tab right away, and Steam no longer asks to restart.
+
+- **Update downloads**: Download fetches only a release newer than the one installed, a pre-release only with the pre-release option on, and opens only Deck Shelves' own release pages; pressing it again while a download runs does nothing, and a download that takes longer than 45 seconds stops. A download that fails says why in its notice and saves nothing; the release page opens only for a release without a package. Pressed with no newer release, or with no answer from GitHub, it says so. The package goes to your Downloads folder, or to Desktop without one. A file already there with the package's name is kept: the new package is saved next to it as `deck-shelves-v<version>-2.zip`, and the toast says where. At start, update checks stop retrying while update notices are off.
+
+- **Your wishlist through your Steam session**: Deck Shelves reads your wishlist from the Steam store's record of your account, with the session the Steam client already has. Only when that gives no list does it ask Steam's Web API, with your account's ID and, for a private wishlist, your session's token, as before; that read gives up after 15 seconds.
+
+- **Coming from a 2.x version of the Decky Store**: a zip's install does not find 2.x's settings on its own. Export your settings in 2.x, then in 3.5 set the interface level to Advanced and, in Settings → Advanced tools, import the file under Snapshots and restore it.
+
+- **Fewer wishlist requests when they fail**: when your wishlist cannot be read (offline, no answer in time, or an error), Deck Shelves keeps the last list it read and waits before asking again, instead of asking at every refresh.
+
+- **Safe Mode you can get out of on the spot**: leaving Safe Mode brings your shelves back to Home right away, without restarting Steam, and its notice goes only once that is saved; if Steam does not save it, Safe Mode and the notice stay. Safe Mode still turns on when Home did not finish loading on three of the last six starts, and a start where Home never opened no longer counts. Settings → Advanced tools → Diagnostics shows whether Safe Mode is on and how the last six starts went, and ends with a recovery that works even without Home: export everything first, leave Safe Mode, clear the start records (your settings, game lists, profiles, snapshots and accounts stay) and clear every cache, each saying what it clears before and what it did after. The Safe Mode notice offers the same, and "Report issue" there sends Safe Mode's state with the report. Clearing every cache now also clears what 3.4 kept in Steam and 3.5 no longer reads.
+
+- **Bug reports fill the form**: "Report a problem" fills the interface mode, the Safe Mode line from Diagnostics and the version lines of the issue form, which arrived empty before.
+
+- **Releases you can check**: each release's ZIP comes with a list of every file in it and where it comes from, a list of the libraries it includes with their licenses, and SHA-256 sums, and a release is published only after its build provenance checks out (`gh attestation verify <file> --repo santojon/Deck-Shelves`). Diagnostics also shows the core the backend runs, and says so when the plugin and its backend come from different builds.
+
+- **"Force CSS Loader themes" is gone**: your CSS Loader themes reach every shelf on their own, so the Experimental section no longer has the switch.
+
+- **Steam's own controls again**: the switches, sliders, buttons, fields, dropdowns and sections of the panel, the settings and the dialogs are Steam's own again, as in 3.4.2, so they follow the active theme. What Deck Shelves draws itself takes Steam's colours, corners, font and focus look, and a theme change reaches it at once.
+
+- **Copied diagnostics in English**: the lines about Steam, the theme and other plugins in the text Diagnostics copies are in English, as in bug reports.
+
+- **Filter shelves**: a filter shelf without any condition shows your whole library, minus the games you hid from it, instead of staying empty, and one without a sort of its own uses the sort chosen in the general editor. A shelf marked as manual stays in manual order even when its filter has a sort of its own, and the first decoration card in a filter shelf puts a manual order in the filter that the Home follows.
+
+- **Composite shelves**: the filter for the children applies to every child, local and online, together with each child's own filter. In manual order without a base order, the games you did not place keep each source's order instead of going by name.
+
+- **Sorting**: "Sort: descending" with no sort chosen changes nothing; it used to sort by name, backwards. Price sorts order by price wherever a price is known, in any source, and break ties by name. On a sorted library tab, of two shortcuts with the same name the shelf keeps the one that comes first in its sort.
+
+- **Random orders hold still**: a shelf's random order stays the same for the time chosen in "Shuffle again" (24 hours by default), also after a Steam restart, past midnight and when another plugin refreshes the shelf; Refresh shuffles it right away, and a time of 0 shuffles at every start, as 3.4.2 did. The first start of 3.5 keeps the order 3.4.2 last drew while its 24 hours last. A random recipe's draw stays the same while the plugin runs.
+
+- **Search**: the Quick Access panel, the settings and the documentation each have a search field at the top. It finds rows, sections, tabs, headings and your shelves and profiles by name, in your language and in English, and takes you there: it opens the sections on the way and moves the focus to what you picked. A row the panel hides is opened in the side column, and a row that only shows with another switch on leads to that switch. On the Home, search also finds your shelves by title and moves to the shelf's first game. Its field over the Home says "Search games" until you type.
+
+- **Prices and "New"**: discount and price filters leave out games without a price; with no price known they used to show the whole library. "New" looks at the purchase date, or the date the game entered your library, so a recent update no longer makes a game look new.
+
+- **Online metadata**: with it on, sorting by metacritic, review score or release date fetches the missing data on every kind of shelf (tabs, store, composite and filter shelves without conditions included), not only on filter, collection, recipe and list shelves. A store request that got no answer is asked again on the next pass instead of being kept as "no data" for 14 days, and in offline mode the screensaver no longer fetches store screenshots.
+
+- **Hand-written settings**: filters and visibility rules with values no editor writes, by hand or by another program, are read as stored. A level outside the scale or a collection id with spaces finds nothing, a limit or an hour written as text counts as a number, and a value that cannot be read leaves its condition without effect.
+
+- **Art you set for a game**: a cover, background or logo you set for a game in Steam shows on its cards, behind the shelf and in the logo's place as soon as Steam saves it, without restarting Steam.
+
+- **Visibility rules**: the Holidays rule keeps its date ranges when saved and applies on the right days after a restart, a regular shelf's visibility rules apply on the Home too, and smart shelves that depend on the dock, charging or an external display show and hide the moment that changes.
+
+- **Surprise Me** with an automatic count shows 2, 3 or 4 recipes a day instead of 1, 2 or 3, and with smart shelves on and no regular shelf, the Home shows the smart shelves.
+
+- **"Use shelf as Recents" where there is no recent games row**: the row hides as with "Hide recent games", and a row another plugin has taken stays as that plugin left it.
+
+- **Empty shelves set to collapse** ("Collapse when the shelf is empty") show their collapsed title, "+ title", while they have no games.
+
+- **The focus after hiding**: hiding a game or a shelf from a card's menu moves the focus to the next card, or to the row below or above; before, no card kept it. A shelf's menu opened from the Quick Access panel closes the side column first and opens in front of it.
+
+- **Side navigation and search**: the side navigation shows each shelf by its saved title, without the "+ " of collapsed shelves or the id of shelves that hide their title, and the D-pad goes through the plugins' entries below the shelves and wraps around. Search finds the games of the shelf shown in the recent games row, under that shelf's title, and with "Open virtual keyboard" off it no longer asks for the keyboard.
+
+- **Screensaver**: in Safe Mode it leaves Steam's idle timers alone, so the screen dims as without the plugin, and with the plugin off it stops and Steam's idle timers come back. The button that wakes it only closes it, without launching the card's game or moving the focus; over a search or the side navigation it closes the search, keeping the text, and gives the focus back to the card. With no image to show, or where it cannot open, it tries again after your next input instead of every second.
+
+- **Side column and editor**: the column's General tab has the "Show description" switch, and the eye on a lower row of the showcase, screensaver or search hides that row in the panel. The editor's tab list shows Steam's own tabs, Ready to Play (installed here or on another of your computers, without the games your account cannot play now), Soundtracks and the device and controller tabs among them, with collections under the Collection type (a shelf saved with a collection as its tab keeps showing it); a shelf made from the Favorites template keeps its tab when saved without opening the list; the "Library available" rule shows "Internal" instead of a key name; and a title of only spaces becomes "Shelf", like an empty one. The column now opens beside the panel rather than over it, so the panel stays in view and is no longer dimmed; the D-pad moves through the column's rows without scrolling the panel behind it, a left press goes back to the row that opened it, and a dropdown in it opens over it and returns to its control.
+
+- **Importing by category** opens with the file's categories already ticked, again for every file you read.
+
+- **Profiles that keep only some settings**, such as one imported with only "Hide recent games", change only those settings when applied.
+
+- **Switching Steam account** while the plugin runs asks the account question at once, without waiting for a restart.
+
+- **Snapshots**: restoring one first takes a snapshot of what it replaces ("Before a restore"), an exported snapshot leaves out the other accounts' settings on the device, and the list no longer shows the copies set aside as unreadable, which never restored.
+
+- **Your Steam account ID stays on the device**: recipe answers no longer keep it and no plugin receives it; a plugin that gives data per account gets a value of its own instead. Right after Steam starts, until the account is recognised (5 to 15 seconds), recipe smart shelves ask again instead of reusing their kept answer, so a random recipe can change order in that moment.
+
+- **Diagnostics** outside Linux, the copied text and the problem report no longer show the computer's name as its model.
+
+- **Traditional Chinese** (Taiwan, Hong Kong and Macau) has its own translation.
+
+- **For plugin authors**: `getIntegrations` lists the plugins registered through the API, once per name, as installed while they are mounted; plugins 3.4 found on its own no longer appear. `getEnvironment().isGamepadUi` is always true and `os` names the system Deck Shelves runs on. `getAssetUrls` answers the art Deck Shelves already has for an app: for one no card has shown yet the first read is empty and the next one has it, and the blurred hero and the store background are empty.
 
 ## [3.4.2] - 2026-12-01
 
@@ -177,7 +298,7 @@ release, the Decky store update and the announcements. Technical detail is in
 
 - **Safe mode catches a home that fails every other start**: the shelves switch off when the home screen failed to finish loading on three of the last six Steam starts; leaving safe mode starts the count over.
 
-- **Better bug reports**: System information and the pre-filled bug report now say how the session booted (origin, phase timings, watchdog verdict, long tasks, seeded cache), warnings and errors always reach the Diagnostic log, and an empty wishlist shelf always says why there.
+- **Better bug reports**: System information and the pre-filled bug report now say how the session booted (origin, phase timings, the startup guard's verdict, long tasks, seeded cache), warnings and errors always reach the Diagnostic log, and an empty wishlist shelf always says why there.
 
 - **Lighter visibility rules**: performance and peripheral checks behind visibility rules are answered from a short-lived backend cache instead of re-reading the system on every evaluation; System information still reads the hardware live.
 
@@ -234,34 +355,34 @@ release, the Decky store update and the announcements. Technical detail is in
 ## [3.3.4] - 2026-10-11
 
 - **On a standalone host that knows its own hardware, the plugin now trusts the host's device identity.** When the host reports what device it's running on (and which plugin version it loaded), device-aware shelves use that, falling back to the plugin's own detection otherwise — and the Diagnostics panel and bug-report text now show the host's device and that version too.
-- **A new Performance panel (Settings → Advanced → Developer mode) shows how busy the home-screen layer is** — boot/mount timing, how many timers and watchers are active, and how often the home screen is re-checking itself — for anyone helping diagnose a slowdown. It only updates when you press Refresh, just like the existing System Information panel.
+- **A new Performance panel (Settings → Advanced → Developer mode) shows how busy the home-screen layer is** — boot/mount timing, how many timers and observers are active, and how often the home screen is re-checking itself — for anyone helping diagnose a slowdown. It only updates when you press Refresh, just like the existing System Information panel.
 - **Lower background CPU/battery use on the home screen.** Several background checks that used to run on a fixed timer (to keep the native Recents row hidden correctly and to highlight the focused game) now only run in response to an actual change, and every shelf shares one check instead of each running its own. Highlight tracking also fully pauses while you're in a game. No visible change to behavior — just less work happening when nothing's changing.
 - **New smart shelves no longer show your hidden games by default.** A shelf like "Recently Played" or "On Deck" used to treat a hidden game the same as any other — now it's filtered out from the start. It's a regular, visible filter on the shelf, so you can open the shelf's filter settings and remove it (or set it to "any") if you want hidden games back on that one. Shelves you already created aren't affected.
 - **A faster startup.** A few background trackers that aren't needed for the home screen's first paint now start a beat later, once things settle, instead of competing with it right away. No visible change otherwise.
 - **More resilient startup.** If the home screen's shelves ever fail to finish loading, the plugin now backs off automatically after 20 seconds — restoring Steam's own recents row too — so Steam's own home stays usable, instead of potentially getting stuck.
-- **Fixed a shelf reading from a Steam collection sometimes showing incomplete content for a few seconds right after restarting Steam**, then correcting itself a moment later. Most noticeable on a composite shelf that combines a collection with other sources. Confirmed fixed on a real library that hit this every restart.
-- **Fixed the home screen's hero background sometimes briefly showing the wrong game's art while things are still loading on restart**, before settling on the right one a couple of seconds later. Confirmed fixed with a frame-by-frame recording of an actual restart.
+- **Fixed a shelf reading from a Steam collection sometimes showing incomplete content for a few seconds right after restarting Steam**, then correcting itself a moment later. Most noticeable on a composite shelf that combines a collection with other sources.
+- **Fixed the home screen's hero background sometimes briefly showing the wrong game's art while things are still loading on restart**, before settling on the right one a couple of seconds later.
 - **The home screen no longer visibly reorganizes itself while shelves finish loading after a restart.** Steam's own home now stays fully visible and usable the whole time; your shelves then appear all at once, already in their final order, instead of shifting around as each one finishes loading.
 - **Shelves built from a Steam collection — on their own or combined with other sources — now show up noticeably faster after restarting Steam**, and smart shelves remember their last result across a restart instead of recalculating from scratch every time. Combined, these measurably shorten how long the home screen takes to settle after a restart.
-- **The Performance panel's numbers are now color-coded** (good/worth-watching/worth-investigating), matching the same color language as the existing on-screen debug overlay, so you don't have to know what "normal" looks like to spot something off.
+- **The Performance panel's numbers are now color-coded** (good, fair, poor), matching the same color language as the existing on-screen debug overlay, so you don't have to know what "normal" looks like to spot something off.
 - **Fixed a few Performance panel labels showing up in English regardless of your chosen language, and one label missing everywhere, including English.** Both are now fixed across all supported languages.
-- **Fixed the home screen sometimes sitting on Steam's plain home for a few extra seconds before your shelves appeared, and gamepad focus occasionally getting stuck with nothing selectable afterward.** Both are fixed together — the shelves now appear as soon as they're actually ready, measured dropping from over 4 seconds to about 1 on a real device.
+- **Fixed the home screen sometimes sitting on Steam's plain home for a few extra seconds before your shelves appeared, and gamepad focus occasionally getting stuck with nothing selectable afterward.** Both are fixed together — the shelves now appear as soon as they're actually ready.
 - **Shelves that pull from your wishlist or the Steam store now load noticeably faster when you return to the home screen**, instead of waiting on the network every single time.
 - **Fixed gamepad navigation occasionally freezing completely after returning to the home screen** — shelves visible, but nothing selectable and no way to move focus. This could repeat on every return until Steam was restarted; it's now caught and avoided.
 - **Fixed shelves disappearing for an entire session after restarting Steam while you were in a game, the Quick Access panel, or settings**, instead of on the home screen. A safety feature meant to catch a genuinely stuck startup was mistaking "home hasn't been opened yet" for "home is stuck" — it now waits correctly.
 - **With cloud sync on, one device's profile no longer bleeds its settings onto another** (e.g. a docked machine's "Showcase" profile no longer shows up on a handheld running its own profile).
 - **Game artwork no longer re-downloads every time you return to the home screen**, which was adding avoidable delay — your custom artwork still updates instantly when you change it.
 - **Fixed a card's "Update" hint sometimes still showing after the update had already finished**, making the quick-launch action look like it launched the game instead of updating it — the action itself was always correct, only the label was stale. It now stays current.
-- **Even less background work while you're in a game.** Two more Home-screen helpers (the card badge overlay and the Side Nav panel) now pause entirely while a game is running, instead of continuing to watch for changes with nothing to show — picking back up the moment you return.
-- **Coming back to the home screen is now fast — about a second instead of five or six — and it no longer shows Steam's plain home first.** Whether you return from a game's page, the Library or anywhere else, your shelves appear complete right away and your previously selected game stays selected. Measured on a real Deck across 20 back-and-forth trips.
-- **Snappier home rebuilds in general:** a few per-card costs (price lookups, layout checks, animation sampling) now happen once per rebuild instead of once per game. The plugin also stops watching the whole screen for changes once your shelves are in place (it watches just the home area), which cut the return-to-home time further to about 0.65 s on average.
+- **Even less background work while you're in a game.** Two more Home-screen helpers (the card badge overlay and the Side Nav panel) now pause entirely while a game is running, instead of continuing to look for changes with nothing to show — picking back up the moment you return.
+- **Coming back to the home screen is now fast — about a second instead of five or six — and it no longer shows Steam's plain home first.** Whether you return from a game's page, the Library or anywhere else, your shelves appear complete right away and your previously selected game stays selected.
+- **Snappier home rebuilds in general:** a few per-card costs (price lookups, layout checks, animation sampling) now happen once per rebuild instead of once per game. Once your shelves are in place, the plugin also follows changes in the home area only, instead of the whole screen, so returning home is quicker still.
 - **A safety net for bad starts.** If the home screen fails to finish loading on three Steam starts in a row, the plugin steps aside on the next start — Steam's own home stays usable — and tells you in the Quick Access panel, with a "Leave safe mode" button to try again on the following restart.
 - **Even less idle work:** background checks for friends activity and launcher catalogs now run only if something you've set up actually uses them, and the hero background pauses its focus tracking while you're in a game.
 - **New: Frame and Machine awareness** — card badges and two new filters use the compatibility rating of the device you are on, the VR filter distinguishes VR only / supported / none, and ARM64 is built and tested in CI.
 - **New: Setup wizard with setup packs** — nine starting points (quick presets, situation packs, by device) applied in one step with a preview, recommendations from your library statistics and a one-tap undo; the first-run tour now ends with "configure now / default / from scratch".
 - **Standalone hosts can now ride the plugin's cloud sync for their own settings**, merged key by key so no device ever rolls another one back. Nothing to configure; it stays empty until a host uses it.
 - **Groundwork for cooperative plugin auto-update.** When a standalone host that can run its own copy of the plugin is the chosen owner and carries a version at least as new, the loader's copy steps aside instead of running twice, and takes over again on its own if the host's copy never shows up. Off until a host turns the capability on.
-- **A host running inside a VR headset session now counts as a VR-capable device** for device-aware shelves, and the Performance panel's observer counts now cover the shelf and card watchers too.
+- **A host running inside a VR headset session now counts as a VR-capable device** for device-aware shelves, and the Performance panel's observer counts now cover the shelf and card observers too.
 - **The first-run tour lost its redundant "Feature tour" heading, stopped cutting off the top of its screens, and now covers everything.** Back moved to the dialog's own button row, and four screens were added for the home layout and themes, shortcuts, statistics and suggestions, and the optional extras.
 - **Two VR shelf templates, and setup packs that fit their device.** "VR games" and "VR only" join the templates; the Frame pack starts from them, and the Machine pack now switches on the full living-room look. "Deck Verified", "Deck Playable" and "Deck Picks" are now "Verified / Playable / Picks for this device": they follow the rating of the Steam device you are on, so they make sense on a Steam Machine or a Steam Frame too. On a Deck, nothing changes.
 - **The Setup wizard got a real face.** Packs are tiles with icons under three groups, picking one shows exactly what it adds with counters and a check on what you already have, and applying ends on a done screen with Undo right there. It also stopped taking a row of the Quick Access list: open it from the wand icon in the title bar, or from the first-run banner on a fresh install.
@@ -289,7 +410,7 @@ release, the Decky store update and the announcements. Technical detail is in
 - **Fixed the first shelf sitting glued to the top of the home screen on installs without a CSS Loader theme** — it now has the same hero band above its title as the native recents row.
 - **Fixed gamepad focus sometimes getting stuck in Steam's search box after a restart** — shelves visible but impossible to reach with the d-pad until Steam was restarted again. The plugin now reliably moves focus onto the first card once the shelves are up.
 - **Fixed the home screen occasionally coming up completely blank after a Steam restart** — no shelves, nothing to select, and only another restart would bring them back. Two of the plugin's own startup paths could collide and one wiped the other's shelves; they can no longer touch each other.
-- **Much lower battery drain while the home screen just sits there.** Two things kept Steam's renderer busy the whole time the Home was open — a loading shimmer that never stopped on cards outside the visible area, and the slow hero zoom redrawing a screen-wide image 60 times a second. The shimmer now ends on its own and the zoom drifts in small steps that look the same; measured on a Deck, an idle home screen went from about one and a half CPU cores to a fraction of one.
+- **Much lower battery drain while the home screen just sits there.** Two things kept Steam's renderer busy the whole time the Home was open — a loading shimmer that never stopped on cards outside the visible area, and the slow hero zoom redrawing a screen-wide image 60 times a second. The shimmer now ends on its own and the zoom drifts in small steps that look the same, so an idle home screen costs a fraction of what it did.
 - **On an install with two hosts, saving settings no longer logs occasional "mirror write failed" errors** when both hosts happen to save at the same moment.
 
 ## [3.3.3] - 2026-10-01
@@ -361,7 +482,7 @@ release, the Decky store update and the announcements. Technical detail is in
 - **The project's usage numbers are now public.** The README and the [website](https://santojon.github.io/Deck-Shelves/) show Decky Store installs, GitHub traffic and npm downloads, refreshed weekly — no account or external analytics involved. Larger figures now read compactly (`16.7k` rather than `16,692`).
 - **New, optional toggle: your own Deck Shelves tab right in the Quick Access Menu, next to Notifications and Settings** — no more opening Decky's plugin list first. Off by default; enable it under Experimental and restart Steam (turning it off prompts for a restart too — the tab only fully clears after one). Still experimental — leave it off unless you're comfortable testing something new.
 - **New, optional toggle: Showcase mode.** When you leave the Home idle, Deck Shelves slowly cycles through your shelves like a screensaver, panning across each shelf's own games before moving on — any button, touch or scroll stops it immediately. Configurable delay and per-shelf timing. Off by default.
-- **New on the website: dedicated guide pages for TabMaster, UnifiDeck and CSS Loader**, each with a step-by-step on how the integration works — linked right from the "Works with your setup" cards.
+- **New on the website: a guide page for each plugin and theme loader Deck Shelves works with**, each with a step-by-step on how the integration works.
 - **The QAM and sidecar's "Additional Features" section was getting crowded, so it's now four smaller sections**: Additional Features, Navigation & Search, Online Features, and Experimental. Nothing about your settings changed — just how they're grouped.
 
 ### Fixed
@@ -446,7 +567,7 @@ release, the Decky store update and the announcements. Technical detail is in
 - **Shelves that jump to the top when you need them.** Give a shelf an auto-pin condition — the same conditions as visibility rules — and it floats to the top of your home while the condition is true (a "Docked" shelf when you dock, a "Battery saver" shelf when the battery runs low), then drops back when it clears.
 - **Shelves that tuck themselves away.** Turn on Auto-collapse, then give a shelf conditions (or "collapse when empty") — it folds down to just its title in that context and expands again when it clears.
 - **See when a profile switches itself.** When an auto-switch trigger applies a profile, a quick notification tells you which one. Prefer silence? A new **Disable notifications** toggle turns off Deck Shelves' own notifications only.
-- **Recover from a crash with one tap.** If the settings screen ever fails to load and you have snapshots saved, it now offers **Restore a snapshot** so you can roll back to a working setup.
+- **Recover from a crash with one tap.** If the settings screen ever fails to load and you have snapshots saved, it now offers **Restore a snapshot** so you can roll back to settings that worked.
 - **The plugin version now appears on every settings page and in the Quick Access panel**, so it's always easy to find when filing a bug report.
 - **System information now shows your real CSS Loader themes** — the actual active theme names and how many are installed.
 - **A quick feature tour.** The first time you open Deck Shelves it walks you through the main features — shelves, smart shelves, filters, personalization, search, side navigation, profiles & triggers, online features and advanced tools. Skip it anytime, and replay it whenever you like from the **Replay feature tour** button on the About page.
@@ -465,7 +586,7 @@ release, the Decky store update and the announcements. Technical detail is in
 ### Fixed
 
 - **The Quick Access sidecar behaves properly.** It no longer collapses on its own a moment after you open it, it comes back **closed** after you open the Steam menu and return, and pressing **B** now closes it (staying on the Deck Shelves tab, like the left-D-pad) instead of jumping back to the plugin list.
-- **Your settings are safer.** A single bad value can no longer reset everything to defaults — the plugin keeps what it can read and leaves the rest of your setup intact.
+- **Your settings are safer.** A single bad value can no longer reset everything to defaults — the plugin keeps what it can read and leaves the rest of your settings intact.
 - **The first shelf no longer sticks to the very top of the screen when you hide the native recents.** It now keeps the same top spacing the native recents row had, instead of gluing its title to the top edge.
 - **The price-range filter now works for the store games you don't own.** A store or wishlist price shelf is meant to show games you can buy — but it used to list **every** unowned game regardless of price, including free-to-play ones. Games you don't own now appear only when their real price falls in your chosen range, so the shelf stays a proper buy-list and free titles no longer show up in a paid range.
 - **Fixed a recurring stutter on the home.** Every ~30 seconds the interface could freeze for a couple of seconds — sometimes swallowing a button press so navigation felt stuck on a shelf. Deck Shelves now reuses the parsed price data instead of re-reading it for every game, so the home stays smooth.
@@ -496,7 +617,7 @@ release, the Decky store update and the announcements. Technical detail is in
 
 ### Added
 
-- **Run Deck Shelves on the machine you're developing on.** If your Deck / Linux PC / Windows PC already has Decky Loader, `pnpm run deploy:local` builds and installs the plugin straight into it — no SSH, no second machine. It never installs Decky for you; point `DECKY_PLUGINS_DIR` at your install if it's in a non-standard spot.
+- **Run Deck Shelves on the machine you're developing on.** If your Deck / Linux PC / Windows PC already has Decky Loader, one command builds and installs the plugin straight into it — no SSH, no second machine. It never installs Decky for you; point `DECKY_PLUGINS_DIR` at your install if it's in a non-standard spot.
 - **Other plugins can now offer their own export / import formats.** When a companion plugin adds one, it shows up under Settings → Backup, so you can move your shelves, smart shelves and saved filters between tools without losing anything.
 
 ### Changed
@@ -521,7 +642,7 @@ release, the Decky store update and the announcements. Technical detail is in
 
 - **Remap (or disable) the gamepad buttons that trigger shelf actions.** New Shortcuts card in Settings lets you change which buttons fire: hide/remove a card, toggle highlight, quick-launch (Install / Play / Resume / Uninstall / Pause), open Quick Search, open Side Navigation. Defaults match today's layout (`X`, `Y`, `View`, `L1+R1`, `L1+L1`). Pick a row → "Capture", press your new combination (single button, two-button chord, or double-tap of the same button), and it persists. Card-level shortcuts can be disabled entirely if you don't want them at all. Navigation shortcuts can be remapped but not disabled (they're the only entry point to those features). `A`, `B`, `Menu`, `Steam` and the screenshot button are reserved by the system and rejected — even in combinations.
 - **Drag-and-drop reorder for the unified shelf list.** With "Unified list" on, each row in Settings → Shelves now has a `⋮⋮` handle on the left. Grab it and drop the row anywhere in the list — the order persists across restarts. The ↑ / ↓ buttons stay put so gamepad-only users keep a fast path.
-- **External launcher game discovery.** If you've installed EmuDeck, RetroDECK, Heroic, Lutris, Moonlight, or Chiaki, Deck Shelves now reads their game lists in the background (read-only — no writes, no telemetry) and surfaces them through the matching shelf sources (e.g. "Heroic library", "EmuDeck collections"). Games that you've already added as non-Steam shortcuts show up; the rest stay cached for a future "import as shortcut" surface. The probe never blocks plugin boot, and a launcher you install mid-session is picked up within 15 minutes without restarting Steam.
+- **External launcher game discovery.** If you've installed EmuDeck, RetroDECK, Heroic, Lutris, Moonlight, or Chiaki, Deck Shelves now reads their game lists in the background (read-only — no writes, no telemetry) and surfaces them through the matching shelf sources (e.g. "Heroic library", "EmuDeck collections"). Games that you've already added as non-Steam shortcuts show up; the rest stay cached for a future "import as shortcut" surface. Reading them never blocks plugin boot, and a launcher you install mid-session is picked up within 15 minutes without restarting Steam.
 - **76 new built-in filters + sorts + shelf sources.** Filter games by genres, categories, franchise, VR support, multiplayer type, family sharing, DLC ownership, soundtrack ownership, launch count, average session length, never completed, recently abandoned, installed but never played, played only once, achievement percentage range, storage device (SSD vs SD), installed size, compat data quality, EmuDeck/RetroDECK/Heroic/Lutris/Chiaki/Moonlight launchers, executable type, launch option tags, custom tags, parser categories, hidden launcher shortcuts. Sort by most/least launched, longest/shortest session, most ignored, rediscovered recently, completion %, closest to completion, rarest achievements, newest/oldest installed, oldest unplayed, newest purchased, largest/smallest install, SSD/SD priority, friends playing now, most friends owning, trending among friends, plus 5 randomisation variants. Use new shelf sources: dynamic Steam collections, followed games, ignored games, DLC, soundtracks, pinned games, history, session queues, recently updated games, games with events, games with workshop updates, controller-specific. (External launcher sources show up but need the next backend release to populate their game lists.)
 - **Composite filter modes.** New "Weighted filter" (sum-of-weights ≥ threshold), "Priority filter" (first-match wins), "Exclusion group" (any match excludes). Each wraps multiple child filters with a different combination policy than the existing AND/OR groups.
 - **Built-in chip on every Deck Shelves first-party integration.** Open Settings → Integrations and you'll see a green BUILT-IN tag on every entry shipped by Deck Shelves itself, distinguishing them from third-party plugins.
@@ -534,11 +655,11 @@ release, the Decky store update and the announcements. Technical detail is in
 - **"Features" section in the QAM hides whole surfaces.** New section with 5 toggles: Regular shelves, Smart shelves, Filters, Synthetic cards, Plugin API integrations. Each is on by default; turning one off hides every related UI surface (data is preserved — re-enabling restores everything).
 - **"Network features" section consolidates the online toggles.** All four network-gated toggles (online features master + wishlist + price sort + hide-owned) now live in one labeled block instead of being scattered.
 - **Light mode hides more advanced surfaces now.** With "Light mode" on, the QAM/sidecar additionally hides: smart-shelves at bottom, surprise-me, the four global visual sliders (logo size, logo top offset, description height, description-logo gap). Eight advanced controls vanish; values stay persisted.
-- **Profiles in the QAM.** New collapsible "Profiles" section sits above Behavior. Shows up once you have at least one shelf. Save your current setup with one tap (➕), or pick a saved profile from the dropdown to apply it instantly. "None" detaches the active marker without changing anything.
+- **Profiles in the QAM.** New collapsible "Profiles" section sits above Behavior. Shows up once you have at least one shelf. Save your current settings with one tap (➕), or pick a saved profile from the dropdown to apply it instantly. "None" detaches the active marker without changing anything.
 - **About page redesigned to match the new Settings page.** Same back arrow, same title typography, same trailing icon slot — they read as a pair now.
 - **Unified shelf list actually renders on the home.** With "Unified shelf list" on, the home merges regular + smart shelves using the order you set in the Shelves detail panel. New shelves you create fall to the end until you place them.
 - **Light mode hides the first advanced toggle.** With "Light mode" on, the "Force CSS Loader themes" advanced toggle disappears from the QAM/sidecar. More advanced sections gain Light Mode treatment in upcoming releases.
-- **Usage profiles.** Save your entire setup (every toggle, every shelf, every saved filter) as a named profile from the Settings page → Profiles card. Apply switches your live setup to the saved snapshot in one tap (with a "this will replace everything" confirm). Duplicate forks a profile, Rename relabels, Delete removes the snapshot. An "Active" badge marks whichever profile is currently applied; Detach unties without losing anything.
+- **Usage profiles.** Save all your settings (every toggle, every shelf, every saved filter) as a named profile from the Settings page → Profiles card. Apply switches your current settings to the saved snapshot in one tap (with a "this will replace everything" confirm). Duplicate forks a profile, Rename relabels, Delete removes the snapshot. An "Active" badge marks whichever profile is currently applied; Detach unties without losing anything.
 - **Shelves detail does full CRUD now.** Add / Edit / Delete buttons inline on every shelf (the same modals the QAM list opens). Regular and smart shelves side by side, with a small Normal / Smart chip on each row so the type is obvious at a glance.
 - **Unified shelf list toggle (preview).** New toggle under Smart shelves: "Unified shelf list". Off by default. Flipping it on for now changes the Shelves detail to a single merged column ordered by `allShelvesOrder` — the home itself stays split until the next release ships the merged render path.
 - **Light mode toggle (preview).** New toggle under Smart shelves: "Light mode". Flipping it on persists, but doesn't hide anything in the QAM yet — the per-section visibility gates ship in the next release.
@@ -570,7 +691,7 @@ release, the Decky store update and the announcements. Technical detail is in
 
 - **CSS Loader themes can now restyle every text colour in the plugin UI.** The about pages, settings details, error / warning banners and filter helpers used to hard-code shades of white and grey; they now read from the `--ds-text` / `--ds-text-dim` / `--ds-text-faint` / `--ds-danger` / `--ds-warn` / `--ds-link` CSS variables. Default appearance is unchanged unless a theme overrides those tokens.
 - **External plugins built against `@deck-shelves/api` now receive correctly-shaped game data.** The published contract promised a clean `PublicAppMeta` (with `isSteam`, `playtimeMinutes`, …) but the runtime was handing plugins Steam's raw object (`is_non_steam`, `playtime_forever`, …). Filter predicates and sort functions from external plugins effectively ran on the wrong shape. Fixed at the runtime boundary; first-party Deck Shelves filters keep working unchanged. No action needed from you — anyone shipping a plugin against the api package will see correct values starting in this build.
-- **Devkit lives in its own folder.** The development-only tooling (CDP probes, screenshot pipeline, perf bench) moved out of `scripts/devtools/deck/` into `deckprobe/`, with its own README / CHANGELOG / `package.json` / Python package layout. End-user impact: nothing — your installed plugin doesn't ship the deckprobe. Contributors using `pnpm devtools:cli`, `pnpm screenshots`, `pnpm perf:bench`, `pnpm uitests` use the new paths transparently (the npm scripts were updated).
+- **Devkit lives in its own folder.** The development-only tooling (device diagnostics, screenshot pipeline, perf bench) moved into a folder of its own. End-user impact: nothing — your installed plugin doesn't ship it. Contributors using `pnpm devtools:cli`, `pnpm screenshots`, `pnpm perf:bench`, `pnpm uitests` use the new paths transparently (the npm scripts were updated).
 - **Side panel title leads with the gear icon** so the panel reads as a settings surface at a glance. The behavior section icon was swapped to a sliders pictogram so the gear is reserved for the full-page Settings entry.
 - **Side panel background matches the QAM theme.** Previously the side panel forced a fixed dark colour even when the QAM around it was themed; now it lets whatever theme the QAM is using show through.
 - **Visual fields grouped by their owner.** In the Edit Shelf modal, the QAM Visual section, and the side panel, each parent toggle is immediately followed by its dependent controls and they only appear once the parent is turned on. No more hunting for the "logo position" dropdown three rows below the "Show logo" toggle.
@@ -588,7 +709,7 @@ release, the Decky store update and the announcements. Technical detail is in
 - **Side panel could be pushed below the visible area** with logo + description on. Promoted (full-page) shelves no longer add extra padding for the logo zone — the logo composes inside the existing hero area instead of pushing the card row off the screen.
 - **Accidental side panel open** when moving onto the rightmost button in a row. Pressing right twice on the same focused element is now required to expand the panel; the first press just lands the focus there.
 
-> Plugin API changes (`registerSearchProvider`, `registerSideMenuProvider`, new descriptor types, public registry getters) are tracked in [api/RELEASE_NOTES.md](api/RELEASE_NOTES.md).
+> Plugin API changes (`registerSearchProvider`, `registerSideMenuProvider`, new descriptor types, public registry getters) are tracked in api/RELEASE_NOTES.md.
 
 ## [2.4.3] - 2026-06-12
 
@@ -846,7 +967,7 @@ release, the Decky store update and the announcements. Technical detail is in
 - **Settings save reliability hotfix.** A regression in this update could cause shelves to "disappear" on the next load (in fact they were silently reset to defaults because the new update-notifier settings were rejected by the loader). Fixed before release; existing shelves are preserved.
 - **Smart shelves now respect "Match native size" on first appearance.** Previously, a smart shelf could render at the default card size when it mounted later than the rest (e.g. smart shelves gated by visibility windows), even with the global "Match native size" toggle on. They now pick up the native dimensions on the first frame.
 - **`appStatus = running` filter picks up running games promptly — and no more empty "loading gap" between shelves.** Two paired fixes for the same area. The plugin now subscribes to Steam's game-launch event and re-reads the live state right away (debounced 1.5 s so the multi-event launch sequence coalesces into one refresh) — Running shelves update without waiting for the 30-second poll. And the transient spinner that used to flash between shelves on every refresh (visible as a 30 px empty band) is now reserved for the very first load; subsequent refreshes keep the prior content visible until the new metadata lands.
-- **Shelf-card menu — the `Deck Shelves` entry reliably appears in the native menu (across SteamOS 3.5 → 3.9).** Long-press or press the menu button on any card in your shelves and the full native Steam menu (Play, Manage, Properties, achievements, friends playing, etc.) now opens with the Deck Shelves submenu appended at the bottom — not replacing the native entries. Several stacked issues were silently hiding the submenu: the bundle's loader couldn't find the menu actions; modern Steam wraps the context menu in a memo / thin function wrapper that hid the actual class our injection needed to patch; menu labels were reading from the wrong i18next instance and falling back to English. All of those are addressed, plus a parallel injection path patches Steam's menu class directly at plugin mount as a safety net for future Steam UI changes. The DFL fallback menu (when the native one can't be reached) was also enriched with Verify integrity / Uninstall / Browse screenshots so it matches the native menu more closely.
+- **Shelf-card menu — the `Deck Shelves` entry reliably appears in the native menu (across SteamOS 3.5 → 3.9).** Long-press or press the menu button on any card in your shelves and the full native Steam menu (Play, Manage, Properties, achievements, friends playing, etc.) now opens with the Deck Shelves submenu appended at the bottom — not replacing the native entries. Menu labels follow your language instead of falling back to English. The DFL fallback menu (when the native one can't be reached) was also enriched with Verify integrity / Uninstall / Browse screenshots so it matches the native menu more closely.
 
 ## [2.1.1] - 2026-05-09
 
@@ -895,7 +1016,7 @@ release, the Decky store update and the announcements. Technical detail is in
 ### Changed
 
 - **Up to 50 cards per shelf.** The per-shelf limit slider now goes to 50 in both the regular and smart shelf editors.
-- **"New" tag matches the native one.** Themes that recolor the native SteamOS "Novo / New" badge (Colored Toggles, Obsidian, Outrun, etc.) now tint our badge in the same color automatically — no extra setup. Without a theme it stays the native Steam blue.
+- **"New" tag matches the native one.** Themes that recolor the native SteamOS "Novo / New" badge (Colored Toggles, Obsidian, Outrun, etc.) now tint our badge in the same color automatically, with nothing to set. Without a theme it stays the native Steam blue.
 - **Random isn't offered as a base sort under manual order.** Manual order + random would re-shuffle the shelf on every render, defeating the explicit ordering. Existing shelves that had this pairing keep their stored value; the option is just hidden from the dropdown.
 - **Less Proton / runtime noise in smart shelves.** Quick Play, Deck Picks, Rediscover and On Deck now skip non-game entries (Proton, Steam Linux Runtime, redistributables, tools) so the shelves surface real games even when your library has a lot of system-managed installs.
 
@@ -1131,7 +1252,7 @@ release, the Decky store update and the announcements. Technical detail is in
 
 ### Added
 
-- **Dev workflow scripts.** `pnpm run precommit`, `deploy:verify`, and a full `update` family for dependency management.
+- **Dev workflow scripts.** `pnpm run precommit` and a full `update` family for dependency management.
 - **Recents hidden = gamepad skips the recents section.** Focusable elements in the hidden recents receive `tabindex=-1` so the D-pad jumps directly to shelves. Programmatic focus moves to the first shelf card with retries if needed.
 - **New shelves appear at the top of the list.** Duplicated shelves appear right below the original, and creating a blank shelf opens the edit modal immediately.
 - **Screenshot automation** covers the Create Shelf picker and the Import Shelves modal, and navigates robustly to the Decky plugin tab regardless of locale.
@@ -1180,7 +1301,7 @@ release, the Decky store update and the announcements. Technical detail is in
 - **"Highlight first game"** renders the first card in a shelf as a landscape featured card.
 - **"Hide recent games"** toggle hides the native recents section from the home.
 - **Crash protection** — home mount errors automatically disable shelves with a retry button in the QAM.
-- **Developer / Publisher filter** — preloads data in batches so long publisher lists aren't slow.
+- **Developer / Publisher filter** — preloads data in groups so long publisher lists aren't slow.
 
 ### Changed
 
@@ -1220,8 +1341,8 @@ release, the Decky store update and the announcements. Technical detail is in
 
 ### Added
 
-- **Runtime webpack class discovery.** Steam's obfuscated class names are discovered at plugin mount, so shelf selectors survive Steam updates without hardcoded hashes.
-- **Static classmap seed.** Selectors are available immediately at startup, before runtime discovery completes.
+- **Class names read at plugin mount.** Shelf selectors survive Steam updates without hardcoded hashes.
+- **Static classmap seed.** Selectors are available immediately at startup, before the class names are read.
 
 ### Changed
 

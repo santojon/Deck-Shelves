@@ -65,11 +65,11 @@ run_checks() {
     ((fail++))
   fi
 
-  if [[ -f "$root/src/shims/host-ui.ts" ]]; then
-    echo "  ✅ host-ui shim exists"
+  if [[ ! -e "$root/src/shims/host-ui.ts" ]]; then
+    echo "  ✅ one loader shim"
     ((pass++))
   else
-    echo "  ❌ host-ui shim missing"
+    echo "  ❌ a second loader shim is back"
     ((fail++))
   fi
 

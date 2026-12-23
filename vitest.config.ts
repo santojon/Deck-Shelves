@@ -1,15 +1,18 @@
 import { defineConfig } from 'vitest/config'
 import { fileURLToPath } from 'node:url'
 
-// The @host/* shims read globals that only exist in the live renderer, so tests alias them to stubs.
+// The @host/api shim reads globals that only exist in the live renderer, so tests alias it to a stub.
 export default defineConfig({
   define: {
     __DEV__: JSON.stringify(true),
+    __QA__: JSON.stringify({}),
+    __QA_ON__: JSON.stringify(false),
   },
   resolve: {
+    // The linked packages would otherwise load the React copies in their own node_modules.
+    dedupe: ['react', 'react-dom'],
     alias: {
       '@host/api': fileURLToPath(new URL('./src/test/stubs/host-api.ts', import.meta.url)),
-      '@host/ui': fileURLToPath(new URL('./src/test/stubs/host-ui.ts', import.meta.url)),
     },
   },
   test: {

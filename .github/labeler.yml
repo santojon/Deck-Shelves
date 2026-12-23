@@ -1,0 +1,30 @@
+# Area labels by the paths a pull request changes. Feature areas (home, shelves, rewind...) live in
+# the core package and are set by hand.
+
+area::ports:
+  - changed-files:
+      - any-glob-to-any-file: ["src/ports/**", "src/client/**", "src/shims/**", "src/runtime/**"]
+
+area::panel:
+  - changed-files:
+      - any-glob-to-any-file: "src/places/**"
+
+area::integrations:
+  - changed-files:
+      - any-glob-to-any-file: "src/tab-import/**"
+
+area::updates:
+  - changed-files:
+      - any-glob-to-any-file: "src/updates/**"
+
+area::backend:
+  - changed-files:
+      - any-glob-to-any-file: ["main.py", "src/backend/**"]
+
+area::i18n:
+  - changed-files:
+      - any-glob-to-any-file: "texts/**"
+
+area::build:
+  - changed-files:
+      - any-glob-to-any-file: ["scripts/**", "checks/**", "plugin.json", "vite.plugin.config.ts"]

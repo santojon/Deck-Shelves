@@ -79,11 +79,12 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq 'deck-shelves-dialog' "$src" 2>/dev/null; then
-    echo "  ✅ Modal styles scoped under .deck-shelves-dialog"
+  if grep -q '"data-ds-obsidian"' "$src/ports/home/themes.ts" 2>/dev/null \
+     && grep -q 'data-ds-obsidian="1"' "$src/ports/home/theme-rules.ts" 2>/dev/null; then
+    echo "  ✅ The theme is detected and its rule keys on the Home area's mark"
     ((pass++))
   else
-    echo "  ⚠️  Modal styles may not be scoped — Obsidian theme overrides possible"
+    echo "  ⚠️  No Obsidian mark and rule on the Home area"
     ((fail++))
   fi
 

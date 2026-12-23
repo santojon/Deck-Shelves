@@ -9,6 +9,10 @@ total_pass=0
 total_fail=0
 results=()
 
+# The core's backend and the data library's, kept in src/backend/ as copies of their packages', are
+# their packages' code and are checked there: every grep the checks run leaves them out.
+grep() { command grep --exclude-dir=deck_shelves_backend --exclude-dir=shelveslabs_data "$@"; }
+
 echo "╔══════════════════════════════════════════════╗"
 echo "║     Deck Shelves — Compatibility Checks      ║"
 echo "╚══════════════════════════════════════════════╝"

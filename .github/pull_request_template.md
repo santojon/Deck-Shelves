@@ -1,17 +1,15 @@
 <!--
-  Start the title with a tag; it decides the version bump:
-    patch: [FIX] [ENHANCEMENT] [PERF] [QA]
-    minor: [FEATURE] [CLEANUP]
-    major: [REFACTOR]
-  Example: [FIX] Prevent shelf from disappearing on reboot
+  Title: `type(optional scope): summary`, lowercase, no final period. It becomes the CHANGELOG line.
+  Example: fix(home): keep the shelf after a reboot
 -->
 
-## What and why
+## What changed
 
-<!-- What this PR changes and why. Add "Closes #123" for issues it fixes, and screenshots for UI changes. -->
+<!--
+  What and why. "Closes #123" for an issue it fixes, and screenshots for a screen change.
+  A change users notice also gets its line under `## [Unreleased]` in RELEASE_NOTES.md.
+-->
 
-## Checklist
+## How it was checked
 
-- [ ] Entry under `## [Unreleased]` in `RELEASE_NOTES.md` (and in `CHANGELOG.md` with `(#123)` for a fixed issue or technical detail).
-- [ ] `pnpm run validate:ci` passes.
-- [ ] Tested on a device, or explained why it isn't needed.
+<!-- `pnpm run validate:ci`, and the device and system it ran on, or why it needs no device. -->

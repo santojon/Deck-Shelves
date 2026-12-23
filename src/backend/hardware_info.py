@@ -96,6 +96,38 @@ def _mem_total_bytes() -> Optional[int]:
     return _mem_linux() or _mem_posix() or _mem_windows()
 
 
+_MEMORY_BLOCKS = "/sys/devices/system/memory"
+
+
+def _online_memory() -> Optional[int]:
+    try:
+        block = int(_read(_MEMORY_BLOCKS + "/block_size_bytes") or "", 16)
+        names = [e.name for e in os.scandir(_MEMORY_BLOCKS) if e.name.startswith("memory")]
+    except (OSError, ValueError):
+        return None
+    online = sum(1 for name in names if _read(f"{_MEMORY_BLOCKS}/{name}/online") == "1")
+    return block * online or None
+
+
+def _gpu_memory() -> Optional[int]:
+    for card in ("card0", "card1"):
+        found = _read("/sys/class/drm/" + card + "/device/mem_info_vram_total")
+        if found and found.isdigit():
+            return int(found)
+    return None
+
+
+def _memory_split() -> Dict[str, Optional[int]]:
+    # On a Deck the firmware sets part of the memory aside for the GPU, which the system's total
+    # leaves out: the memory installed is what is online plus that part.
+    product = (_dmi("product_name") or "").strip().lower()
+    online = _online_memory()
+    gpu = _gpu_memory() if product in _DECK_MODELS else None
+    if not (online and gpu):
+        return {"memInstalledBytes": None, "memGpuBytes": None}
+    return {"memInstalledBytes": online + gpu, "memGpuBytes": gpu}
+
+
 def _gpu() -> Optional[str]:
     for card in ("card0", "card1"):
         label = _read("/sys/class/drm/" + card + "/device/label")
@@ -249,6 +281,7 @@ def get_hardware_info() -> Dict[str, Any]:
         "cpuCores": os.cpu_count(),
         "arch": platform.machine() or None,
         "memTotalBytes": _mem_total_bytes(),
+        **_memory_split(),
         "gpu": _gpu(),
         "diskTotalBytes": total,
         "diskFreeBytes": free,

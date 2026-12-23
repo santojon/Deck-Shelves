@@ -6,7 +6,7 @@ run_checks() {
   local pass=0
   local fail=0
 
-  if [[ -f "$root/src/runtime/platform.ts" ]]; then
+  if [[ -f "$root/src/ports/environment.ts" ]]; then
     echo "  ✅ Platform abstraction layer exists"
     ((pass++))
   else

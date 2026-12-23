@@ -24,7 +24,7 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq 'STYLE_ID\s*=\s*"deck-shelves-' "$src" 2>/dev/null; then
+  if grep -rqE '(STYLE_ID|SHEET_ID)\s*=\s*"deck-shelves-' "$src" 2>/dev/null; then
     echo "  ✅ Style elements use unique 'deck-shelves-' prefixed IDs"
     ((pass++))
   else
@@ -32,7 +32,7 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq 'getElementById(STYLE_ID)' "$src" 2>/dev/null; then
+  if grep -rqE 'getElementById\((STYLE_ID|SHEET_ID)\)' "$src" 2>/dev/null; then
     echo "  ✅ Style injection checks for existing element (no duplicates)"
     ((pass++))
   else

@@ -10,6 +10,7 @@ const pnpm = (script) => ["pnpm", ["run", script]];
 const steps = [
   ["typecheck", ...pnpm("typecheck")],
   ["lint", ...pnpm("lint")],
+  ["core backend", ...py("scripts/build/package.py", "--backend")],
   ["build", ...pnpm("build")],
   ["tests", ...pnpm("test")],
   ["pytest", ...py("-m", "pytest", "src/test", "-q")],
@@ -17,6 +18,8 @@ const steps = [
   ["compat", ...pnpm("validate:compat")],
   ["static", "node", ["scripts/build/validate.mjs"]],
   ["docs", ...pnpm("docs:check")],
+  // The only step that asks the network: the registry's advisories on the locked packages.
+  ["dependencies", "pnpm", ["audit", "--audit-level", "high"]],
 ];
 
 for (const [name, cmd, args] of steps) {

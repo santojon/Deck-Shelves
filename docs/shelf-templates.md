@@ -3,7 +3,7 @@
 Shelf templates are the presets in the picker you see when creating a shelf. Each has a predefined source (library tab or filter) and a suggested title; the shelf it creates can be renamed and edited like any other.
 
 <p align="center">
-  <img src="../assets/screenshots/shelf-create.png" alt="Create shelf — template picker (Standard tab)" width="640">
+  <img src="../assets/screenshots/shelf-create.png" alt="Add shelf, the Standard templates" width="640">
 </p>
 
 ## Default shelves
@@ -106,7 +106,7 @@ Shows installed games where the user has put in more than 3 hours — the titles
 
 **Source:** filter — `filterGroup` containing `cloudAvailable`, sort `alphabetical`
 
-Shows games with Steam Cloud support — saves sync across devices. Wraps `cloudAvailable` in a `filterGroup` because the field is not on the flat `ShelfFilter` schema.
+Shows games with Steam Cloud support — saves sync across devices. Wraps `cloudAvailable` in a `filterGroup` because the field has no form in the flat filter format.
 
 ---
 

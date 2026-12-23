@@ -1,0 +1,232 @@
+// @vitest-environment jsdom
+import {
+  kitPassed,
+  PORTS_VERSION as CORE_PORTS,
+  runPortKit,
+  unavailable,
+} from "@deck-shelves/core/integrations";
+import { act } from "react";
+import { createRoot } from "react-dom/client";
+import { describe, expect, it, vi } from "vitest";
+import { bindings, PORTS_VERSION } from "../../ports";
+import { bindDom } from "./client-dom";
+import { fakeClient } from "./fake-client";
+import { fakeHome, TEXTS } from "./fake-home";
+import { fakeLoader, quietLog } from "./fake-loader";
+
+// A small world, so each of the kit's checks on the library has something to read; a client
+// with its on-screen keyboard, whose modules export and that keeps and writes its idle timeouts.
+function client() {
+  const { scope } = fakeClient({
+    account: "76561198000000042",
+    apps: [{ appid: 10, display_name: "Aurora Drift", app_type: 1, local_cache_version: 7 }],
+    recent: [10],
+    screenshots: [{ nAppID: 10, strUrl: "screenshots/10/1.jpg" }],
+    texts: { "#AppDetails_Feature_SinglePlayer": "Single-player", ...TEXTS },
+    settings: { system_idle_screensaver_ac_sec: 300, system_idle_screensaver_battery_sec: 120 },
+  });
+  const Input = { ShowGamepadKeyboard: () => true, HideGamepadKeyboard: () => true };
+  const Settings = { SetSetting: () => undefined };
+  return { ...scope, SteamClient: { ...scope.SteamClient, Input, Settings }, webpackChunksteamui: [] };
+}
+const library = { findModule: () => undefined };
+
+const FOLDERS = {
+  supported: true,
+  libraries: [{ id: "1001", label: "steam", category: "internal", mounted: true }],
+  appLibrary: { "10": "1001" },
+};
+const ANSWERS: Readonly<Record<string, unknown>> = {
+  get_library_locations: FOLDERS,
+  get_wishlist: { ok: true, ids: [10, 20] },
+};
+const backend = (method: string) => ANSWERS[method];
+
+describe("the edition's bindings", () => {
+  it("pass the core's port kit at the version they state", async () => {
+    const { loader } = fakeLoader({ answer: backend, library });
+    const scope = client();
+    const results = await runPortKit(bindings(loader, quietLog, scope).ports, {
+      statedVersion: PORTS_VERSION,
+      again: () => bindings(loader, quietLog, scope).ports,
+    });
+    expect(results.filter((result) => !result.ok)).toEqual([]);
+    expect(kitPassed(results)).toBe(true);
+    expect(results.map((result) => result.check)).toEqual(
+      expect.arrayContaining([
+        "roaming storage keeps a text",
+        "earlier records cannot write",
+        "account keeps its id across two starts",
+        "account subscription stops",
+        "library subscription stops",
+        "appEvents subscription stops",
+        "home subscription stops",
+        "home card appearance subscription stops",
+        "home recents row lists app ids",
+        "library art lists each kind's addresses",
+        "library folders are named",
+        "library feature names are texts",
+        "library recent games are app ids",
+        "library screenshots have an app and an address",
+        "library friends count by app",
+        "library friends in an app are a list",
+        "library quick action has a kind and a run",
+        "library descriptions are texts",
+        "recents holder reads and its subscription stops",
+        "recents subscription stops",
+        "coexistence never lists this copy among the others",
+        "coexistence subscription stops",
+        "sidecar subscription stops",
+        "network refuses a host off its list",
+        "network wishlist gives app ids",
+        "app menu entries are taken back",
+        "input subscription stops",
+        "input keyboard shows and hides",
+        "library takes the fields in use",
+        "environment device takes the fields in use",
+        "environment clock",
+        "sidecar takes its tabs back",
+      ]),
+    );
+  });
+
+  it("pass the kit's check of the copies with a copy of the 3.4 line running beside them", async () => {
+    const { loader } = fakeLoader({ answer: backend });
+    const scope = { ...client(), __DECK_SHELVES_INSTANCES__: { another: { dispose() {} } } };
+    const ports = bindings(loader, quietLog, scope).ports;
+    expect(ports.coexistence?.others()).toEqual([expect.objectContaining({ line: "earlier" })]);
+    const results = await runPortKit(ports, { statedVersion: PORTS_VERSION });
+    expect(results.filter((result) => !result.ok)).toEqual([]);
+  });
+
+  it("hand the core the device's copies of the store's art", () => {
+    const { loader } = fakeLoader({ answer: backend, library });
+    const bound = bindings(loader, quietLog, client());
+    expect(bound.ports.images).toBeDefined();
+    expect(bound.ports.images?.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
+    bound.stop();
+  });
+
+  it("lend the client's keyboard to the UI library's text fields", () => {
+    const shown = vi.fn();
+    const scope = client();
+    scope.SteamClient.Input = { ...scope.SteamClient.Input, ShowGamepadKeyboard: shown };
+    const { ports } = bindings(fakeLoader({ library }).loader, quietLog, scope);
+    const components = ports.ui?.components as { keyboard?: { show(field: Element): void } };
+    components.keyboard?.show(document.createElement("input"));
+    expect(shown).toHaveBeenCalledTimes(1);
+  });
+
+  it("give the UI library the client's look to follow", () => {
+    const bound = bindings(fakeLoader({ library }).loader, quietLog, client());
+    const components = bound.ports.ui?.components as { clientLook?: { read(): unknown } };
+    expect(components.clientLook?.read()).toEqual({});
+    bound.stop();
+  });
+
+  it("are written for the major of the ports the core has", () => {
+    expect(PORTS_VERSION.split(".")[0]).toBe(CORE_PORTS.split(".")[0]);
+  });
+
+  it("leave out the ports and members the loader's place does not fill", () => {
+    const missing = unavailable(bindings(fakeLoader({ library }).loader, quietLog, client()).ports);
+    expect(missing).toEqual(
+      expect.arrayContaining(["lifecycle.safeMode", "quickAccess.mark", "backend.on"]),
+    );
+    for (const filled of [
+      "home",
+      "home.hideNative",
+      "home.subscribeRebuilt",
+      "home.cardAppearance",
+      "home.overlay",
+      "home.recentsRow",
+      "recents",
+      "coexistence",
+      "navigation",
+      "navigation.focusRecents",
+      "navigation.menusOpen",
+      "ui",
+      "quickAccess",
+      "pages",
+      "notifications",
+      "backend",
+      "storage",
+      "lifecycle.newSession",
+      "library.openApp",
+      "library.openSource",
+      "library.openStore",
+      "library.friends",
+      "library.friendsIn",
+      "library.art",
+      "library.descriptions",
+      "library.quickAction",
+      "library.folders",
+      "library.featureNames",
+      "library.recent",
+      "library.screenshots",
+      "library.screenshotsAllowed",
+      "account",
+      "appEvents",
+      "roamingStorage",
+      "earlierRecords",
+      "sidecar",
+      "sidecar.open",
+      "sidecar.close",
+      "filePicker",
+      "network",
+      "network.wishlist",
+      "network.country",
+      "appMenu",
+      "appMenu.entries",
+      "appMenu.openForCard",
+      "input",
+      "input.keyboard",
+      "clientSettings",
+      "environment.device",
+      "library.fieldsInUse",
+    ])
+      expect(missing).not.toContain(filled);
+  });
+
+  it("keep an app's art when the client builds its Home again, and read it again once its page is left", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    const home = fakeHome();
+    bindDom({ createRoot });
+    const scope = { ...client(), SteamUIStore: home.store };
+    const { loader } = fakeLoader({ answer: backend });
+    const bound = bindings({ ...loader, routerHook: {} }, quietLog, scope);
+    const { library } = bound.ports;
+    const heard: unknown[] = [];
+    library?.subscribe((change) => heard.push(change));
+    const before = await library?.art?.(10);
+
+    const area = bound.ports.home?.mount(
+      () => null,
+      () => {},
+    );
+    await act(async () => area?.ready());
+    expect(await library?.art?.(10)).toEqual(before);
+    home.leave();
+    await home.frame();
+    home.build();
+    await home.frame();
+    expect(await library?.art?.(10)).toEqual(before);
+    expect(heard).not.toContainEqual({ apps: [] });
+
+    home.go("/library/app/10");
+    home.go("/library/home");
+    expect(heard).toContainEqual({ apps: [10] });
+    expect(await library?.art?.(10)).not.toBe(before);
+
+    await act(async () => bound.stop());
+    home.close();
+    vi.unstubAllGlobals();
+  });
+
+  it("leave the client's own ports out where the client is not there", () => {
+    const missing = unavailable(bindings(fakeLoader().loader, quietLog, {}).ports);
+    expect(missing).toEqual(
+      expect.arrayContaining(["roamingStorage", "hostPage", "clientSettings", "input.keyboard"]),
+    );
+  });
+});

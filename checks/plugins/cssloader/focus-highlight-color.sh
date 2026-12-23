@@ -6,39 +6,31 @@ run_checks() {
   local pass=0
   local fail=0
   local src="$root/src"
+  local home="$src/ports/home"
 
-  local adapter="$src/themes/adapters/focusRoundCompat.ts"
-  if grep -q 'isFocusRoundCompatActive' "$adapter" 2>/dev/null; then
-    echo "  ✅ isFocusRoundCompatActive() detection present"
-    ((pass++))
-  else
-    echo "  ❌ Missing isFocusRoundCompatActive() probe"
-    ((fail++))
-  fi
-
-  if grep -q 'appportrait_blinker' "$adapter" 2>/dev/null \
-     && grep -q 'flangrande' "$adapter" 2>/dev/null; then
-    echo "  ✅ Detection uses unique keyframe signature (appportrait_blinker + flangrande)"
+  if grep -q 'appportrait_blinker' "$home/themes.ts" 2>/dev/null \
+     && grep -q 'flangrande' "$home/themes.ts" 2>/dev/null; then
+    echo "  ✅ Detection uses the patch's own keyframe signature"
     ((pass++))
   else
     echo "  ❌ Detection signature does not match the Round Compatibility patch"
     ((fail++))
   fi
 
-  if grep -q 'focus-round-compat' "$adapter" 2>/dev/null \
-     && grep -q 'htmlFlags' "$adapter" 2>/dev/null; then
-    echo "  ✅ Round Compat flag set on .deck-shelves-root / <html>"
+  if grep -q '"data-ds-theme-focus-round-compat"' "$home/themes.ts" 2>/dev/null \
+     && grep -q 'PAGE_MARKS' "$home/themes.ts" 2>/dev/null; then
+    echo "  ✅ Round Compat mark set on the Home area and on the page's root"
     ((pass++))
   else
-    echo "  ❌ Round Compat flag attribute not wired in HomeInject"
+    echo "  ❌ Round Compat mark not set where its rules read it"
     ((fail++))
   fi
 
-  if grep -q 'data-ds-theme-focus-round-compat="true"' "$src/themes/adapters/focusRoundCompat.ts" "$src/components/shelf/shelfStylesheetTemplate.ts" "$src/components/shelf/shelfStyles.ts" 2>/dev/null; then
-    echo "  ✅ Round Compat suppression rule present in shelfStyles"
+  if grep -q 'data-ds-theme-focus-round-compat="true"' "$home/theme-rules.ts" 2>/dev/null; then
+    echo "  ✅ The plugin's focus mark goes with the client's under Round Compat"
     ((pass++))
   else
-    echo "  ❌ Missing Round Compat suppression rule in shelfStyles"
+    echo "  ❌ Missing the Round Compat rule for the plugin's focus mark"
     ((fail++))
   fi
 

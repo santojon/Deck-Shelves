@@ -6,44 +6,33 @@ run_checks() {
   local pass=0
   local fail=0
 
-  local i18n_dir="$root/i18n"
+  local texts_dir="$root/texts"
 
-  if [[ ! -d "$i18n_dir" ]]; then
-    echo "  ❌ i18n/ directory missing"
+  # The edition's own texts, one catalog per language beside the core's; en-US is the base.
+  if [[ ! -f "$texts_dir/en-US.json" ]]; then
+    echo "  ❌ texts/en-US.json missing"
     echo ""
     echo "  Result: 0 passed, 1 failed"
     return 1
   fi
 
-  # Locales are split into i18n/<locale>/<area>.json and merged at runtime; en-US is the base.
-  if [[ ! -d "$i18n_dir/en-US" ]]; then
-    echo "  ❌ en-US base locale directory missing"
-    echo ""
-    echo "  Result: 0 passed, 1 failed"
-    return 1
-  fi
-
-  echo "  ✅ i18n/ directory exists"
-  ((pass++))
-
-  echo "  ✅ en-US base locale exists"
+  echo "  ✅ en-US base catalog exists"
   ((pass++))
 
   local json_ok=true
-  for f in "$i18n_dir"/*/*.json; do
-    [[ -e "$f" ]] || continue
-    if ! python3 -c "import json; json.load(open('$f'))" 2>/dev/null; then
-      echo "  ❌ ${f#"$i18n_dir/"} is not valid JSON"
+  for f in "$texts_dir"/*.json; do
+    if ! python3 -c "import json, sys; json.load(open(sys.argv[1]))" "$f" 2>/dev/null; then
+      echo "  ❌ ${f#"$texts_dir/"} is not valid JSON"
       json_ok=false
       ((fail++))
     fi
   done
   if $json_ok; then
-    echo "  ✅ All locale slice files are valid JSON"
+    echo "  ✅ All catalogs are valid JSON"
     ((pass++))
   fi
 
-  # Key parity across locales is checked by scripts/build/validate.mjs.
+  # Key parity with English is checked by the tests.
 
   echo ""
   echo "  Result: $pass passed, $fail failed"

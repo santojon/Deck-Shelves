@@ -1,0 +1,136 @@
+#!/usr/bin/env node
+// Installs the build into this machine's Decky plugin dir (DECKY_PLUGINS_DIR or DECKY_HOME override ~/homebrew).
+// --hard reloads the loader and Steam (Linux); --no-build reuses dist/.
+import { spawnSync } from "node:child_process";
+import {
+  existsSync, mkdirSync, rmSync, cpSync, copyFileSync,
+  readFileSync, writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import { copyBackend } from "../build/backend-modules.mjs";
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const SLUG = "deck-shelves";
+const HARD = process.argv.includes("--hard");
+const NO_BUILD = process.argv.includes("--no-build");
+
+loadEnv();
+
+const pluginsDir = resolvePluginsDir();
+const deckyHome = dirname(pluginsDir);
+
+// The homebrew dir stands in for "Decky is installed".
+if (!existsSync(deckyHome)) {
+  fail([
+    `Decky Loader not found at ${deckyHome}.`,
+    `This installs the plugin into an EXISTING Decky Loader — it does not install Decky.`,
+    `If Decky is installed elsewhere, set DECKY_PLUGINS_DIR=/path/to/homebrew/plugins`,
+    `(or DECKY_HOME=/path/to/homebrew) in your .env or environment, then re-run.`,
+  ]);
+}
+mkdirSync(pluginsDir, { recursive: true });
+
+// 1. Build (development) unless --no-build.
+if (!NO_BUILD) {
+  console.log("[local:install] Building plugin (development)…");
+  const b = spawnSync("pnpm", ["run", "build:dev"], {
+    cwd: ROOT,
+    shell: process.platform === "win32",
+    stdio: "inherit",
+  });
+  if (b.status !== 0) fail(["build failed — fix the errors above and re-run."]);
+}
+if (!existsSync(join(ROOT, "dist", "index.js"))) {
+  fail(["dist/index.js missing — run `pnpm run build:dev` first (or drop --no-build)."]);
+}
+
+// 2. Stage the plugin payload fresh, as the send to the Deck does with rsync --delete.
+const dest = join(pluginsDir, SLUG);
+try {
+  rmSync(dest, { recursive: true, force: true });
+} catch (e) {
+  fail([
+    `Could not clear ${dest}: ${e.message}`,
+    `The Decky plugins dir may be root-owned — fix its ownership or run with the`,
+    `right permissions (Decky sometimes owns ~/homebrew as root).`,
+  ]);
+}
+mkdirSync(join(dest, "dist"), { recursive: true });
+
+// Manifest with the debug flag, main.py and the backend the package carries, in the repo layout.
+const pluginJson = JSON.parse(readFileSync(join(ROOT, "plugin.json"), "utf8"));
+pluginJson.flags = Array.isArray(pluginJson.flags) ? pluginJson.flags : [];
+if (!pluginJson.flags.includes("debug")) pluginJson.flags.push("debug");
+writeFileSync(join(dest, "plugin.json"), `${JSON.stringify(pluginJson, null, 2)}\n`);
+copyFileSync(join(ROOT, "package.json"), join(dest, "package.json"));
+copyFileSync(join(ROOT, "main.py"), join(dest, "main.py"));
+copyBackend(ROOT, join(dest, "src", "backend"));
+
+// Frontend and assets.
+cpSync(join(ROOT, "dist"), join(dest, "dist"), { recursive: true });
+if (existsSync(join(ROOT, "assets"))) cpSync(join(ROOT, "assets"), join(dest, "assets"), { recursive: true });
+
+if (!existsSync(join(dest, "dist", "index.js"))) {
+  console.warn("[local:install] WARN: dist/index.js missing after copy.");
+}
+console.log(`[local:install] Installed to ${dest}`);
+
+// 3. Reload.
+if (HARD) {
+  reloadHard();
+} else {
+  console.log("[local:install] Reload from Decky (Developer → Reload deck-shelves) or restart Steam.");
+}
+
+function reloadHard() {
+  if (process.platform === "win32") {
+    console.log("[local:install] --hard: on Windows, restart Decky + Steam manually (no standard service name).");
+    return;
+  }
+  console.log("[local:install] --hard: restarting plugin_loader.service + Steam…");
+  let restarted =
+    spawnSync("sudo", ["-n", "systemctl", "restart", "plugin_loader.service"], { stdio: "inherit" }).status === 0;
+  if (!restarted && process.env.DECK_SUDO_PASS) {
+    restarted =
+      spawnSync("bash", ["-c", `printf '%s\\n' "$DECK_SUDO_PASS" | sudo -S systemctl restart plugin_loader.service`],
+        { stdio: "inherit", env: process.env }).status === 0;
+  }
+  if (!restarted) {
+    console.log("[local:install] WARN: could not restart plugin_loader (no passwordless sudo / DECK_SUDO_PASS). Reload from the Decky UI instead.");
+  }
+  spawnSync("bash", ["-c", "killall steam 2>/dev/null || pkill steam 2>/dev/null || true"], { stdio: "inherit" });
+}
+
+function resolvePluginsDir() {
+  if (process.env.DECKY_PLUGINS_DIR) return expand(process.env.DECKY_PLUGINS_DIR);
+  const home = process.env.DECKY_HOME ? expand(process.env.DECKY_HOME) : join(homedir(), "homebrew");
+  return join(home, "plugins");
+}
+
+function expand(p) {
+  if (p === "~") return homedir();
+  if (p.startsWith("~/") || p.startsWith("~\\")) return join(homedir(), p.slice(2));
+  return p;
+}
+
+// A `NAME=value` line of .env, unless the environment already sets NAME.
+function setFromLine(line) {
+  const m = line.match(/^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
+  if (!m || m[1] in process.env) return;
+  process.env[m[1]] = m[2].trim().replace(/^["']|["']$/g, "");
+}
+
+function loadEnv() {
+  try {
+    for (const line of readFileSync(join(ROOT, ".env"), "utf8").split(/\r?\n/)) setFromLine(line);
+  } catch {
+    /* no .env — fine */
+  }
+}
+
+function fail(lines) {
+  for (const l of lines) console.error(`[local:install] ${l}`);
+  process.exit(1);
+}

@@ -3,7 +3,7 @@
 Deck Shelves supports advanced game filtering with AND/OR logic using filter groups.
 
 <p align="center">
-  <img src="../assets/screenshots/shelf-edit-filters.png" alt="Edit shelf — Filters tab (saved filters + AND/OR groups)" width="640">
+  <img src="../assets/screenshots/shelf-edit-filters.png" alt="Edit shelf, the Filters tab with saved filters and condition groups" width="640">
 </p>
 
 ## How a shelf resolves
@@ -92,7 +92,7 @@ to the whole library because one of its parts is missing.
 `libraryLocation` reads Steam's own library records instead of guessing from the
 install path — it also distinguishes network libraries and has a matching
 "Library available" condition in Visibility Rules / profile triggers. The
-editor shows one toggle per detected library (labelled by Steam's library name or
+editor shows one toggle per library on the device (labelled by Steam's library name or
 a removable drive's volume label, e.g. "SD_CARD", "Steam", a NAS share's own label; an SD
 card with neither shows Steam's own "MicroSD Card" text instead of its volume id)
 rather than a category dropdown, so a
@@ -520,19 +520,20 @@ Older settings may use a flat filter format:
 { "installed": true, "favorites": true, "sort": "alphabetical" }
 ```
 
-These are converted to the group format at run time by `legacyFilterToGroup()`.
+They are read as the group format when the settings load.
 
 ## Importing from TabMaster
 
 A TabMaster tab imports as a shelf whose conditions are the tab's filters under
 the tab's own any/all mode, each mapped to the condition above that reads the
-same data (TabMaster 3.1):
+same data (files up to its 3.2 release):
 
 | TabMaster filter | Condition here |
 |---|---|
 | collection, installed, regex, whitelist, blacklist (negated), merge | `collection`, `installed`, `nameRegex`, `appIdList`, `appIdList` negated, `merge` |
 | platform | `nonSteam`, negated for Steam |
-| deck compatibility, steamos compatibility | `deckCompatibility`, `steamosCompatibility` |
+| deck, steamos, machine and frame compatibility | `deckCompatibility`, `steamosCompatibility`, `machineCompatibility`, `frameCompatibility` |
+| local collection | `appIdList` with the collection's games on the day of the import; one the account does not have matches no game |
 | review score, time played, size on disk | `reviewScore`, `playtimeRange`, `installedSizeRange` |
 | release date, purchase date (a day, month or year; days ago; unknown) | `releaseDate`, `purchaseDate` |
 | last played (since / not since) | `playedWithinDays` / `neglected` |
@@ -543,13 +544,15 @@ same data (TabMaster 3.1):
 | friends (any / all of the listed friends) | `friends` counting those friends |
 | sd card, install folder | `libraryLocation` by the library's category (an SD card and a folder under `/run/media` are external) |
 
+A tab of Steam's own imports as the library tab source of the same rule: All Games, Installed,
+Favorites, Great on Deck, Ready to Play, Great on Steam Machine, Great on Steam Frame, SteamOS
+Compatible, Non-Steam and Soundtracks. Collections has no shelf source and is listed as skipped.
+
 > **Note:** if you are importing shelves from a backup or from TabMaster, the conversion to the group format happens automatically — you do not need to migrate manually. A TabMaster filter with no equivalent here keeps its own name and imports as an unavailable condition, so the shelf is empty until you change it, instead of matching everything.
 
 ## Implementation
 
-- Filter evaluation: `src/steam/filterEval.ts` → `evaluateFilterItem()`, `evaluateFilterGroup()`; the store-metadata and tag conditions in `src/steam/v3Extensions.ts`
-- What makes a shelf unavailable: `src/steam/availability.ts`
-- Rewrites of older ids: `src/domain/retired.ts`
-- Filter UI: `src/components/conditions/ConditionEditor.tsx`
-- Legacy conversion: `src/domain/settings.ts` → `legacyFilterToGroup()`
-- Custom filter types: `src/domain/customfilters.ts`
+- Conditions, sorts, the rewrites of older ids and what makes a shelf unavailable live in the Deck Shelves core (`@deck-shelves/core`), which evaluates them with `@santojon/resolver` over the game fields, filter types and sort keys of `@open-gaming-tools/game-criteria`.
+- The condition editor is the core's.
+- The plugin reads the library the conditions run on from the Steam client, in its Library binding (`src/ports/library/`), and the library folders and shortcut tags from its backend.
+- The TabMaster import, which turns tabs into conditions, is in `src/tab-import/`.

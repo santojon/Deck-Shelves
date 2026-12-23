@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+import type { Host } from "@deck-shelves/core/integrations";
+import { act } from "react";
+import { createPortal } from "react-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { startEdition } from "../../edition";
+import { bindDom } from "./client-dom";
+import { fakeClient } from "./fake-client";
+import { type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-home";
+import { fakeLoader } from "./fake-loader";
+
+// Verified on the device, so each card carries its compatibility mark.
+const game = (appid: number, name: string, installed: boolean) => ({
+  appid,
+  display_name: name,
+  app_type: 1,
+  installed,
+  steam_deck_compat_category: 3,
+});
+
+// Two rows of every game: the first in the place of the hidden recents row, with the hero's art,
+// label and logo, a refresh card and a more card.
+const SHELVES = [
+  {
+    id: "first",
+    title: "First",
+    enabled: true,
+    source: { type: "tab", tab: "all" },
+    sort: "random",
+    gameInfoAbove: true,
+    enableLogo: true,
+    heroEnabled: true,
+  },
+  {
+    id: "second",
+    title: "Second",
+    enabled: true,
+    source: { type: "tab", tab: "all" },
+    sort: "alphabetical",
+  },
+];
+
+let home: FakeHome;
+
+beforeEach(() => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  vi.stubGlobal(
+    "IntersectionObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  vi.spyOn(console, "info").mockImplementation(() => {});
+  localStorage.clear();
+  home = fakeHome();
+});
+
+afterEach(() => {
+  home.close();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  document.body.replaceChildren();
+});
+
+const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 30))));
+
+async function started(settings: Record<string, unknown> = {}, library = {}) {
+  const fake = fakeLoader({
+    settings: { enabled: true, hideRecents: true, shelves: SHELVES, ...settings },
+    library,
+  });
+  const client = fakeClient({
+    apps: [
+      game(10, "Aurora Drift", true),
+      game(20, "Brass Lantern", true),
+      game(30, "Cinder", false),
+    ],
+    texts: TEXTS,
+  });
+  const scope: Host & Record<string, unknown> = {
+    ...client.scope,
+    SteamUIStore: home.store,
+  };
+  bindDom({ createPortal });
+  const plugin = startEdition(fake.loader, scope);
+  await settle();
+  const tree = await loaderTree(fake.components);
+  await settle();
+  await home.frame();
+  return {
+    fake,
+    tree,
+    async stop() {
+      await act(async () => plugin.onDismount());
+      await tree.leave();
+    },
+  };
+}
+
+// The core's art for an app fails, address after address, until the card shows the name.
+async function artless(appId: number) {
+  const card = () => home.root()?.querySelector(`[data-appid="${appId}"]`);
+  for (let tries = 0; tries < 40 && !card()?.hasAttribute("data-ds-no-art"); tries++) {
+    await act(async () => void card()?.querySelector("img")?.dispatchEvent(new Event("error")));
+  }
+}
+
+const SHEET = "#deck-shelves-themes";
+const rulesIn = (page: Document) =>
+  Array.from(
+    (page.querySelector(SHEET) as HTMLStyleElement | null)?.sheet?.cssRules ?? [],
+    (rule) => (rule as CSSStyleRule).selectorText,
+  ).filter((selector): selector is string => !!selector);
+
+const tilt = (method: string, direction: string) => ({
+  "data-ds-theme-tilted-home": "true",
+  "data-ds-theme-tilt-method": method,
+  "data-ds-theme-tilt-direction": direction,
+});
+
+// Each theme, in the order its rules go: how its marks begin, and the marks to try them with.
+const THEMES: readonly (readonly [string, string, readonly Record<string, string>[]])[] = [
+  ["the Home held to the window's height", "data-ds-slh", [{ "data-ds-slh": "1" }]],
+  ["the theme's side padding", "data-ds-centered", [{ "data-ds-centered": "1" }]],
+  ["the large art in grey", "data-ds-obsidian", [{ "data-ds-obsidian": "1" }]],
+  [
+    "the client's focus mark taken off",
+    "data-ds-theme-focus-round-compat",
+    [{ "data-ds-theme-focus-round-compat": "true" }],
+  ],
+  [
+    "the ring a theme with round corners asks for",
+    "data-ds-round-ring",
+    [{ "data-ds-round-ring": "round" }, { "data-ds-round-ring": "hidden" }],
+  ],
+  [
+    "cards at an angle",
+    "data-ds-theme-tilt",
+    [
+      tilt("skew", "one-way"),
+      tilt("skew", "opposites"),
+      tilt("3d", "one-way"),
+      tilt("3d", "opposites"),
+    ],
+  ],
+  ["the client's large-art layout", "data-ds-theme-big-art", [{ "data-ds-theme-big-art": "true" }]],
+  [
+    "the games that are not installed in grey",
+    "data-ds-theme-gray-uninstalled",
+    [{ "data-ds-theme-gray-uninstalled": "true" }],
+  ],
+  [
+    "the box of a card without art",
+    "data-ds-theme-clc",
+    [{ "data-ds-theme-clc": "disable bgimg bg bold outline color" }],
+  ],
+];
+
+const FOCUS_RING = "f0r";
+const LIBRARY = { focusRingClasses: { FocusRing: FOCUS_RING } };
+
+/** The plugin's Home with every part a rule reaches: a card with the focus, a card without art and
+ *  the client's focus ring in the page. */
+async function everyPart() {
+  const plugin = await started({}, LIBRARY);
+  await artless(20);
+  home.root()?.querySelector('[data-appid="30"]')?.classList.add("sh-focus");
+  home.page.body.append(Object.assign(home.page.createElement("div"), { className: FOCUS_RING }));
+  return plugin;
+}
+
+// The marks on the area's root and on the page's root, as the binding puts them.
+const marked = () => [home.root(), home.page.documentElement];
+
+function mark(marks: Record<string, string>) {
+  for (const [name, value] of Object.entries(marks)) {
+    for (const el of marked()) el?.setAttribute(name, value);
+  }
+}
+
+function unmark(marks: Record<string, string>) {
+  for (const name of Object.keys(marks)) {
+    for (const el of marked()) el?.removeAttribute(name);
+  }
+}
+
+const finds = (selector: string) => home.page.querySelectorAll(selector).length > 0;
+
+describe("the plugin's rules for the themes that style the Home", () => {
+  it("go in the Home's page once, stay while the Home is built again, and leave with the plugin", async () => {
+    const { stop } = await started();
+    expect(home.page.querySelectorAll(SHEET)).toHaveLength(1);
+    expect(rulesIn(home.page)[0]).toBe(":root");
+
+    home.build();
+    await settle();
+    await home.frame();
+    expect(home.root()?.parentElement).toBe(home.box);
+    expect(home.page.querySelectorAll(SHEET)).toHaveLength(1);
+
+    await stop();
+    expect(home.page.querySelector(SHEET)).toBeNull();
+  });
+
+  it.each(THEMES)(
+    "for %s reach the core's rows and cards, and only with the marks",
+    async (_, prefix, tries) => {
+      const { stop } = await everyPart();
+      const rules = rulesIn(home.page).filter((selector) => selector.includes(prefix));
+      expect(rules.length).toBeGreaterThan(0);
+      expect(rules.filter(finds)).toEqual([]);
+
+      const found = new Set<string>();
+      for (const marks of tries) {
+        mark(marks);
+        for (const selector of rules.filter(finds)) found.add(selector);
+        unmark(marks);
+      }
+      expect(rules.filter((selector) => !found.has(selector))).toEqual([]);
+      await stop();
+    },
+  );
+
+  it("keep the order the themes' rules always had", async () => {
+    const { stop } = await started({}, LIBRARY);
+    const order = rulesIn(home.page)
+      .map((selector) => THEMES.findIndex(([, prefix]) => selector.includes(prefix)))
+      .filter((at) => at >= 0);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(new Set(order).size).toBe(THEMES.length);
+    await stop();
+  });
+
+  it("grey a library game that is not installed, and leave a store game outside the library as it is", async () => {
+    const { stop } = await started();
+    const gray = { "data-ds-theme-gray-uninstalled": "true" };
+    const rules = rulesIn(home.page).filter((selector) => selector.includes("gray-uninstalled"));
+    const art = '[data-appid="30"] [data-ds-part="card-art"]';
+    mark(gray);
+    const greys = () =>
+      rules.some((rule) =>
+        Array.from(home.page.querySelectorAll(rule)).includes(
+          home.page.querySelector(art) as Element,
+        ),
+      );
+    expect(greys()).toBe(true);
+    for (const card of home.page.querySelectorAll('[data-appid="30"]'))
+      card.setAttribute("data-ds-outside", "true");
+    expect(greys()).toBe(false);
+    await stop();
+  });
+
+  it("hide another plugin's badge only on the rows whose option hides it", async () => {
+    const second = { ...SHELVES[1], hideNonSteamBadge: true };
+    const { stop } = await started({ shelves: [SHELVES[0], second] });
+    for (const card of home.page.querySelectorAll('[data-ds-card="game"]')) {
+      card.append(Object.assign(home.page.createElement("span"), { className: "nonsteam-badge" }));
+    }
+    const [rule] = rulesIn(home.page).filter((selector) => selector.includes("nonsteam-badge"));
+    const hidden = Array.from(home.page.querySelectorAll(rule ?? "none"), (badge) =>
+      badge.closest("[data-shelfid]")?.getAttribute("data-shelfid"),
+    );
+    expect(new Set(hidden)).toEqual(new Set(["second"]));
+    await stop();
+  });
+
+  it("in the client's large-art layout put the recents' row at the foot of its box, without its band", async () => {
+    const { stop } = await started();
+    const rules = Array.from(
+      (home.page.querySelector(SHEET) as HTMLStyleElement).sheet?.cssRules ?? [],
+    ) as CSSStyleRule[];
+    const box = rules.find((rule) =>
+      rule.selectorText?.endsWith('[data-ds-theme-big-art="true"] [data-ds-recents="true"]'),
+    );
+    expect(box?.style.getPropertyValue("display")).toBe("flex");
+    expect(box?.style.getPropertyValue("flex-direction")).toBe("column");
+    expect(box?.style.getPropertyValue("justify-content")).toBe("flex-end");
+    expect(box?.style.getPropertyValue("padding-top")).toBe("0px");
+    await stop();
+  });
+
+  it("leave the new badge to the client's look", async () => {
+    const { stop } = await started();
+    const sheet = home.page.querySelector(SHEET)?.textContent ?? "";
+    expect(sheet).not.toContain("--ds-new-badge");
+    await stop();
+  });
+
+  it("give the compatibility marks the colours a theme gives the client's", async () => {
+    const { stop } = await started();
+    const sheet = home.page.querySelector(SHEET)?.textContent ?? "";
+    for (const [part, theirs] of [
+      ["device", "deck"],
+      ["verified", "verified"],
+      ["playable", "playable"],
+      ["unsupported", "unsupported"],
+      ["bg", "bg"],
+    ]) {
+      expect(sheet).toContain(`--ds-compat-${part}: var(--custom-compat-icons-${theirs});`);
+    }
+    await stop();
+  });
+
+  it("leave the client's focus ring alone when the loader's library has no name for it", async () => {
+    const { stop } = await started();
+    expect(rulesIn(home.page).filter((selector) => selector.startsWith("html"))).toEqual([]);
+    await stop();
+  });
+});
+
+describe("the theme marks the plugin puts on the Home", () => {
+  it("go on the page's root too for the client's focus ring, and stay there until the plugin stops", async () => {
+    home.page.documentElement.style.setProperty("--round-radius-size", "8px");
+    const ring = home.page.createElement("style");
+    ring.className = "css-loader-style";
+    ring.textContent =
+      ".focusring_blinker_a1_flangrande { animation: none; } .x { border-radius: calc(var(--round-radius-size) + 2px); }";
+    home.page.head.append(ring);
+    const { stop } = await started({}, LIBRARY);
+    const page = home.page.documentElement;
+    expect(page.getAttribute("data-ds-theme-focus-round-compat")).toBe("true");
+    expect(page.getAttribute("data-ds-round-ring")).toBe("round");
+    expect(page.hasAttribute("data-ds-round")).toBe(false);
+    expect(home.root()?.getAttribute("data-ds-round")).toBe("1");
+
+    // The ring is on every page of the client: its marks stay while the Home is away.
+    home.leave();
+    await settle();
+    expect(page.getAttribute("data-ds-round-ring")).toBe("round");
+
+    await stop();
+    expect(page.hasAttribute("data-ds-theme-focus-round-compat")).toBe(false);
+    expect(page.hasAttribute("data-ds-round-ring")).toBe(false);
+  });
+
+  it("carry the colour a theme gives the client's headings and the page's background", async () => {
+    const heading = home.recents.querySelector("h2") as HTMLElement;
+    heading.style.color = "rgb(89, 191, 64)";
+    home.box.style.backgroundColor = "rgb(20, 24, 30)";
+    const { stop } = await started({ hideRecents: false });
+    const root = home.root() as HTMLElement;
+    expect(root.style.getPropertyValue("--ds-native-heading-color")).toBe("rgb(89, 191, 64)");
+    expect(root.style.getPropertyValue("--sh-page-bg")).toBe("rgb(20, 24, 30)");
+    await stop();
+    expect(root.style.getPropertyValue("--ds-native-heading-color")).toBe("");
+  });
+
+  it("carry no heading colour while the client's headings are grey or white", async () => {
+    (home.recents.querySelector("h2") as HTMLElement).style.color = "rgb(220, 222, 223)";
+    const { stop } = await started({ hideRecents: false });
+    expect(home.root()?.style.getPropertyValue("--ds-native-heading-color")).toBe("");
+    await stop();
+  });
+});

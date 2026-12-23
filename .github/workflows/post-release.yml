@@ -1,13 +1,22 @@
 name: "Release · Announce (Discord + Reddit)"
 
+# Called by release.yml once a release is published; run it by hand to post a tag again.
 on:
-  release:
-    types: [published]
+  workflow_call:
+    inputs:
+      tag:
+        description: Release tag to post
+        required: true
+        type: string
+    secrets:
+      DISCORD_WEBHOOK_URL:
+        required: false
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release tag to post (defaults to latest published release)'
-        required: false
+        description: Release tag to post
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -17,40 +26,20 @@ jobs:
     name: Post to Discord
     runs-on: ubuntu-latest
     steps:
-      - name: Get release info
-        run: |
-          echo "EVENT_PATH=$GITHUB_EVENT_PATH" >> "$GITHUB_ENV"
-
       - name: Post to Discord webhook
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
-          GITHUB_EVENT_PATH: ${{ env.EVENT_PATH }}
           REPO: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$DISCORD_WEBHOOK_URL" ]; then echo "DISCORD_WEBHOOK_URL not set, skipping"; exit 0; fi
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ -n "$INPUT_TAG" ]; then
-              REL_JSON=$(gh api "repos/$REPO/releases/tags/$INPUT_TAG")
-            else
-              REL_JSON=$(gh api "repos/$REPO/releases/latest")
-            fi
-            TAG_NAME=$(echo "$REL_JSON" | jq -r '.tag_name // empty')
-            NAME=$(echo "$REL_JSON" | jq -r '.name // empty')
-            BODY=$(echo "$REL_JSON" | jq -r '.body // empty')
-            URL=$(echo "$REL_JSON" | jq -r '.html_url // empty')
-            PRERELEASE=$(echo "$REL_JSON" | jq -r '.prerelease // false')
-            TAG="$TAG_NAME"
-          else
-            TAG_NAME=$(jq -r '.release.tag_name // empty' "$GITHUB_EVENT_PATH")
-            NAME=$(jq -r '.release.name // empty' "$GITHUB_EVENT_PATH")
-            BODY=$(jq -r '.release.body // empty' "$GITHUB_EVENT_PATH")
-            URL=$(jq -r '.release.html_url // empty' "$GITHUB_EVENT_PATH")
-            PRERELEASE=$(jq -r '.release.prerelease // false' "$GITHUB_EVENT_PATH")
-            TAG="$TAG_NAME"
-          fi
+          REL_JSON=$(gh api "repos/$REPO/releases/tags/$TAG")
+          TAG_NAME=$(echo "$REL_JSON" | jq -r '.tag_name // empty')
+          NAME=$(echo "$REL_JSON" | jq -r '.name // empty')
+          BODY=$(echo "$REL_JSON" | jq -r '.body // empty')
+          URL=$(echo "$REL_JSON" | jq -r '.html_url // empty')
+          PRERELEASE=$(echo "$REL_JSON" | jq -r '.prerelease // false')
           RAW_URL="https://raw.githubusercontent.com/$REPO/${TAG:-main}/assets/screenshots/home.png"
           TITLE="$([ -n "$NAME" ] && echo "$NAME" || echo "$TAG_NAME")"
           if [ "$PRERELEASE" = "true" ]; then TITLE="🧪 Pre-release · $TITLE"; fi
@@ -75,35 +64,21 @@ jobs:
 
   reddit-link:
     name: Reddit submit link
-    # Stable releases only — no Reddit post for alpha/beta/rc.
-    if: ${{ github.event_name == 'workflow_dispatch' || github.event.release.prerelease != true }}
+    # Final releases only: no Reddit post for a beta or a release candidate.
+    if: ${{ !contains(inputs.tag, '-') }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v7
-
       - name: Build ready-to-post Reddit link
         env:
           REDDIT_SUBREDDIT: ${{ vars.REDDIT_SUBREDDIT }}
           REPO: ${{ github.repository }}
-          EVENT_NAME: ${{ github.event_name }}
-          INPUT_TAG: ${{ github.event.inputs.tag }}
+          TAG: ${{ inputs.tag }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-            if [ -n "$INPUT_TAG" ]; then
-              REL_JSON=$(gh api "repos/$REPO/releases/tags/$INPUT_TAG")
-            else
-              REL_JSON=$(gh api "repos/$REPO/releases/latest")
-            fi
-            TITLE=$(echo "$REL_JSON" | jq -r '.name // .tag_name // empty')
-            BODY=$(echo "$REL_JSON"  | jq -r '.body // empty')
-            URL=$(echo "$REL_JSON"   | jq -r '.html_url // empty')
-          else
-            TITLE=$(jq -r '.release.name // .release.tag_name // empty' "$GITHUB_EVENT_PATH")
-            BODY=$(jq -r '.release.body // empty' "$GITHUB_EVENT_PATH")
-            URL=$(jq -r '.release.html_url // empty' "$GITHUB_EVENT_PATH")
-          fi
+          REL_JSON=$(gh api "repos/$REPO/releases/tags/$TAG")
+          TITLE=$(echo "$REL_JSON" | jq -r '.name // .tag_name // empty')
+          BODY=$(echo "$REL_JSON"  | jq -r '.body // empty')
+          URL=$(echo "$REL_JSON"   | jq -r '.html_url // empty')
           RSUB="${REDDIT_SUBREDDIT:-DeckShelves}"
 
           case "$TITLE" in

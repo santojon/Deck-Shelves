@@ -6,11 +6,11 @@ run_checks() {
   local pass=0
   local fail=0
 
-  if grep -qE 'SP_REACT|window\.' "$root/src/shims/react.ts" 2>/dev/null; then
+  if grep -q 'createClientReact' "$root/src/shims/react.ts" 2>/dev/null; then
     echo "  ✅ React shim uses GamepadUI shared React"
     ((pass++))
   else
-    echo "  ❌ React shim should use SP_REACT / window global"
+    echo "  ❌ React shim should bind the client's own React"
     ((fail++))
   fi
 
@@ -30,14 +30,12 @@ run_checks() {
     ((fail++))
   fi
 
-  if grep -rq 'SP_REACTDOM' "$root/src/shims/" 2>/dev/null; then
-    echo "  ✅ SP_REACTDOM used as shim fallback (backward compat)"
-    ((pass++))
-  elif ! grep -rq 'SP_REACTDOM' "$root/src/" 2>/dev/null; then
-    echo "  ✅ No SP_REACTDOM usage"
+  # The client's React DOM comes bound with its React, never read from the page by the plugin.
+  if ! grep -rq 'SP_REACTDOM' "$root/src/" 2>/dev/null; then
+    echo "  ✅ SP_REACTDOM not read by the plugin"
     ((pass++))
   else
-    echo "  ⚠️  SP_REACTDOM used outside shims"
+    echo "  ⚠️  SP_REACTDOM read by the plugin"
     ((fail++))
   fi
 
