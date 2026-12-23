@@ -1,136 +1,88 @@
-type LegacyServerApi = {
-  call?: (method: string, args?: unknown) => Promise<unknown>;
-  callPluginMethod?: (method: string, args?: unknown) => Promise<{ success?: boolean; result?: unknown }>;
-  openFilePicker?: (...args: unknown[]) => Promise<any>;
-  toaster?: { toast: (input: { title?: string; body?: string; duration?: number }) => unknown };
-  routerHook?: any;
-};
-
+// The loader's globals, read here alone. The plugin takes its entry, the call to its backend and
+// the page routes from the loader; the rest the loader lends is read only where the steam package,
+// the UI library and the plugin's own code have nothing.
+import { isObject, memberOf, methodOf } from "../ports/shape";
 import { logWarn } from "../runtime/logger";
 
-type ConnectedApi = {
-  call?: <T = unknown>(route: string, ...args: any[]) => Promise<T>;
-  callable?: <T = unknown>(route: string) => (...args: any[]) => Promise<T>;
-  toaster?: { toast: (input: { title?: string; body?: string; duration?: number }) => unknown };
-  openFilePicker?: (...args: unknown[]) => Promise<any>;
-  routerHook?: any;
-};
+const NAME = "Deck Shelves";
+// The loader attaches these after this module runs, so each is read when it is needed.
+const LIBRARY_GLOBALS = ["DFL", "deckyFrontendLib"];
+const API_INIT = "__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit";
 
-// Looked up lazily: the loader attaches these globals after this module runs.
-function getDeckyGlobal(): any {
-  const w: any = (globalThis as any).window ?? globalThis;
-  return (globalThis as any).DFL
-    || (globalThis as any).deckyFrontendLib
-    || w?.DFL
-    || w?.deckyFrontendLib;
-}
-function getDeckyLoaderInit(): any {
-  const w: any = (globalThis as any).window ?? globalThis;
-  return w?.__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit;
+let given: unknown;
+let connected: unknown;
+
+const scopes = (): unknown[] => [globalThis, memberOf(globalThis, "window")];
+
+/** The loader's UI library, as its global holds it. */
+export function lentLibrary(): unknown {
+  return scopes()
+    .flatMap((scope) => LIBRARY_GLOBALS.map((name) => memberOf(scope, name)))
+    .find((library) => library !== undefined && library !== null);
 }
 
-let legacyServerApi: LegacyServerApi | null = null;
-let connectedApi: ConnectedApi | null = null;
-
-function ensureConnected(): ConnectedApi | null {
-  if (connectedApi) return connectedApi;
+function connectedApi(): unknown {
+  if (connected) return connected;
+  const init = memberOf(memberOf(globalThis, "window") ?? globalThis, API_INIT);
   try {
-    const init = getDeckyLoaderInit();
-    if (init?.connect) {
-      connectedApi = init.connect(1, 'Deck Shelves');
-      return connectedApi;
-    }
+    connected = methodOf(init, "connect")?.(1, NAME);
   } catch (error) {
-    logWarn("RUNTIME", "failed to connect Decky loader api", String(error));
+    logWarn("RUNTIME", "failed to connect to the loader", String(error));
   }
-  return null;
+  return connected;
 }
 
-export function definePlugin(factory: (serverAPI?: any) => unknown) {
-  return function deckyPluginEntry(serverAPI?: any) {
-    if (serverAPI) legacyServerApi = serverAPI;
-    return factory(serverAPI ?? legacyServerApi ?? ensureConnected() ?? getDeckyGlobal());
+export function definePlugin(factory: (api: unknown) => unknown) {
+  return function pluginEntry(api?: unknown) {
+    if (api) given = api;
+    return factory(given ?? connectedApi() ?? lentLibrary());
   };
 }
 
-// `callPluginMethod` wraps the value in `{ result }`; `call` returns it raw.
-function unwrapResult<T>(response: any): T {
-  if (response && typeof response === 'object' && 'result' in response) return response.result as T;
-  return response as T;
-}
+// The older form wraps the answer in `{ result }`; the newer one answers it as it is.
+const unwrapped = (answer: unknown): unknown =>
+  isObject(answer) && "result" in answer ? answer.result : answer;
 
-// No args → {}, one arg → as-is (kwargs-shaped), many → wrapped.
-function toPayload(args: unknown[]): unknown {
+// No arguments are sent as {}, one as it is (named arguments), several wrapped.
+function payloadOf(args: readonly unknown[]): unknown {
   if (args.length === 0) return {};
   return args.length === 1 ? args[0] : { args };
 }
 
-export async function call<TArgs extends unknown[], TResult>(method: string, ...args: TArgs): Promise<TResult> {
-  const payload = toPayload(args);
-
-  const serverApi = legacyServerApi;
-  if (serverApi?.callPluginMethod) {
-    return unwrapResult<TResult>(await serverApi.callPluginMethod(method, payload));
-  }
-  if (serverApi?.call) {
-    return await serverApi.call(method, payload) as TResult;
-  }
-
-  const api = ensureConnected();
-  if (api?.call) {
-    return await api.call<TResult>(method, ...args);
-  }
-
+export async function call(method: string, ...args: unknown[]): Promise<unknown> {
+  const older = methodOf(given, "callPluginMethod");
+  if (older) return unwrapped(await older(method, payloadOf(args)));
+  const direct = methodOf(given, "call");
+  if (direct) return await direct(method, payloadOf(args));
+  const newer = methodOf(connectedApi(), "call");
+  if (newer) return await newer(method, ...args);
   throw new Error(`Deck Shelves: backend not ready for ${method}`);
 }
 
-export function callable<TArgs extends unknown[], TResult>(method: string) {
-  return (...args: TArgs) => call<TArgs, TResult>(method, ...args);
+/** The router hook the entry was called with, else the library's. */
+export const routerHookOf = (api: unknown): unknown =>
+  memberOf(api, "routerHook") ?? memberOf(lentLibrary(), "routerHook");
+
+// What lends a member: the entry's object, the connected one, then the library.
+const lenders = (): unknown[] => [given, connectedApi(), lentLibrary()];
+
+/** Shows a toast through the loader's toaster and gives what it answers; throws where the loader
+ *  has no toaster. */
+export function lentToast(toast: unknown): unknown {
+  const toaster = lenders()
+    .map((lender) => memberOf(lender, "toaster"))
+    .find((found) => methodOf(found, "toast") !== undefined);
+  const show = methodOf(toaster, "toast");
+  if (!show) throw new Error("the loader has no toaster");
+  return show(toast);
 }
 
-// Proxy so enum lookups resolve at access time, with the documented numbers as fallback.
-const FILE_SELECTION_FALLBACK = { FILE: 0, FOLDER: 1 };
-export const FileSelectionType: { FILE: number; FOLDER: number } = new Proxy({} as any, {
-  get(_t, prop) {
-    const fromGlobal = (getDeckyGlobal() as any)?.FileSelectionType;
-    return (fromGlobal && (prop in fromGlobal)) ? fromGlobal[prop as any] : (FILE_SELECTION_FALLBACK as any)[prop];
-  },
-});
+const pickerOf = (lender: unknown) =>
+  methodOf(lender, "openFilePicker") ?? methodOf(memberOf(lender, "filePicker"), "openFilePicker");
 
-export async function openFilePicker(...args: unknown[]) {
-  const serverApi = legacyServerApi;
-  if (typeof serverApi?.openFilePicker === 'function') return await serverApi.openFilePicker(...args);
-  const api = ensureConnected();
-  if (api?.openFilePicker) return await api.openFilePicker(...args);
-  const dg = getDeckyGlobal();
-  const picker = dg?.openFilePicker ?? dg?.filePicker?.openFilePicker;
-  if (!picker) throw new Error('Deck Shelves: file picker is not available in this Decky runtime');
-  return await picker(...args);
+/** Opens the loader's file picker with the arguments it takes. */
+export async function lentPick(...args: unknown[]): Promise<unknown> {
+  const pick = lenders().map(pickerOf).find((found) => found !== undefined);
+  if (!pick) throw new Error("Deck Shelves: the loader has no file picker");
+  return await pick(...args);
 }
-
-export const routerHook = (() => {
-  return getDeckyGlobal()?.routerHook;
-})();
-export function getRouterHook(): any { return getDeckyGlobal()?.routerHook; }
-
-// Called as a method so `this` stays the toaster.
-function tryToast(target: any, input: any): { done: boolean; result?: any } {
-  const toaster = target?.toaster;
-  if (!toaster?.toast) return { done: false };
-  return { done: true, result: toaster.toast(input) };
-}
-
-export const toaster = {
-  toast(input: { title?: string; body?: string; duration?: number }) {
-    try {
-      const a = tryToast(legacyServerApi, input);
-      if (a.done) return a.result;
-      const b = tryToast(ensureConnected(), input);
-      if (b.done) return b.result;
-      const c = tryToast(getDeckyGlobal(), input);
-      if (c.done) return c.result;
-    } catch (error) {
-      logWarn("RUNTIME", "toast failed", { error: String(error), input });
-    }
-  },
-};

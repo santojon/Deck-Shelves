@@ -53,6 +53,56 @@ run_checks() {
     ((fail++))
   fi
 
+  # React is the client's own: a copy in the bundle would draw outside the client's tree.
+  if grep -rq "__CLIENT_INTERNALS_DO_NOT_USE_OR_WARN_USERS_THEY_CANNOT_UPGRADE" "$root/dist" 2>/dev/null; then
+    echo "  ❌ A copy of React is in the bundle"
+    ((fail++))
+  else
+    echo "  ✅ No copy of React in the bundle"
+    ((pass++))
+  fi
+
+  # A production build takes no QA flags, so none of the harness reaches the package.
+  if grep -rqE "QA flags on|qa-installed" "$root/dist" 2>/dev/null; then
+    echo "  ❌ The QA harness is in the bundle"
+    ((fail++))
+  else
+    echo "  ✅ No QA harness in the bundle"
+    ((pass++))
+  fi
+
+  # The core and the plugin must draw with one UI library, or its context splits in two.
+  if node -e '
+    const { createRequire } = require("node:module");
+    const { realpathSync } = require("node:fs");
+    const { dirname, join } = require("node:path");
+    const own = createRequire(join(process.argv[1], "package.json"));
+    const core = realpathSync(dirname(own.resolve("@deck-shelves/core/package.json")));
+    const ui = (from) => realpathSync(from.resolve("@shelveslabs/ui"));
+    process.exit(ui(own) === ui(createRequire(join(core, "package.json"))) ? 0 : 1);
+  ' "$root" 2>/dev/null; then
+    echo "  ✅ One copy of the UI library for the plugin and the core"
+    ((pass++))
+  else
+    echo "  ❌ The plugin and the core resolve different copies of the UI library"
+    ((fail++))
+  fi
+
+  # The backend modules the package carries are the ones main.py reaches, and no other.
+  local reached carried
+  reached=$(cd "$root" && node --input-type=module -e '
+    const { backendModules } = await import("./scripts/build/backend-modules.mjs");
+    console.log(backendModules(process.cwd()).join("\n"));
+  ' 2>/dev/null | LC_ALL=C sort)
+  carried=$(cd "$root/py_modules" 2>/dev/null && ls -1 *.py 2>/dev/null | LC_ALL=C sort)
+  if [[ -n "$reached" && "$reached" == "$carried" ]]; then
+    echo "  ✅ The package carries the backend modules main.py reaches, and no other"
+    ((pass++))
+  else
+    echo "  ❌ The package's backend modules differ from the ones main.py reaches"
+    ((fail++))
+  fi
+
   echo ""
   echo "  Result: $pass passed, $fail failed"
   return $fail

@@ -111,5 +111,20 @@ def test_mem_total_prefers_linux_then_falls_through(monkeypatch):
     assert hardware_info._mem_total_bytes() is None
 
 
+def test_a_deck_counts_the_memory_set_aside_for_its_gpu(monkeypatch, tmp_path):
+    blocks = tmp_path / "memory"
+    blocks.mkdir()
+    (blocks / "block_size_bytes").write_text("8000000\n")
+    for n, state in enumerate(["1"] * 96 + ["0"]):
+        (blocks / f"memory{n}").mkdir()
+        (blocks / f"memory{n}" / "online").write_text(state + "\n")
+    monkeypatch.setattr(hardware_info, "_MEMORY_BLOCKS", str(blocks))
+    monkeypatch.setattr(hardware_info, "_gpu_memory", lambda: 4 * 1024**3)
+    monkeypatch.setattr(hardware_info, "_dmi", lambda field: "Jupiter")
+    assert hardware_info._memory_split() == {"memInstalledBytes": 16 * 1024**3, "memGpuBytes": 4 * 1024**3}
+    monkeypatch.setattr(hardware_info, "_dmi", lambda field: "Some PC")
+    assert hardware_info._memory_split() == {"memInstalledBytes": None, "memGpuBytes": None}
+
+
 def test_read_is_fail_soft(monkeypatch):
     assert hardware_info._read("/does/not/exist/deck-shelves") is None

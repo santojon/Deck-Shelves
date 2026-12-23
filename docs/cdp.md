@@ -66,12 +66,14 @@ Paste these into the DevTools console of the page named.
 // Big Picture: the class chain of the focused element
 document.activeElement?.className
 
-// SharedJSContext: plugin API version and the shelves as the API sees them
-window.deckShelves?.version
-window.deckShelves?.api.getShelves()
+// Big Picture: the theme marks on the plugin's area
+[...(document.getElementById("deck-shelves-home-root")?.attributes ?? [])]
+  .filter((a) => a.name.startsWith("data-ds-"))
+  .map((a) => `${a.name}=${a.value}`)
 
-// SharedJSContext: the class map in use (see webpack-classmap.md)
-JSON.parse(localStorage.getItem("ds_class_map") ?? "null")
+// SharedJSContext: the plugin API's version and the shelves as the API sees them
+window.deckShelves?.contractVersion
+window.deckShelves?.api.getShelves()
 ```
 
 The DevTools Performance and Memory tabs work on these pages as on any web
@@ -79,9 +81,9 @@ page; see [performance.md](./performance.md) for what to look at.
 
 ## Without DevTools
 
-- **Settings → Developer** (turn on Advanced mode, then Developer mode in
-  Advanced tools): the diagnostic log (last 50 plugin events, with a switch to
-  include every log line), the performance panel, an on-Home debug overlay
+- **Settings → Developer** (set the interface level to Advanced, then turn on
+  developer mode in Settings → Advanced tools): the diagnostic log (last 50
+  plugin events, with a switch to include every log line), the performance panel, an on-Home debug overlay
   (FPS, shelf and render counters, focus, outlines) and a device simulator
   (pretend to be a Steam Frame or Steam Machine, or force pointer input).
 - `pnpm run logs:decky` follows the Decky Loader journal on the device over

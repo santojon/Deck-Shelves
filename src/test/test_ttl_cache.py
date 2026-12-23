@@ -1,5 +1,5 @@
 """Tests for ttl_cache.py — the per-method answer cache behind the probe RPCs
-(perf snapshot, Bluetooth and audio state); hardware info stays uncached."""
+(perf snapshot, Bluetooth and audio state)."""
 import asyncio
 import threading
 
@@ -99,17 +99,17 @@ def test_wants_force_reads_both_argument_shapes():
 
 
 def _plugin_and_probe(monkeypatch, cache_name, ttl):
-    import main
+    import edition_methods
     probe, clock = Probe(), FakeClock()
-    monkeypatch.setattr(main, cache_name, TtlCache(ttl, probe, clock))
-    return main.Plugin(), probe, clock
+    monkeypatch.setattr(edition_methods, cache_name, TtlCache(ttl, probe, clock))
+    return edition_methods.EditionMethods(), probe, clock
 
 
 def test_rpc_caches_are_wired_to_the_probes():
-    import main
-    assert (main._PERF_CACHE.probe, main._PERF_CACHE.ttl) == (main.read_perf_snapshot, 5.0)
-    assert (main._BLUETOOTH_CACHE.probe, main._BLUETOOTH_CACHE.ttl) == (main._bt_state, 10.0)
-    assert (main._AUDIO_CACHE.probe, main._AUDIO_CACHE.ttl) == (main._audio_state, 10.0)
+    import edition_methods
+    assert (edition_methods._PERF_CACHE.probe, edition_methods._PERF_CACHE.ttl) == (edition_methods.read_perf_snapshot, 5.0)
+    assert (edition_methods._BLUETOOTH_CACHE.probe, edition_methods._BLUETOOTH_CACHE.ttl) == (edition_methods._bt_state, 10.0)
+    assert (edition_methods._AUDIO_CACHE.probe, edition_methods._AUDIO_CACHE.ttl) == (edition_methods._audio_state, 10.0)
 
 
 @pytest.mark.parametrize("method, cache_name, ttl", [
@@ -135,15 +135,3 @@ def test_rpc_force_flag_reprobes_in_both_shapes(monkeypatch):
     assert asyncio.run(plugin.get_bluetooth_state(force=True)) == {"n": 3}
     assert asyncio.run(plugin.get_bluetooth_state()) == {"n": 3}
     assert probe.calls == 3
-
-
-def test_hardware_info_is_not_cached(monkeypatch):
-    import main
-    probe = Probe()
-    monkeypatch.setattr(main, "_hardware_info", probe)
-    plugin = main.Plugin()
-    assert asyncio.run(plugin.get_hardware_info({})) == {"n": 1}
-    assert asyncio.run(plugin.get_hardware_info()) == {"n": 2}
-    assert probe.calls == 2
-    assert all(t is not threading.main_thread() for t in probe.threads)
-    assert not hasattr(main, "_HARDWARE_CACHE")

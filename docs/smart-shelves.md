@@ -1,9 +1,9 @@
 # Smart Shelves
 
-Smart shelves are a shelf type whose content is generated automatically by library heuristics. They differ from normal shelves in a fundamental way: **they appear on the home screen only when the heuristic returns results**. When no games match, the shelf simply does not render — no CSS hiding, no placeholder row.
+Smart shelves are a shelf type whose content fills in by itself from library heuristics. They differ from normal shelves in a fundamental way: **they appear on the home screen only when the heuristic returns results**. When no games match, the shelf simply does not render — no CSS hiding, no placeholder row.
 
 <p align="center">
-  <img src="../assets/screenshots/smart-shelf-modal.png" alt="Smart Shelf template picker" width="640">
+  <img src="../assets/screenshots/smart-shelf-modal.png" alt="Add shelf, the Smart templates" width="640">
 </p>
 
 ## Behaviour
@@ -29,6 +29,9 @@ Each heuristic exposes a small set of numeric tuning knobs editable in the smart
 | `rediscover` | `monthsAgo` | 6 | "Haven't touched it for at least this many months" |
 | `rediscover` | `minPlaytimeMinutes` | 60 | Minimum invested time to count as "rediscover-worthy" |
 | `forgotten` | `yearsAgo` | 3 | Library age threshold for "forgotten" |
+| `most_played_like` | `topGames` | 5 | How many of the most played games set the profile (3 to 20) |
+| `most_played_like` | `lookbackDays` | 180 | Only games played within this many days count as most played (30 to 730) |
+| `most_played_like` | `minShared` | 2 | Play modes a game must share with the profile (1 to 6) |
 
 Missing entries always fall back to the defaults — partial overrides are valid.
 
@@ -36,7 +39,7 @@ Missing entries always fall back to the defaults — partial overrides are valid
 
 Smart shelves whose result can change between two clicks of the trailing card get a **Refresh** card instead of "view more in library":
 
-- **`REFRESHABLE_SMART_MODES`** (in `src/components/shelf/types.ts`): `random_pick`, `time_of_day`, `spare_time`, `recently_played`. Clicking the refresh card invalidates the resolver cache and re-resolves only that shelf.
+- **The refreshable modes**: `random_pick`, `time_of_day`, `spare_time`, `recently_played`. Clicking the refresh card invalidates the resolver cache and re-resolves only that shelf.
 - **Every other mode** drops the trailing card entirely — view-more would mislead (smart resolvers can't be opened in the library directly), and refresh would be a no-op against stable app data.
 
 ### Visibility window
@@ -64,11 +67,10 @@ this — both optional, both fully backwards-compatible:
   shared default hours for that day. Days without overrides still use the
   default hours.
 
-**Boundary handling:** `HomeInject` schedules a one-shot `setTimeout` to the
-next visibility boundary so the shelf appears / disappears exactly when the
-window flips, with no polling. Modes with **internal** time logic (currently
-`spare_time`) get a boundary timer too via `getModeVisibilityWindows(mode)`,
-even when no explicit `visibleHours` is configured.
+**Boundary handling:** a one-shot timer set to the next visibility boundary
+makes the shelf appear or disappear exactly when the window flips, with no
+polling. Modes with **internal** time logic (currently `spare_time`) get a
+boundary timer too, even when no explicit `visibleHours` is configured.
 
 ## Position
 
@@ -298,13 +300,33 @@ By default, smart shelves appear **before** normal shelves. The `smartShelvesAtB
 - `app_type = 1` (game) or unknown — excludes tools, Proton, redistributables, servers, SDKs
 - `playtime_forever = 0`
 - `last_played = 0` (never opened)
-- `rt_purchased_time` (or `user_added_ts`) > 0 AND < (now − 3 years)
+- purchase date (or, without one, the date the game entered the library) > 0 AND < (now − 3 years)
 
-**Sort:** oldest acquisition date first (ascending by `rt_purchased_time`).
+**Sort:** oldest acquisition date first.
 
 **When it disappears:** when every game in the "never played" backlog was acquired less than 3 years ago, or when all games have been started at least once.
 
 **Reliability: Low.** Requires at least 3 years of library history with unplayed games. New accounts and active players will rarely see this shelf.
+
+---
+
+### Like the ones you play most — `most_played_like`
+
+**When it appears:** you played at least three games within the last 180 days, and some games you barely played share play modes with them.
+
+**Criteria:**
+- The profile: the play modes (single-player, multiplayer, PvP, co-op, MMO, cross-platform, online, LAN and shared-screen forms) held by at least two of the five games with the most playtime among those played within the lookback
+- Not one of those five, and a game (or of unknown kind)
+- `playtime_forever < 120 min`
+- Shares at least two of the profile's play modes
+
+The play modes are the store categories the client gives each game, never a genre or a tag.
+
+**Sort:** the most play modes shared first, then Deck Verified before Playable, then by name.
+
+**When it disappears:** fewer than three games were played within the lookback, or no barely played game shares enough play modes.
+
+**Reliability: Medium.** Needs some recent play and store categories on the games.
 
 ---
 
@@ -320,8 +342,8 @@ carve a shelf for them instead, each matching one Steam app type:
 | Demos | `demos` | Demo entries | Most recently played first |
 | Cloud games | `cloud_games` | Non-Steam shortcuts tagged as cloud-play | Alphabetical |
 
-`cloud_games` reuses the same cloud detection as the "hide owned non-Steam
-cloud" toggle (the appid lives in a `[Unifideck] …`-style collection). With no
+`cloud_games` takes the same cloud-play games as the "hide owned non-Steam
+cloud" toggle: the shortcuts in a `[Unifideck] …`-style collection. With no
 cloud collection present it returns an empty shelf rather than falling back to
 "any non-Steam", which would mis-label the row.
 
@@ -352,6 +374,7 @@ since it needs the filter group and sort keys.
 | `time_of_day` | delegate for current hour is empty | Inherits |
 | `rediscover` | no compat game with >1 h untouched for 6 months | Low–Medium |
 | `forgotten` | no 3+ year old unplayed game in library | Low |
+| `most_played_like` | fewer than 3 games played in 180 days, or none barely played shares 2 play modes | Medium |
 | `backlog_rescue` | no installed-but-stale games (cooldown 14d) | Low–Medium |
 | `forgotten_gems` | no owned-but-never-played with review ≥ 85% or metacritic ≥ 80 | Low |
 | `hidden_gems` | no never-played with review ≥ 85% | Low |
@@ -400,8 +423,8 @@ A smart shelf can combine multiple modes into a single result via the **Combine 
 
 Two templates consult runtime state outside `AppOverview`:
 
-- **`low_battery_mode`** — reads battery state from `SteamClient.System.RegisterForBatteryStateChanges` (via `src/runtime/batteryState.ts`). When the device is actually on battery below the threshold (default 30%), hoists smallest + shortest-playtime games first. On AC / unknown battery, falls back to the short_battery candidates so the shelf isn't empty in any state.
-- **`friends_playing`** — reads friend presence from `friendStore.allFriends` via `src/runtime/friendsState.ts` (polls every 90 s on the home, no network calls). Surfaces apps any friend is in-game RIGHT NOW; when `includeRecentlyPlayed` = 1 (default), also includes apps any friend played in the last 14 days. **Online-gated**: hidden from the template picker AND returns empty from the resolver when `onlineFeaturesEnabled` is off. Reuses the existing master toggle — no new toggle needed since friend presence is conceptually network-sourced.
+- **`low_battery_mode`** — reads the battery state the client reports (through the plugin's device binding, `src/ports/device/`). When the device is actually on battery below the threshold (default 30%), hoists smallest + shortest-playtime games first. On AC / unknown battery, falls back to the short_battery candidates so the shelf isn't empty in any state.
+- **`friends_playing`** — reads friend presence from the Steam client's friends store through the plugin's library binding (`src/ports/library/`), only while a shown shelf uses it and never while a game runs, with no network calls. Surfaces apps any friend is in-game RIGHT NOW; when `includeRecentlyPlayed` = 1 (default), also includes apps any friend played in the last 14 days. **Online-gated**: hidden from the template picker AND returns empty from the resolver when `onlineFeaturesEnabled` is off. Reuses the existing master toggle — no new toggle needed since friend presence is conceptually network-sourced.
 
 Both return an **empty shelf** gracefully when the runtime data isn't reachable (older SteamOS, desktop dev environment, offline, or no matching activity). They follow the natural null-render path — the shelf simply doesn't appear until data is available.
 

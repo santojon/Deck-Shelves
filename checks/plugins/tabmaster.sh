@@ -55,11 +55,12 @@ run_checks() {
     ((pass++))
   fi
 
-  if grep -rq "TabMasterStore" "$src" 2>/dev/null; then
-    echo "  ✅ Dynamic tab store probing includes TabMasterStore"
+  # Its tabs come from the settings file it saves, read by the backend; nothing of it runs in ours.
+  if grep -q '"TabMaster"' "$src/backend/tab_settings.py" 2>/dev/null; then
+    echo "  ✅ Tabs read from TabMaster's saved settings by the backend"
     ((pass++))
   else
-    echo "  ⚠️  No TabMasterStore probing (tabs from TabMaster won't be discovered)"
+    echo "  ⚠️  TabMaster's saved tabs are not read (its tabs won't be imported)"
     ((fail++))
   fi
 
@@ -69,14 +70,6 @@ run_checks() {
   else
     echo "  ✅ No TabMaster namespace collision"
     ((pass++))
-  fi
-
-  if grep -rq "collectionStore.*TabMaster\|TabMaster.*collectionStore\|TabMasterStore" "$src" 2>/dev/null; then
-    echo "  ✅ Collection fallback aware of TabMaster"
-    ((pass++))
-  else
-    echo "  ⚠️  Collection fallback does not reference TabMaster"
-    ((fail++))
   fi
 
   echo ""

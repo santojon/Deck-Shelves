@@ -1,0 +1,47 @@
+name: Pull request labels
+
+# The type, `breaking` and `release` labels follow the title, as the CHANGELOG line does; the area
+# labels follow the paths in `.github/labeler.yml`. The pull request's code is never checked out.
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Areas by path
+        uses: actions/labeler@bf12e9b00b37c5c0ca2b87b79b2daf7891dbda13 # v7.0.0
+
+      - name: Type by title
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const types = {
+              feat: 'type::feature', fix: 'type::bug', perf: 'type::perf', refactor: 'type::refactor',
+              docs: 'type::docs', test: 'type::test', build: 'type::build', ci: 'type::ci',
+              chore: 'type::chore', revert: 'type::revert',
+            };
+            const match = /^(\w+)(?:\(([\w-]+)\))?(!)?: /.exec(pr.title);
+            if (!match || !types[match[1]]) return;
+            const [, type, scope, bang] = match;
+            const wanted = new Set();
+            if (type === 'chore' && scope === 'release') wanted.add('release');
+            else wanted.add(scope === 'deps' ? 'type::dependencies' : types[type]);
+            if (bang || /^BREAKING[ -]CHANGE:/m.test(pr.body ?? '')) wanted.add('breaking');
+
+            const managed = (name) => name.startsWith('type::') || name === 'breaking' || name === 'release';
+            const current = pr.labels.map((label) => label.name).filter(managed);
+            const issue = { ...context.repo, issue_number: pr.number };
+            for (const name of current.filter((name) => !wanted.has(name))) {
+              await github.rest.issues.removeLabel({ ...issue, name });
+            }
+            const added = [...wanted].filter((name) => !current.includes(name));
+            if (added.length > 0) await github.rest.issues.addLabels({ ...issue, labels: added });

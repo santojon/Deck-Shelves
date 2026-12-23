@@ -14,12 +14,10 @@ permissions:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    # Skip the bump-only commit on main (the auto-commit from bump.yml).
-    if: "!startsWith(github.event.head_commit.message, 'chore: bump version')"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/toolchain
 
       - name: Typecheck, lint, build, tests, package and compat
         run: pnpm run validate:ci
@@ -29,22 +27,76 @@ jobs:
           bash scripts/ci/arm64-pydeps-audit.sh requirements.txt
           python3 scripts/ci/elf-arch-audit.py deck-shelves-v*.zip --forbid x86_64 --forbid i386
 
-      - name: Upload zip
-        uses: actions/upload-artifact@v7
+      # The package, its manifest, its bill of materials and their sums.
+      - name: Upload the package
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: deck-shelves-${{ github.sha }}
-          path: deck-shelves-v*.zip
+          path: deck-shelves-v*
 
   validate-arm64:
     runs-on: ubuntu-24.04-arm
-    if: "!startsWith(github.event.head_commit.message, 'chore: bump version')"
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/toolchain
 
       - name: Typecheck, lint, build, tests, package and compat
         run: pnpm run validate:ci
 
       - name: Package architecture audit
         run: python3 scripts/ci/elf-arch-audit.py deck-shelves-v*.zip --forbid x86_64 --forbid i386
+
+  # The merge commit of a release pull request gets its tag here, once both checks passed on it;
+  # the tag starts release.yml. The organization's GitHub App makes it, as a tag made with the
+  # repository's own token starts no workflow.
+  tag:
+    needs: [validate, validate-arm64]
+    if: >-
+      github.event_name == 'push' && startsWith(github.event.head_commit.message, 'chore(release): v') &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - name: Check the commit is a merged release pull request
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          title=${MESSAGE%%$'\n'*}
+          if ! [[ "$title" =~ ^chore\(release\):\ v([0-9]+\.[0-9]+\.[0-9]+(-(beta|rc)\.[0-9]+)?)\ \(#[0-9]+\)$ ]]; then
+            echo "::error::\"$title\" is not the title of a merged release pull request."
+            exit 1
+          fi
+          version=${BASH_REMATCH[1]}
+          merged=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" --jq "[.[] | select(.merged_at != null
+            and .head.ref == \"release-prep/v$version\" and .base.ref == \"$GITHUB_REF_NAME\")] | length")
+          if [ "$merged" = "0" ]; then
+            echo "::error::$GITHUB_SHA is not the merge of the release-prep/v$version pull request."
+            exit 1
+          fi
+          declared=$(gh api "repos/$GITHUB_REPOSITORY/contents/package.json?ref=$GITHUB_SHA" \
+            -H "Accept: application/vnd.github.raw" | jq -r .version)
+          if [ "$declared" != "$version" ]; then
+            echo "::error::package.json says $declared, not $version."
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Token of the organization's GitHub App
+        id: app
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
+          repositories: ${{ github.event.repository.name }}
+          permission-contents: write
+
+      - name: Tag the merge commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$GITHUB_SHA" > /dev/null

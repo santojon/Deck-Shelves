@@ -1,0 +1,31 @@
+name: Pull request title
+
+# The squash-merged title becomes the commit and the CHANGELOG line.
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  title:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types="feat|fix|perf|refactor|test|docs|build|ci|chore|revert"
+          if ! printf '%s' "$TITLE" | grep -Eq "^(${types})(\([a-z0-9-]+\))?!?: [a-z0-9]"; then
+            echo "::error::Write the title as 'type(optional scope): summary', with a type in ${types//|/, } and a lowercase summary."
+            exit 1
+          fi
+          case "$TITLE" in
+            *.) echo "::error::The title ends with a period."; exit 1 ;;
+          esac
+          if [ "${#TITLE}" -gt 72 ]; then
+            echo "::error::The title has ${#TITLE} characters; the limit is 72."
+            exit 1
+          fi

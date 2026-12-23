@@ -1,42 +1,30 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { bundlePackages } from "./scripts/build/bundle-packages.mjs";
+import { qaFlags } from "./scripts/build/qa-flags.mjs";
+import { variantCatalogs } from "./scripts/build/variant-catalogs.mjs";
 
 export default defineConfig(({ mode }) => {
   const isProd = mode === "production";
+  const qa = qaFlags(process.env, mode);
   return {
-    plugins: [react({ jsxRuntime: "automatic" })],
+    plugins: [
+      react({ jsxRuntime: "automatic" }),
+      bundlePackages(import.meta.dirname, path.join(import.meta.dirname, "build", "bundle-packages.json")),
+      variantCatalogs(),
+    ],
     define: {
       "process.env.NODE_ENV": JSON.stringify(isProd ? "production" : "development"),
       __DEV__: JSON.stringify(!isProd),
-      __QA_FIRST_RUN__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_FIRST_RUN === "1"),
-      __QA_QAM_ERROR__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_QAM_ERROR === "1"),
-      __QA_SHELF_ERROR__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_SHELF_ERROR === "1"),
-      __QA_ALL_SHELVES_HIDE_RECENTS__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_ALL_SHELVES_HIDE_RECENTS === "1"),
-      __QA_ALL_SHELVES_SHOW_RECENTS__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_ALL_SHELVES_SHOW_RECENTS === "1"),
-      __QA_ALL_SHELVES_HIDE_HOME_TABS__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_ALL_SHELVES_HIDE_HOME_TABS === "1"),
-      __QA_ALL_SHELVES_SHOW_HOME_TABS__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_ALL_SHELVES_SHOW_HOME_TABS === "1"),
-      __QA_FORCE_TABMASTER__: JSON.stringify(!isProd ? (process.env.DS_QA_FORCE_TABMASTER ?? "") : ""),
-      __QA_FORCE_UNIFIDECK__: JSON.stringify(!isProd ? (process.env.DS_QA_FORCE_UNIFIDECK ?? "") : ""),
-      __QA_FORCE_NONSTEAMBADGES__: JSON.stringify(!isProd ? (process.env.DS_QA_FORCE_NONSTEAMBADGES ?? "") : ""),
-      __QA_SMART_SHELVES_FIXTURE__: JSON.stringify(!isProd && process.env.DS_QA_SMART_SHELVES_FIXTURE === "1"),
-      __QA_SAVED_FILTERS_FIXTURE__: JSON.stringify(!isProd && process.env.DS_QA_SAVED_FILTERS_FIXTURE === "1"),
-      __QA_FORCE_HIDDEN_SHELF__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_HIDDEN_SHELF === "1"),
-      __QA_SMART_SURPRISE_ME__: JSON.stringify(!isProd && process.env.DS_QA_SMART_SURPRISE_ME === "1"),
-      __QA_FORCE_HOME_CRASH__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_HOME_CRASH === "1"),
-      __QA_FORCE_REPLACE_FAILED__: JSON.stringify(!isProd && process.env.DS_QA_FORCE_REPLACE_FAILED === "1"),
-      __QA_UPDATE_AVAILABLE__: JSON.stringify(!isProd && process.env.DS_QA_UPDATE_AVAILABLE === "1"),
-      __QA_STRESS_FIXTURE__: JSON.stringify(!isProd && process.env.DS_QA_STRESS_FIXTURE === "1"),
-      __QA_FRESH_INSTALL__: JSON.stringify(!isProd && process.env.DS_QA_FRESH_INSTALL === "1"),
+      __QA__: JSON.stringify(qa),
+      __QA_ON__: JSON.stringify(Object.keys(qa).length > 0),
     },
     resolve: {
       alias: [
-        { find: /^react$/, replacement: path.resolve(import.meta.dirname, "src/shims/react.ts") },
-        { find: /^react\/jsx-runtime$/, replacement: path.resolve(import.meta.dirname, "src/shims/react-jsx-runtime.ts") },
-        { find: /^react-dom$/, replacement: path.resolve(import.meta.dirname, "src/shims/react-dom.ts") },
-        { find: /^react-dom\/client$/, replacement: path.resolve(import.meta.dirname, "src/shims/react-dom-client.ts") },
+        { find: /^react$/, replacement: "@shelveslabs/ui/host-react" },
+        { find: /^react\/jsx-runtime$/, replacement: "@shelveslabs/ui/host-react/jsx-runtime" },
         { find: /^@host\/api$/, replacement: path.resolve(import.meta.dirname, "src/shims/host-api.ts") },
-        { find: /^@host\/ui$/, replacement: path.resolve(import.meta.dirname, "src/shims/host-ui.ts") },
       ],
     },
     build: {
@@ -49,6 +37,8 @@ export default defineConfig(({ mode }) => {
         entry: path.resolve(import.meta.dirname, "src/index.tsx"),
       },
       rollupOptions: {
+        // The QA harness runs nothing when it is loaded, so a build without flags drops all of it.
+        treeshake: { moduleSideEffects: (id) => !id.includes(`${path.sep}src${path.sep}qa${path.sep}`) },
         output: [
           {
             // ES: what a plugin loader `import()`s. Real code-split chunks
@@ -59,13 +49,6 @@ export default defineConfig(({ mode }) => {
             entryFileNames: "index.js",
             chunkFileNames: "chunks/[name]-[hash].js",
             assetFileNames: "assets/[name]-[hash][extname]",
-            // Keep `onlineStore` in its own chunk: otherwise Rollup points its dynamic
-            // import at index.js, which lacks those exports, and the wishlist/store
-            // calls fail at runtime with "X is not a function".
-            manualChunks(id: string) {
-              if (id.includes("/src/core/onlineStore")) return "onlineStore";
-              return undefined;
-            },
           },
         ],
       },

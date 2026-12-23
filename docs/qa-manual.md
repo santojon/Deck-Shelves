@@ -1,14 +1,13 @@
 # Manual QA
 
-The checklist I run on a real device before a release (SteamOS Stable or Beta),
-followed by the development-build flags that force a state on demand. Unit
-tests cover the pure logic; everything here depends on Steam's live UI and has
-to be checked by hand.
+The checklist I run on a real device before a release, on a Steam client that
+runs ES modules. Unit tests cover the pure logic; everything here depends on
+Steam's live UI and has to be checked by hand.
 
 ## Prerequisites
 
 - Decky Loader installed
-- Plugin deployed (`pnpm run deploy:deck`; see [development.md](./development.md))
+- Plugin sent to the Deck (`pnpm run deck:send`; see [development.md](./development.md))
 - At least 5 games in the library, some favorited, some installed, and one
   non-Steam shortcut
 
@@ -32,7 +31,7 @@ to be checked by hand.
 | # | Scenario | Expected |
 |---|----------|----------|
 | 2.1 | Create shelf via "+" → template picker opens | Modal with templates displayed |
-| 2.2 | Select blank template → edit modal opens directly | EditShelfModal with empty config |
+| 2.2 | Select blank template → edit modal opens directly | The shelf editor with an empty shelf |
 | 2.3 | Create shelf with filter (Favorites) → shelf appears on Home | Games filtered correctly |
 | 2.4 | Hide shelf via the row menu → shelf disappears from Home | Shelf shows grayed in QAM |
 | 2.5 | Show shelf via the row menu → shelf reappears on Home | Shelf active again |
@@ -59,6 +58,10 @@ to be checked by hand.
 | 3.4 | `hideHomeTabs=true` + D-pad DOWN from last shelf → focus stops; no wrap to first shelf | No wrap-around |
 | 3.5 | `hideHomeTabs=false` + at last item of native tab content + D-pad DOWN → focus stops | No wrap-around |
 | 3.6 | `hideHomeTabs=false` + navigate DOWN from recents into shelves → correct | Bridge still works for top siblings |
+| 3.7 | Full-page shelf, hero and background off, D-pad LEFT/RIGHT across a shelf (`DS_QA_FULL_PAGE`) | The row keeps its vertical place |
+| 3.8 | Rewind card on the Home (`DS_QA_REWIND_DAY`): D-pad DOWN from the search field, DOWN again, then UP twice | Card's first button, then the first recents tile (first shelf card with recents hidden), then back |
+| 3.9 | Rewind card (`DS_QA_REWIND_DAY`) over each first row: the client's large art, recents shown and hidden, a full-page shelf, a logo shelf, the normal layout | Its ground up to the screen's top behind the search field, its content right below it, above the row's art; a row as tall as the large art (the client's recents, a full-page shelf, the shelf in the recents' place with the large art or a theme's) that it would push past the screen's foot stays in place; any other row it would push past the foot has its label under the card and its cards whole, from the card's foot to above the screen's foot; a row that fits is as far from the card as it is from the search field without it; any move onto the card brings the page to its top |
+| 3.10 | Recents hidden, no Rewind card: D-pad DOWN from the search field, DOWN again, then UP twice | First shelf card, the next row, back to the first shelf, then the search field |
 
 ---
 
@@ -87,6 +90,7 @@ to be checked by hand.
 | 5.2 | `hideRecents=true` + `heroBackground=true` → focused card shows background art | Hero art visible |
 | 5.3 | `hideRecents=true` + `recentsReplaceSource=true` → the native Recents row shows the first shelf's games and title | First shelf uses native styles |
 | 5.4 | `hideRecents=false` → sub-toggles (hero, replace-source) hidden in QAM | Only visible when hideRecents is on |
+| 5.5 | Focus on the native Recents row, hide it from the Quick Access panel, show it again, close the panel | Focus on the first recents tile, the row in view |
 
 ---
 
@@ -106,7 +110,7 @@ to be checked by hand.
 |---|----------|----------|
 | 7.1 | `smartShelvesEnabled=false` → smart shelves section not shown in QAM | Section hidden |
 | 7.2 | `enabled=false` → smart shelves toggle not shown at all | Even toggle hidden |
-| 7.3 | Add smart shelf → the create picker lists the smart templates by category (online-only ones hidden while online features are off) | CreateShelfModal |
+| 7.3 | Add smart shelf → the create picker lists the smart templates by category (online-only ones hidden while online features are off) | Picker shown |
 | 7.4 | Smart shelf with no results → not rendered on Home | Shelf invisible (null render) |
 | 7.5 | Smart shelf with results → rendered on Home between standard shelves | Appears in correct position |
 | 7.6 | `smartShelvesAtBottom=true` → smart shelves appear below standard shelves | Order respected |
@@ -115,10 +119,10 @@ to be checked by hand.
 | 7.9 | Daily Pick shelf → same result throughout the day | Stable within the local day; changes at local midnight |
 | 7.10 | Edit smart shelf → sort override + filterGroup + smartParams + refreshIntervalMinutes round-trip after save/reload | Persisted; applied on next render |
 | 7.11 | Refreshable smart shelf (`random_pick`, `time_of_day`, `spare_time`, `recently_played`) shows Refresh card at end | Trailing card with refresh icon |
-| 7.12 | Click Refresh card → spin animation runs once + shelf re-resolves | New game order on `random_pick` / `recently_played` |
+| 7.12 | Click Refresh card → spin animation runs once + shelf re-resolves | The shelf resolves again; a random order stays until the plugin restarts |
 | 7.13 | Deterministic smart shelf (e.g. `daily_pick`, `deck_picks`) → no trailing card at all | Row ends at last game |
 | 7.14 | Non-smart shelf with `sort=random` → Refresh card at end | Same as smart refreshable |
-| 7.15 | Click Refresh on `sort=random` shelf → cache cleared (`ds-random-*` keys), shelf re-resolves with new order | Order changes on click |
+| 7.15 | Click Refresh on `sort=random` shelf → shelf re-resolves | The random order stays until the plugin restarts |
 
 ---
 
@@ -128,7 +132,7 @@ to be checked by hand.
 |---|----------|----------|
 | 8.1 | Export → JSON file saved to Downloads | Valid JSON, all shelves included |
 | 8.2 | Import valid JSON → shelves replaced with imported set | QAM and Home reflect import |
-| 8.4 | Import JSON with unknown fields → no crash, extra fields ignored | Graceful parse via passthrough |
+| 8.4 | Import JSON with unknown fields → no crash, extra fields ignored | Graceful parse |
 | 8.5 | Reset All → confirmation modal; confirm → settings cleared | QAM empty, Home clean |
 
 ---
@@ -140,7 +144,7 @@ to be checked by hand.
 | 9.1 | ArtHero active + `hideRecents=false` → plugin shelves not affected by ArtHero | Own styling preserved |
 | 9.2 | ArtHero active + `hideRecents=true` + `recentsReplaceSource=false` → first shelf adopts ArtHero styles, label overlay clones the focused card's `.ds-card-label` | Visual parity with native recents; label tracks focused card horizontally on row scroll |
 | 9.3 | TiltedHome theme active → entire `.ds-card` (image + label + glow + MoreCard + RefreshCard) tilts as a parallelogram; focused card composes `skew + scale + translateZ` | Cards visually overlap like native TiltedHome; focus indicator preserved |
-| 9.4 | Toggle ArtHero on/off at runtime via CSS Loader → label overlay appears/disappears without Steam restart | `MutationObserver` on `<head>` reacts immediately |
+| 9.4 | Toggle ArtHero on/off at runtime via CSS Loader → label overlay appears/disappears without Steam restart | The look follows the theme at once |
 
 ---
 
@@ -148,50 +152,70 @@ to be checked by hand.
 
 | # | Scenario | Expected |
 |---|----------|----------|
-| 10.1 | Save filter from `EditShelfModal > Filters > "Save current as filter"` → entry appears in QAM Saved Filters section | Section visible only when ≥1 filter saved |
+| 10.1 | Save filter from the shelf editor's Filters tab, "Save current as filter" → entry appears in QAM Saved Filters section | Section visible only when ≥1 filter saved |
 | 10.2 | Apply saved filter to another shelf via the dropdown → group is **copied** (spread), not referenced by id | Deleting the saved filter later does not break the shelf using it |
 | 10.3 | Rename saved filter inline → name updates in dropdown immediately | Persisted across reload |
 | 10.4 | Delete saved filter → entry gone from QAM and from the apply dropdown | Section hides when list becomes empty |
+
 
 ---
 
 ## QA harness flags
 
 Development builds read `DS_QA_*` environment variables at build time and
-force a state, so a scenario can be checked without setting it up by hand.
-Each `pnpm run qa:*` script sets one flag and runs `deploy:deck:hard` (a
-development build plus a Steam restart). Flags without a script are set the
-same way, and they combine:
+force a state, so a scenario can be checked on the device without setting it
+up by hand. Set them on a development build and send it as usual; they
+combine:
 
 ```bash
-DS_QA_SMART_SHELVES_FIXTURE=1 DS_QA_SAVED_FILTERS_FIXTURE=1 pnpm run deploy:deck:hard
+DS_QA_SMART_SHELVES_FIXTURE=1 DS_QA_LEVEL=light pnpm run deck:send:hard
 ```
 
-Production builds ignore every flag. While any flag is active the plugin never
-writes settings to the device, so fixture shelves cannot replace your own; what
-you edit during the session lives in memory only. Deploy a normal build
-afterwards (`pnpm run deploy:deck:hard`), otherwise the fixture stays on screen
-and looks like lost shelves.
+Production builds take no flag, and their bundle carries none of the harness:
+the build output check fails if it does. A name that is not a flag stops the
+build. While any flag is active the plugin runs over the real client and the
+real library but never writes: settings, history, alerts, backups and the
+plugin's records stay in memory, the client's cloud storage and idle times
+are left alone, and every backend method that changes something is refused.
+The plugin's log still gets its lines. Send a normal build afterwards,
+otherwise the fixture stays on screen and looks like lost shelves.
 
-| Flag | Script | Effect |
-|------|--------|--------|
-| `DS_QA_FORCE_FIRST_RUN` | `qa:first-run` | Empty shelf list and plugin disabled: the first-run banner |
-| `DS_QA_FRESH_INSTALL` | `qa:fresh-install` | A fresh install as the first-run flow sees it: master toggle off, no shelves, tour not seen, no setup applied. The tour's closing choice opens the setup wizard |
-| `DS_QA_FORCE_QAM_ERROR` | `qa:qam-error` | Throws while rendering the Quick Access panel: its error boundary |
-| `DS_QA_FORCE_SHELF_ERROR` | `qa:shelf-error` | Throws while rendering the Home shelves: the Home error boundary |
-| `DS_QA_FORCE_HOME_CRASH` | `qa:home-crash` | The same throw under its own flag |
-| `DS_QA_FORCE_REPLACE_FAILED` | `qa:replace-failed` | The Recents-replacement failure banner in the Quick Access panel, and the red dot on the plugin's icon |
-| `DS_QA_FORCE_ALL_SHELVES_HIDE_RECENTS` | `qa:all-shelves-hide-recents` | Six test shelves with `hideRecents=true` |
-| `DS_QA_FORCE_ALL_SHELVES_SHOW_RECENTS` | `qa:all-shelves-show-recents` | The same shelves with `hideRecents=false` |
-| `DS_QA_FORCE_ALL_SHELVES_HIDE_HOME_TABS` | `qa:all-shelves-hide-home-tabs` | The same shelves with `hideHomeTabs=true` |
-| `DS_QA_FORCE_ALL_SHELVES_SHOW_HOME_TABS` | `qa:all-shelves-show-home-tabs` | The same shelves with `hideHomeTabs=false` |
-| `DS_QA_FORCE_HIDDEN_SHELF` | `qa:hidden-shelf` | Adds a hidden shelf to the test shelves |
-| `DS_QA_SMART_SHELVES_FIXTURE` | `qa:smart-fixture` | Four smart shelves (Quick play, Roulette, Recently played, Spare time) |
-| `DS_QA_SMART_SURPRISE_ME` | `qa:surprise-me` | Turns on Surprise Me so the daily pick runs |
-| `DS_QA_SAVED_FILTERS_FIXTURE` | `qa:saved-filters-fixture` | Saved filters, so the Saved Filters section shows |
-| `DS_QA_STRESS_FIXTURE` | `qa:stress-fixture` | 30 regular and 17 smart shelves at the 50-card limit, with varied sources and display options |
-| `DS_QA_UPDATE_AVAILABLE` | `qa:update-available` | A fake `99.0.0` release, so the update banner and the dot on the plugin's icon show without a network call |
-| `DS_QA_FORCE_TABMASTER` | — | `present` / `absent` overrides TabMaster detection |
-| `DS_QA_FORCE_UNIFIDECK` | — | `present` / `absent` overrides UnifiDeck detection |
-| `DS_QA_FORCE_NONSTEAMBADGES` | — | `present` / `absent` overrides Non-Steam Badges detection |
+| Flag | Effect |
+|------|--------|
+| `DS_QA_FORCE_FIRST_RUN` | Empty shelf list and plugin disabled: the first-run banner |
+| `DS_QA_FRESH_INSTALL` | A fresh install: every setting at its default, the tour and the Setup wizard not seen, nothing in the plugin's records |
+| `DS_QA_FORCE_QAM_ERROR` | Throws while drawing the Quick Access panel: its error guard |
+| `DS_QA_FORCE_SHELF_ERROR` | Throws while drawing the Home shelves: the Home error guard |
+| `DS_QA_FORCE_HOME_CRASH` | The same throw under its own flag |
+| `DS_QA_FORCE_REPLACE_FAILED` | Turns on the Recents replacement and makes it fail: the failure notice in the panel and the mark on the plugin's icon |
+| `DS_QA_FORCE_ALL_SHELVES_HIDE_RECENTS` | Six test shelves with `hideRecents=true` |
+| `DS_QA_FORCE_ALL_SHELVES_SHOW_RECENTS` | The same shelves with `hideRecents=false` |
+| `DS_QA_FORCE_ALL_SHELVES_HIDE_HOME_TABS` | The same shelves with `hideHomeTabs=true` |
+| `DS_QA_FORCE_ALL_SHELVES_SHOW_HOME_TABS` | The same shelves with `hideHomeTabs=false` |
+| `DS_QA_FULL_PAGE` | The test shelves at full page, with the hero and the art behind the first shelf off; the light level keeps the first shelf's art, so leave `DS_QA_LEVEL=light` out |
+| `DS_QA_FORCE_HIDDEN_SHELF` | Adds a hidden shelf to the test shelves |
+| `DS_QA_SMART_SHELVES_FIXTURE` | Four smart shelves (Quick play, Roulette, Recently played, Spare time) |
+| `DS_QA_SMART_SURPRISE_ME` | Turns on Surprise Me so the daily pick runs |
+| `DS_QA_SAVED_FILTERS_FIXTURE` | Saved filters, so the Saved Filters section shows |
+| `DS_QA_STRESS_FIXTURE` | 30 regular and 17 smart shelves at the 50-card limit, with varied sources and sorts |
+| `DS_QA_ALERTS_FIXTURE` | Alerts in every state on sample shelves and filters, checked against the real library |
+| `DS_QA_SAMPLE_YEAR` | An invented year of history, for Statistics |
+| `DS_QA_REWIND_DAY` | The invented year and the clock moved to a day: this year's Rewind release day, or the `YYYY-MM-DD` given |
+| `DS_QA_REWIND_EMPTY` | A year of uses alone, with no game played in it and the library's play times left out: the Rewind has nothing to show and stays out of the Home, the panel and Statistics |
+| `DS_QA_LEVEL` | The interface level: `light`, `normal` or `advanced` |
+| `DS_QA_LOCALE` | The plugin's language, as a tag like `en-US` or `pt-BR`, whatever the client's is |
+| `DS_QA_DEVELOPER` | Advanced and developer modes on |
+| `DS_QA_LOG_LINES` | Sample lines in the log at every level: at least 40, or the number given |
+| `DS_QA_UPDATE_AVAILABLE` | A fake `99.0.0` release, so the update notice and the mark on the plugin's icon show without a network call |
+| `DS_QA_NATIVE_SECTIONS` | Native integrations on with the Quick Settings area accepted, so the section shows in the client's Quick Settings tab |
+| `DS_QA_OVERLAY` | Opens a Home overlay over your own shelves as soon as the Home loads, with its switch on for the session: `search` or `nav` at their default combination, `screensaver` after a second idle, `showcase` a second into its idle. The screensaver and the showcase come back a second after each input |
+| `DS_QA_FORCE_TABMASTER` | `present` / `absent` overrides TabMaster detection |
+| `DS_QA_FORCE_UNIFIDECK` | `present` / `absent` overrides UnifiDeck detection |
+| `DS_QA_FORCE_NONSTEAMBADGES` | `present` / `absent` overrides Non-Steam Badges detection |
 
+With developer mode on, in any build, Settings → Developer → Preview the
+alerts opens three tabs: the Alerts tab over invented alerts in every state
+with their history, the panel's rows with their bells, and three sample toasts
+sent through the same path a check uses. Nothing there is kept. While a flag is
+on, the Alerts tab itself shows the alerts stopped, since this device can keep
+no records.
