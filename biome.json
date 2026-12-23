@@ -16,6 +16,7 @@
       "scripts/build/bundle-packages.mjs",
       "scripts/build/core-backend.mjs",
       "scripts/build/qa-flags.mjs",
+      "scripts/build/variant-catalogs.mjs",
       "scripts/dev/**",
       "scripts/deck/**"
     ]

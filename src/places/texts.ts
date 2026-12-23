@@ -9,13 +9,12 @@ import {
   translator,
 } from "@deck-shelves/core/presentation";
 import english from "../../texts/en-US.json";
-import { catalogOf } from "../texts";
+import { type CatalogText, catalogIn, catalogOf } from "../texts";
 
 const ENGLISH = "en-US";
 
-// Each catalog but English loads as its JSON text, read by `parsed`: imported as JSON, every key
-// would also become a named export, written twice in each language's chunk.
-const CATALOGS: Readonly<Record<string, () => Promise<{ default: string }>>> = {
+// Each catalog but English is a chunk with its JSON text, like the core's.
+const CATALOGS: Readonly<Record<string, () => Promise<CatalogText>>> = {
   "de-DE": () => import("../../texts/de-DE.json?raw"),
   "en-GB": () => import("../../texts/en-GB.json?raw"),
   "es-419": () => import("../../texts/es-419.json?raw"),
@@ -36,16 +35,14 @@ const CATALOGS: Readonly<Record<string, () => Promise<{ default: string }>>> = {
   "zh-TW": () => import("../../texts/zh-TW.json?raw"),
 };
 
-const parsed = (loaded: { default: string }): Catalog => JSON.parse(loaded.default) as Catalog;
-
 /** The languages the edition's catalog ships for, English among them. */
 export const EDITION_LANGUAGES: readonly string[] = [ENGLISH, ...Object.keys(CATALOGS)];
 
 /** A language's catalog of the edition's texts, or none for a language it does not ship. */
 export async function editionCatalogOf(language: string): Promise<Catalog | undefined> {
   if (language === ENGLISH) return english;
-  const loaded = await CATALOGS[language]?.();
-  return loaded && parsed(loaded);
+  const chunk = await CATALOGS[language]?.();
+  return chunk && catalogIn(chunk);
 }
 
 /** Hands `take` one key's text in each language the edition ships: English at once, the others as
@@ -57,7 +54,7 @@ export function eachLanguage(key: string, take: (language: string, text: string)
   };
   found(ENGLISH, english);
   for (const [language, load] of Object.entries(CATALOGS))
-    void load().then((loaded) => found(language, parsed(loaded)), () => {});
+    void load().then(catalogIn).then((catalog) => found(language, catalog), () => {});
 }
 
 // One language's texts, the edition's and the core's, with the edition's English under both.

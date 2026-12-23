@@ -3,6 +3,7 @@ import react from "@vitejs/plugin-react";
 import path from "node:path";
 import { bundlePackages } from "./scripts/build/bundle-packages.mjs";
 import { qaFlags } from "./scripts/build/qa-flags.mjs";
+import { variantCatalogs } from "./scripts/build/variant-catalogs.mjs";
 
 export default defineConfig(({ mode }) => {
   const isProd = mode === "production";
@@ -11,6 +12,7 @@ export default defineConfig(({ mode }) => {
     plugins: [
       react({ jsxRuntime: "automatic" }),
       bundlePackages(import.meta.dirname, path.join(import.meta.dirname, "build", "bundle-packages.json")),
+      variantCatalogs(),
     ],
     define: {
       "process.env.NODE_ENV": JSON.stringify(isProd ? "production" : "development"),
