@@ -6,6 +6,14 @@ release and the announcements. Technical detail is in
 
 ## [Unreleased]
 
+- **Recently played updates without restarting Steam**: a game you just played moves up in the shelves sorted by last played as soon as you are back on Home.
+
+- **A smaller download**: the package is over a quarter smaller, with the same texts in every language.
+
+- **Back to where you were in each shelf**: moving up or down to a shelf returns to the last game you were on in it.
+
+- **Online shelves no longer offer the library**: a shelf that joins only wishlist and store games no longer ends with a "View more" that opens your library.
+
 ## [3.5.0] - 2026-12-22
 
 - **Steam client**: 3.5 runs on the Steam client builds that run their interface as ES modules, under Decky Loader 4. On an earlier client build, keep 3.4.2.

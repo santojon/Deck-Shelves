@@ -285,9 +285,12 @@ first call; until the two match, every call answers "not ready".
 ## Texts
 
 The core ships its catalogs in 19 languages; English is in the bundle and each
-other language is a chunk loaded when the client's language asks for it. The
-plugin's own texts, those that name the loader or other plugins, are in
-`texts/`, one file per language.
+other language is a chunk loaded when the client's language asks for it. A
+chunk carries its catalog as JSON text, read when it loads. In the bundle a
+regional variant's chunk (en-GB, es-419, fr-CA, pt-PT) carries only the texts
+that differ from the language it builds on, and that language's chunk loads
+with it. The plugin's own texts, those that name the loader or other plugins,
+are in `texts/`, one file per language, each carried whole as JSON text.
 
 ## Build and package
 
