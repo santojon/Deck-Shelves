@@ -194,6 +194,7 @@ jobs:
           draft: true
           files: ${{ steps.package.outputs.files }}
 
+      # The API can lack a draft made a moment ago, so the draft is read again for up to a minute.
       - name: Check the uploaded files
         env:
           GH_TOKEN: ${{ github.token }}
@@ -202,8 +203,16 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t files <<< "$FILES"
-          gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" |
-            python3 scripts/ci/release_assets.py match "${files[@]}"
+          left=12
+          until draft=$(gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"); do
+            left=$((left - 1))
+            if [ "$left" -eq 0 ]; then
+              echo "::error::The draft release $RELEASE_ID could not be read."
+              exit 1
+            fi
+            sleep 5
+          done
+          python3 scripts/ci/release_assets.py match "${files[@]}" <<< "$draft"
 
       - name: Publish the release
         env:
@@ -211,12 +220,23 @@ jobs:
           RELEASE_ID: ${{ steps.release.outputs.id }}
         run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false > /dev/null
 
+      # A failed release can leave a draft whose id never came out: it is then found by its tag.
+      # Only a draft is removed: a release that got published stays.
       - name: Remove the draft of a failed release
-        if: failure() && steps.release.outputs.id != ''
+        if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_ID: ${{ steps.release.outputs.id }}
-        run: gh api -X DELETE "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID"
+        run: |
+          releases="repos/$GITHUB_REPOSITORY/releases"
+          if [ -n "$RELEASE_ID" ]; then
+            draft=$(gh api "$releases/$RELEASE_ID" --jq "select(.draft) | .id")
+          else
+            draft=$(gh api "$releases" \
+              --jq "[.[] | select(.draft and .tag_name == \"$GITHUB_REF_NAME\") | .id][0] // empty")
+          fi
+          [[ "$draft" =~ ^[0-9]+$ ]] || exit 0
+          gh api -X DELETE "$releases/$draft"
 
   announce:
     needs: release
