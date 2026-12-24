@@ -24,6 +24,19 @@ describe("the roaming storage", () => {
     expect(await roaming?.read("missing")).toBeUndefined();
   });
 
+  it("reads a key the client says it did not find as none, however it says so", async () => {
+    for (const said of ["Not found", new Error("Not found"), { message: "Not found" }]) {
+      const roaming = over({ GetString: () => Promise.reject(said), SetString: async () => {} });
+      expect(await roaming?.read("missing")).toBeUndefined();
+    }
+  });
+
+  it("rejects a refusal that only mentions something not found", async () => {
+    const said = () => Promise.reject(new Error("Account not found"));
+    const roaming = over({ GetString: said, SetString: async () => {} });
+    await expect(roaming?.read("key")).rejects.toThrow("not read");
+  });
+
   it("rejects when the client refuses, so a failed read is never taken for an empty one", async () => {
     const refuse = async () => {
       throw new Error("offline");

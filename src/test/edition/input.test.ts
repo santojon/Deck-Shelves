@@ -149,6 +149,16 @@ describe("the Input binding", () => {
     expect(heard).toEqual([expect.objectContaining({ device: "keyboard", code: "KeyS" })]);
   });
 
+  it("tells the sticks' clicks on the plugin's own cards, which have no name for them", () => {
+    const { heard, pad, own, home } = bound();
+    const card = own.appendChild(home.page.createElement("div"));
+    for (const button of [15, 16, 3, 29]) pad("vgp_onbuttondown", button, {}, card);
+    expect(heard).toEqual([
+      { device: "controller", button: 15, name: "L3", pressed: true },
+      { device: "controller", button: 16, name: "R3", pressed: true },
+    ]);
+  });
+
   it("stops listening on the client's window once nobody listens", () => {
     const { home, heard, stop, pad, made } = bound();
     const spy = vi.spyOn(home.view, "removeEventListener");

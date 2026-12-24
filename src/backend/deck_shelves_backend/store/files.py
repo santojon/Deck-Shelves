@@ -149,7 +149,7 @@ class UserFiles:
         path = path.removeprefix("file://")
         if not path:
             return ""
-        expanded = os.path.join(self._host.home(), path[2:]) if path.startswith("~/") else path
+        expanded = os.path.join(self._home(), path[2:]) if path.startswith("~/") else path
         resolved = os.path.realpath(expanded)
         if os.path.abspath(expanded) != resolved:
             return ""
@@ -253,19 +253,22 @@ class UserFiles:
             self._host.log("error", f"import not read: {type(error).__name__}")
             return {"ok": False}
 
+    def _first(self, names: tuple[str, ...]) -> str:
+        """The first of the home's folders there is, else the home, as its real path: a write
+        there takes no symbolic link on the way."""
+        home = self._host.home()
+        for candidate in (*(os.path.join(home, name) for name in names), home):
+            if os.path.exists(candidate):
+                return os.path.realpath(candidate)
+        return home
+
     def default_folder(self) -> str:
         """Downloads, else Desktop, else the home folder."""
-        home = self._host.home()
-        for candidate in (os.path.join(home, "Downloads"), os.path.join(home, "Desktop"), home):
-            if os.path.exists(candidate):
-                return candidate
-        return home
+        return self._first(("Downloads", "Desktop"))
 
     def pictures_folder(self) -> str:
         """Pictures, else the home folder."""
-        home = self._host.home()
-        pictures = os.path.join(home, IMAGE_FOLDER)
-        return pictures if os.path.exists(pictures) else home
+        return self._first((IMAGE_FOLDER,))
 
     def read_image(self, path: Any) -> dict[str, Any]:
         """An image file of the folders the pickers open as a data address, since the client draws

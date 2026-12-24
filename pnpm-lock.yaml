@@ -174,8 +174,8 @@ importers:
   .:
     dependencies:
       '@deck-shelves/core':
-        specifier: 0.2.5
-        version: 0.2.5(@deck-shelves/api@5.0.0)(@shelveslabs/ui@1.0.0(react@19.3.1))(react@19.3.1)
+        specifier: 0.2.6
+        version: 0.2.6(@deck-shelves/api@5.0.0)(@shelveslabs/ui@1.0.0(react@19.3.1))(react@19.3.1)
       '@open-gaming-tools/steam':
         specifier: 0.5.0
         version: 0.5.0
@@ -382,8 +382,8 @@ packages:
   '@deck-shelves/api@5.0.0':
     resolution: {integrity: sha512-bDOzWJdogSpm0gCtHGfW9VgHK3PAYACURZSPM7oe85PewBe8c03LCS70xPvF0jRL/9WXCkO12CenVRlYMsQFDg==}
 
-  '@deck-shelves/core@0.2.5':
-    resolution: {integrity: sha512-UeK/2V0ZR+WVyWO7Q259pKy9/wpEYCV6EDGK1k73Purd/cIJCwvg2v5emOnxukE1YUAUJtTu1Z6aG6pn2y5UpA==}
+  '@deck-shelves/core@0.2.6':
+    resolution: {integrity: sha512-iSf9BIk3jAV66P+E3FtHUZTjINAV/Xt0hpGQUwVr8JswR0ahRnl8NWq41WJzP87N+Xq+q+NCHeNJ463uFBbPww==}
     engines: {node: '>=26'}
     peerDependencies:
       '@deck-shelves/api': '>=5.0.0 <6.0.0'
@@ -1867,7 +1867,7 @@ snapshots:
 
   '@deck-shelves/api@5.0.0': {}
 
-  '@deck-shelves/core@0.2.5(@deck-shelves/api@5.0.0)(@shelveslabs/ui@1.0.0(react@19.3.1))(react@19.3.1)':
+  '@deck-shelves/core@0.2.6(@deck-shelves/api@5.0.0)(@shelveslabs/ui@1.0.0(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@deck-shelves/api': 5.0.0
       '@open-gaming-tools/game-criteria': 0.3.0(@santojon/resolver@0.2.0)

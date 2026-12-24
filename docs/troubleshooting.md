@@ -28,9 +28,13 @@ The Home did not finish loading on the last few starts, so Deck Shelves keeps
 its shelves off the Home. The client's own Home still works. **Leave safe
 mode** puts your shelves back at once.
 
-If it keeps coming back, Settings → Data & Backup → Recovery helps without
-losing your settings: **Export everything first**, **Clear start records** and
-**Clear every cache**.
+If it keeps coming back, three actions help without losing your settings:
+**Export everything first**, **Clear start records** and **Clear every
+cache**. They are in the notice itself, and in the Recovery card that ends
+System information, in Settings → Advanced tools.
+
+The Recovery section of Settings → Data & Backup does one thing: **Restore a
+snapshot** goes back to a restore point.
 
 ## "Another copy of Deck Shelves is active"
 
@@ -47,7 +51,8 @@ tries again, **Disable toggle** turns the option off.
 
 - **System information**: the hardware, the software and the plugins installed
   on this device, read-only, including the other plugins Deck Shelves knows how to
-  work with.
+  work with. It ends with the Recovery card (see
+  ["Safe mode is on"](#safe-mode-is-on)).
 - **Factory reset**: deletes the shelves, the smart shelves or every setting,
   after you confirm.
 - **Snapshots**: restore points to go back to (see

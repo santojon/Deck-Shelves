@@ -2,26 +2,45 @@
 import type { RoamingStoragePort } from "@deck-shelves/core";
 import type { RoamingStorage } from "@open-gaming-tools/steam";
 import { textOf } from "../client/values";
-import { methodOf } from "./shape";
+import { memberOf, methodOf } from "./shape";
 
-// The reader answers nothing for a key the client holds nothing under, as for a refused read or
-// an answer that is not text, so the port rejects: the core reads that as no copy for the pass.
-async function readOf(reader: RoamingStorage, key: string): Promise<string | undefined> {
+type Get = (key: string) => unknown;
+
+// The whole of what the client says to refuse a key it holds nothing under.
+const MISSING = /^\s*not found\.?\s*$/i;
+
+const saidOf = (error: unknown) => String(memberOf(error, "message") ?? error);
+
+async function isMissing(get: Get, key: string): Promise<boolean> {
+  try {
+    await get(key);
+    return false;
+  } catch (error) {
+    return MISSING.test(saidOf(error));
+  }
+}
+
+// The reader answers nothing for a key the client holds nothing under, as for a read that failed
+// or an answer that is not text. Only the first is an empty key: the others reject, for the core
+// to take nothing of the account as known.
+async function readOf(reader: RoamingStorage, get: Get, key: string): Promise<string | undefined> {
   const text = await reader.read(key);
-  if (text === undefined) throw new Error("the account's storage was not read");
-  return textOf(text);
+  if (text !== undefined) return textOf(text);
+  if (await isMissing(get, key)) return undefined;
+  throw new Error("the account's storage was not read");
 }
 
 /** The port, or none on a client without that storage. `store` is the client's own, which alone
- *  writes. */
+ *  writes and says why a read gave nothing. */
 export function roamingStoragePort(
   reader: RoamingStorage,
   store: unknown,
 ): RoamingStoragePort | undefined {
+  const get = methodOf(store, "GetString");
   const set = methodOf(store, "SetString");
-  if (!reader.report().read || !set) return undefined;
+  if (!reader.report().read || !get || !set) return undefined;
   return {
-    read: (key) => readOf(reader, key),
+    read: (key) => readOf(reader, get, key),
     write: async (key, value) => void (await set(key, value)),
   };
 }

@@ -33,6 +33,10 @@ const NAMES: Readonly<Record<string, ControllerButton>> = {
   DIR_RIGHT: "DPAD_RIGHT",
 };
 
+// A card has no name for these, so the core hears them here on the plugin's own cards too.
+const isStickClick = (press: InputEvent | undefined) =>
+  press?.device === "controller" && (press.name === "L3" || press.name === "R3");
+
 /** The core's name of each button the table numbers. */
 export function buttonNames(table: unknown): ReadonlyMap<number, ControllerButton> {
   const named = Object.entries(NAMES).flatMap(([name, button]) => {
@@ -86,7 +90,8 @@ function once(run: () => void): () => void {
 function inputOf(event: Event, from: InputSources, names: ReadonlyMap<number, ControllerButton>) {
   if (from.gameRunning()) return undefined;
   if (KEYS.includes(event.type)) return keyOf(event);
-  return from.own(event.target) ? undefined : pressOf(event, names);
+  const press = pressOf(event, names);
+  return from.own(event.target) && !isStickClick(press) ? undefined : press;
 }
 
 export interface InputSources {
