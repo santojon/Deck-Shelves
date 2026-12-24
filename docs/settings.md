@@ -18,12 +18,12 @@ per area. The search box on top finds any setting, in any tab.
 | **Shortcuts** | The card and navigation combinations, for the controller and the keyboard | Normal and Advanced |
 | **Data & Backup** | What the data takes, full backups, the play history and its privacy, and the files of each part | Always |
 | **Suggestions** | Shelf ideas from your library and how you use it, and the discoveries picked on this device | Normal and Advanced |
-| **Statistics** | The last two weeks against the week before, your library's counts, and [the Rewind](rewind.md) | Normal and Advanced |
+| **Statistics** | The last two weeks against the week before, your library's counts, and [the Rewind](rewind.md) | Normal and Advanced; at Light, the Rewind alone |
 | **Advanced tools** | System information, the resets, the snapshots and the caches (see [Troubleshooting](troubleshooting.md)) | Advanced |
 | **Developer** | Tools for plugin authors and bug reports (see [Developer tools](developer-tools.md)) | Advanced, with developer mode on |
 
 The interface level, in the panel, decides which tabs show. Light keeps
-Shelves, Profiles and Data & Backup.
+Shelves, Profiles, Data & Backup and, in Statistics, the Rewind.
 
 Next to Settings in the page's header, **About** opens the guide: shelves,
 filters, smart shelves, sorting and the online features explained, with the
