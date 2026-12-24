@@ -6,6 +6,8 @@ release and the announcements. Technical detail is in
 
 ## [Unreleased]
 
+## [3.5.2] - 2026-12-24
+
 - **Card shortcuts work again**: a combination of buttons (X + Y, L2 + R2, a button pressed twice), a stick's click or a key set to hide, highlight or launch the game with the focus does it again. A press that completes a combination runs only that action. The back buttons (L4, L5, R4 and R5) still do nothing.
 
 - **Manual order stays**: saving a shelf in the editor no longer changes its order or loses the list of a shelf in manual order. An order already lost does not come back on its own; a restore point from before brings it back.
