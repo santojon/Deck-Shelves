@@ -6,6 +6,10 @@ can select on the Home is in [docs/theming.md](docs/theming.md).
 
 This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.5.2] - 2026-12-24
+
+- Card shortcuts, kept settings and history, on core 0.2.6
+
 ## [3.5.1] - 2026-12-23
 
 - Recents without a restart and lighter texts, on core 0.2.5
