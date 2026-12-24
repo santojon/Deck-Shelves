@@ -6,11 +6,13 @@ release and the announcements. Technical detail is in
 
 ## [Unreleased]
 
-- **Card shortcuts work again**: a combination of buttons (X + Y, L4, L2 + R2, a button pressed twice) or a key set to hide, highlight or launch the game with the focus does it again. A press that completes a combination runs only that action.
+- **Card shortcuts work again**: a combination of buttons (X + Y, L2 + R2, a button pressed twice), a stick's click or a key set to hide, highlight or launch the game with the focus does it again. A press that completes a combination runs only that action. The back buttons (L4, L5, R4 and R5) still do nothing.
+
+- **Manual order stays**: saving a shelf in the editor no longer changes its order or loses the list of a shelf in manual order. An order already lost does not come back on its own; a restore point from before brings it back.
 
 - **Edits over a profile a trigger holds stay**: what you change while a trigger keeps a profile on, such as "Hide recent games" or a new shelf, is still there after the second restart. A change an earlier version already put back has to be made once more.
 
-- **Sync keeps every shelf**: joining the settings of two devices no longer drops a shelf saved without a date, and a damaged synced copy no longer stops a device from syncing.
+- **Sync keeps every shelf**: joining the settings of two devices no longer drops a shelf saved without a date, a damaged synced copy no longer stops a device from syncing, and a device that could not read the synced copy no longer writes over it.
 
 - **Full backup on more systems**: saving a backup or a picture works where the home folder is a symbolic link, as on some Linux distributions.
 
