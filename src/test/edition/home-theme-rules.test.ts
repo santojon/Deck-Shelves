@@ -8,6 +8,7 @@ import { bindDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
+import { stepped, until } from "./until";
 
 // Verified on the device, so each card carries its compatibility mark.
 const game = (appid: number, name: string, installed: boolean) => ({
@@ -63,8 +64,6 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 30))));
-
 async function started(settings: Record<string, unknown> = {}, library = {}) {
   const fake = fakeLoader({
     settings: { enabled: true, hideRecents: true, shelves: SHELVES, ...settings },
@@ -84,9 +83,9 @@ async function started(settings: Record<string, unknown> = {}, library = {}) {
   };
   bindDom({ createPortal });
   const plugin = startEdition(fake.loader, scope);
-  await settle();
+  await until(stepped(fake.calls, "the core mounted the Home's area"));
   const tree = await loaderTree(fake.components);
-  await settle();
+  await until(stepped(fake.calls, "the Home's area was placed", "the Home's area is ready"));
   await home.frame();
   return {
     fake,
@@ -194,9 +193,7 @@ describe("the plugin's rules for the themes that style the Home", () => {
     expect(rulesIn(home.page)[0]).toBe(":root");
 
     home.build();
-    await settle();
-    await home.frame();
-    expect(home.root()?.parentElement).toBe(home.box);
+    await until(() => expect(home.root()?.parentElement).toBe(home.box));
     expect(home.page.querySelectorAll(SHEET)).toHaveLength(1);
 
     await stop();
@@ -364,8 +361,9 @@ describe("the theme marks the plugin puts on the Home", () => {
     expect(home.root()?.getAttribute("data-ds-round")).toBe("1");
 
     // The ring is on every page of the client: its marks stay while the Home is away.
+    const area = home.root();
     home.leave();
-    await settle();
+    await until(() => expect(area?.hasAttribute("data-ds-round")).toBe(false));
     expect(page.getAttribute("data-ds-round-ring")).toBe("round");
 
     await stop();

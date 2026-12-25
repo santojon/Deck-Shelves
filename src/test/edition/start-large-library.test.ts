@@ -8,6 +8,7 @@ import { bindDom } from "./client-dom";
 import { fakeClient, type FakeOverview } from "./fake-client";
 import { fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
+import { stepped, until } from "./until";
 
 // More apps than the data the shelves read could once hold at a time.
 const APPS = 3_000;
@@ -41,9 +42,6 @@ const SETTINGS = {
     },
   ],
 };
-
-const settle = (ms = 30) =>
-  act(async () => void (await new Promise((done) => setTimeout(done, ms))));
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -87,19 +85,19 @@ async function started() {
   };
   bindDom({ createPortal });
   const plugin = startEdition(fake.loader, scope);
-  await settle();
+  await until(stepped(fake.calls, "the core mounted the Home's area"));
   const tree = await loaderTree(fake.components);
-  await settle();
+  await until(stepped(fake.calls, "the plugin's entry ran", "the Home's area was placed", "the Home's area is ready"));
   await home.frame();
-  for (let turn = 0; turn < 10; turn++) await settle(50);
   return { home, fake, plugin, tree };
 }
 
 describe("the plugin's start over a large library", () => {
   it("draws the Home's shelves with their cards", async () => {
     const { home, plugin, tree } = await started();
-    const installed = home.page.querySelector('.ds-shelf[data-shelfid="installed"]');
-    expect(installed?.querySelectorAll('.ds-card[data-ds-card="game"]').length).toBeGreaterThan(0);
+    const cards = () =>
+      home.page.querySelectorAll('.ds-shelf[data-shelfid="installed"] .ds-card[data-ds-card="game"]');
+    await until(() => expect(cards().length).toBeGreaterThan(0));
 
     await act(async () => plugin.onDismount());
     await tree.leave();

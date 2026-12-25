@@ -9,6 +9,7 @@ import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
 import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
+import { stepped, until } from "./until";
 
 // The focus members the client has mounted, as the UI reader gives them, if a test sets them.
 const mounted = vi.hoisted(() => ({ focus: undefined as object | undefined }));
@@ -70,8 +71,6 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 30))));
-
 /** The plugin started over a client that shows its Home, with the loader drawing its component. */
 async function started(settings: Record<string, unknown>) {
   const fake = fakeLoader({ settings: { enabled: true, shelves: [SHELF], ...settings } });
@@ -85,10 +84,10 @@ async function started(settings: Record<string, unknown>) {
   };
   bindDom({ createPortal });
   const plugin = startEdition(fake.loader, scope);
-  await settle();
   // The core mounts its area once its settings are in; the loader then draws what it was handed.
+  await until(stepped(fake.calls, "the core mounted the Home's area"));
   const tree = await loaderTree(fake.components);
-  await settle();
+  await until(stepped(fake.calls, "the Home's area was placed", "the Home's area is ready"));
   await home.frame();
   return { fake, plugin, tree };
 }
@@ -108,8 +107,7 @@ describe("the plugin on the client's Home", () => {
     expect(home.recents.style.display).toBe("");
 
     await act(async () => plugin.onDismount());
-    await settle();
-    expect(home.root()).toBeNull();
+    await until(() => expect(home.root()).toBeNull());
     expect(home.page.querySelector(".ds-shelf")).toBeNull();
     await tree.leave();
   });
@@ -126,8 +124,7 @@ describe("the plugin on the client's Home", () => {
     ).toBe("hidden");
 
     await act(async () => plugin.onDismount());
-    await settle();
-    expect(home.recents.style.display).toBe("");
+    await until(() => expect(home.recents.style.display).toBe(""));
     expect(home.tabs.style.display).toBe("");
     await tree.leave();
   });
@@ -142,14 +139,13 @@ describe("the focus on the plugin's Home", () => {
   };
   const card = (name: string) =>
     home.page.querySelector<HTMLElement>(`.ds-card[aria-label="${name}"]`) as HTMLElement;
-  const wait = (ms: number) =>
-    act(async () => void (await new Promise((done) => setTimeout(done, ms))));
+  const focused = (element: () => Element | null) =>
+    until(() => expect(home.page.activeElement).toBe(element()));
 
   it("starts on the first card of the first shelf when the client's row is hidden", async () => {
     const navigation = withNavigation();
     const { plugin, tree } = await started({ hideRecents: true });
-    await wait(150);
-    expect(home.page.activeElement).toBe(card("Aurora Drift"));
+    await focused(() => card("Aurora Drift"));
     expect(navigation.taken[0]).toBe(card("Aurora Drift"));
 
     await act(async () => plugin.onDismount());
@@ -163,8 +159,7 @@ describe("the focus on the plugin's Home", () => {
     home.grid.append(tile);
     const navigation = withNavigation();
     const { plugin, tree } = await started({});
-    await wait(150);
-    expect(home.page.activeElement).toBe(tile);
+    await focused(() => tile);
     expect(navigation.taken).toEqual([]);
 
     await act(async () => plugin.onDismount());
@@ -175,22 +170,19 @@ describe("the focus on the plugin's Home", () => {
     withNavigation();
     const settings = { hideRecents: true, contextSearchEnabled: true };
     const { plugin, tree } = await started(settings);
-    await wait(150);
+    await focused(() => card("Aurora Drift"));
     const first = card("Aurora Drift");
     await act(async () => {
       pad(first, "vgp_onbuttondown", { button: BUTTONS.BUMPER_LEFT });
       pad(first, "vgp_onbuttondown", { button: BUTTONS.BUMPER_RIGHT });
     });
-    await wait(50);
-    const over = home.page.querySelector("#deck-shelves-home-overlay");
-    const field = over?.querySelector("input");
-    expect(field).toBeTruthy();
-    expect(home.page.activeElement).toBe(field);
+    const field = () => home.page.querySelector("#deck-shelves-home-overlay input");
+    await until(() => expect(field()).toBeTruthy());
+    await focused(field);
 
-    await act(async () => void pad(field as Element, "vgp_oncancel"));
+    await act(async () => void pad(field() as Element, "vgp_oncancel"));
     expect(home.page.querySelector("#deck-shelves-home-overlay")).toBeNull();
-    await wait(300);
-    expect(home.page.activeElement).toBe(first);
+    await focused(() => first);
 
     await act(async () => plugin.onDismount());
     await tree.leave();
