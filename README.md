@@ -221,9 +221,7 @@ five of them each day for you. See [smart shelves](docs/smart-shelves.md).
 
 ## Installation
 
-Deck Shelves 3.5 is a release candidate. It is published as a pre-release,
-on the [3.5.0-rc.2 release page](https://github.com/santojon/Deck-Shelves/releases/tag/v3.5.0-rc.2),
-and needs a Steam client that runs ES modules (see
+Deck Shelves 3.5 needs a Steam client that runs ES modules (see
 [What changes in 3.5](#what-changes-in-35)); on an earlier client, use
 [3.4.2](https://github.com/santojon/Deck-Shelves/releases/tag/v3.4.2). Every
 version is on the [Releases page](https://github.com/santojon/Deck-Shelves/releases).
@@ -231,8 +229,8 @@ Both ways need [Decky Loader](https://decky.xyz).
 
 ### From a zip
 
-1. Download `deck-shelves-v3.5.0-rc.2.zip` from the
-   [release page](https://github.com/santojon/Deck-Shelves/releases/tag/v3.5.0-rc.2).
+1. Download `deck-shelves-v<version>.zip` from the
+   [latest release](https://github.com/santojon/Deck-Shelves/releases/latest).
 2. In Gaming Mode, open Decky's settings → Developer → Install from zip file.
 3. Pick the zip and confirm. Restart Steam if asked.
 
@@ -244,8 +242,8 @@ zip. Use it only if you need it:
 
 1. Decky's settings → General → enable Developer mode.
 2. Developer → Install from URL.
-3. Paste the `deck-shelves-v3.5.0-rc.2.zip` link from the
-   [release page](https://github.com/santojon/Deck-Shelves/releases/tag/v3.5.0-rc.2).
+3. Paste the `deck-shelves-v<version>.zip` link from the
+   [latest release](https://github.com/santojon/Deck-Shelves/releases/latest).
 
 Settings survive reinstalls and updates. A 2.x version installed from the
 Decky Store keeps its settings where 3.5 does not look, so 3.5 starts without
@@ -277,9 +275,6 @@ adds the play history, Statistics and Suggestions built on it, alerts, the
 Rewind, shelf sharing and QuickLayer's fields.
 [RELEASE_NOTES.md](RELEASE_NOTES.md) has the full list; the parts to know
 before updating:
-
-- **It is a release candidate.** 3.5.0-rc.2 is a pre-release, so the Releases
-  page still marks 3.4.2 as the latest version until 3.5 is stable.
 
 - **It needs a Steam client that runs ES modules.** 3.5 runs on the Steam
   client builds that run their interface as ES modules, under Decky Loader 4;
