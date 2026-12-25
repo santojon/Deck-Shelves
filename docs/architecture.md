@@ -249,9 +249,11 @@ shelf's games in the client's own recents row instead.
 
 ## The backend
 
-`main.py` is the plugin class the loader runs. Every method of the core's
-settings backend (`deck_shelves_backend`) is a method of the plugin under the
-same name; the plugin's own methods come from `src/backend/edition_methods.py`.
+`main.py` is the plugin class the loader runs. Every method the core's
+settings backend (`deck_shelves_backend`) lists for the renderer is a method of
+the plugin under the same name; the plugin's own methods come from
+`src/backend/edition_methods.py`, each listed there with its kind: one that
+reads, writes the log, reads another plugin's file or asks a server.
 The repository keeps the core's backend in `src/backend/deck_shelves_backend/`,
 and the data library's it runs on beside it in `src/backend/shelveslabs_data/`:
 copies of the ones in the installed packages that `pnpm run core-backend` makes

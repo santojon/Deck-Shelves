@@ -14,7 +14,8 @@ import pytest
 sys.modules.setdefault("decky", types.ModuleType("decky"))
 
 import main  # noqa: E402
-from deck_shelves_backend.methods import SettingsMethods  # noqa: E402
+from deck_shelves_backend.methods import RENDERER_METHODS  # noqa: E402
+from edition_methods import EDITION_METHODS, EditionMethods  # noqa: E402
 from loader_place import LoaderPlace  # noqa: E402
 
 CORE = {
@@ -91,12 +92,26 @@ def test_the_plugin_offers_the_cores_methods_and_the_editions_own():
     assert offered == CORE | EDITION
 
 
-def test_every_method_the_core_offers_is_one_the_edition_names():
-    core = {
-        name for name, _ in inspect.getmembers(SettingsMethods, inspect.iscoroutinefunction)
+def test_every_method_the_core_offers_the_renderer_is_one_the_edition_names():
+    assert set(RENDERER_METHODS) == set(main.CORE_METHODS) == CORE
+    assert len(main.CORE_METHODS) == len(CORE)
+
+
+def test_each_method_of_the_editions_own_has_a_kind_the_core_knows():
+    own = {
+        name for name, _ in inspect.getmembers(EditionMethods, inspect.iscoroutinefunction)
         if not name.startswith("_")
     }
-    assert core == set(main.CORE_METHODS) == CORE
+    assert set(EDITION_METHODS) == own == EDITION
+    assert set(EDITION_METHODS.values()) <= set(RENDERER_METHODS.values())
+
+
+def test_only_these_of_the_editions_own_do_more_than_read():
+    more = {name: kind for name, kind in EDITION_METHODS.items() if kind != "read"}
+    assert more == {
+        "read_tab_settings": "files", "download_release": "network",
+        "get_wishlist": "network", "log_line": "write",
+    }
 
 
 def test_the_plugin_class_holds_nothing_private_but_the_loaders_hooks():
