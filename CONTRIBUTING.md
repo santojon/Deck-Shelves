@@ -75,4 +75,5 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 
 - `bash scripts/dev/ensure-repo-settings.sh` checks and fixes the repository's
   merge settings (squash only, delete branch on merge); needs the `gh` CLI. A
-  weekly workflow does the same.
+  weekly workflow checks them, the rulesets and the security settings, and
+  fails when one differs.
