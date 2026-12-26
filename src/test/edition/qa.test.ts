@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest";
 import { qaFlags } from "../../../scripts/build/qa-flags.mjs";
 import { forcedParty } from "../../qa/flags";
 import { qaDocument } from "../../qa/document";
-import { qaLog, qaPorts, qaScreens, qaStart } from "../../qa";
+import { qaLog, qaPorts, qaRead, qaScreens, qaStart } from "../../qa";
 import {
   failingRecents,
   movedClock,
@@ -34,8 +34,14 @@ const backendOf = (calls: string[]): BackendPort => ({
 
 describe("the QA flags of a build", () => {
   it("are the DS_QA_ variables set, without the prefix, and none in production", () => {
-    const env = { DS_QA_ALERTS_FIXTURE: "1", DS_QA_LEVEL: "light", DS_QA_DEVELOPER: "", HOME: "/home" };
-    expect(qaFlags(env, "development")).toEqual({ ALERTS_FIXTURE: "1", LEVEL: "light" });
+    const env = {
+      DS_QA_ALERTS_FIXTURE: "1",
+      DS_QA_LEVEL: "light",
+      DS_QA_LONG_ROW: "500",
+      DS_QA_DEVELOPER: "",
+      HOME: "/home",
+    };
+    expect(qaFlags(env, "development")).toEqual({ ALERTS_FIXTURE: "1", LEVEL: "light", LONG_ROW: "500" });
     expect(qaFlags(env, "production")).toEqual({});
   });
 
@@ -339,6 +345,17 @@ describe("the start of a QA build", () => {
     expect(forcedParty("tabs", { FORCE_TABMASTER: "present" })).toBe(true);
     expect(forcedParty("cloud", { FORCE_UNIFIDECK: "absent" })).toBe(false);
     expect(forcedParty("badges", {})).toBeUndefined();
+  });
+
+  it("leaves its readings by name on the client's global object, and takes each away", () => {
+    const scope: Record<string, Record<string, () => unknown> | undefined> = {};
+    const unread = qaRead(scope, "measures", () => ({ rendersPerMinute: 3 }));
+    const other = qaRead(scope, "other", () => 1);
+    expect(scope.__DECK_SHELVES_QA__?.measures?.()).toEqual({ rendersPerMinute: 3 });
+    unread();
+    expect(Object.keys(scope.__DECK_SHELVES_QA__ ?? {})).toEqual(["other"]);
+    other();
+    expect(scope.__DECK_SHELVES_QA__).toEqual({});
   });
 
   it("logs that it writes nothing, and the sample lines asked for", () => {

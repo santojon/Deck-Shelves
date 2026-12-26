@@ -1,7 +1,7 @@
 // One activation of the plugin under the loader: the core started over the edition's bindings,
 // and what the loader takes back for its menu.
 import type { Logger } from "@deck-shelves/core";
-import { type CoreBindings, type Host, startCore } from "@deck-shelves/core/integrations";
+import { type CoreBindings, type CoreStart, type Host, startCore } from "@deck-shelves/core/integrations";
 import { type ScreensOptions, screens } from "@deck-shelves/core/presentation";
 import type { ReactElement } from "react";
 import { version } from "../package.json";
@@ -15,7 +15,7 @@ import type { Loader } from "./ports/loader";
 import { consoleLog } from "./ports/notifications";
 import { enteredOnceRead, followedStart, stagedHome, startLog } from "./ports/start-log";
 import { deviceStorage } from "./ports/storage";
-import { qaLog, qaPorts, qaReleases, qaScreens, qaStart } from "./qa";
+import { qaLog, qaPorts, qaRead, qaReleases, qaScreens, qaStart } from "./qa";
 import { tabImport } from "./tab-import";
 import { editionUpdates } from "./updates";
 
@@ -49,6 +49,9 @@ function letEarlierArtGo(scope: Host, log: Logger): void {
 const fixtureLog = (log: Logger) => {
   if (__QA_ON__) qaLog(log);
 };
+// The core's own timings and counts, for a tool that measures a test build to read.
+const fixtureReads = (scope: Host, core: CoreStart) =>
+  __QA_ON__ ? qaRead(scope, "measures", () => core.measures.snapshot()) : () => {};
 
 /** Starts the plugin; `scope` is the client's global object. */
 export function startEdition(loader: Loader, scope: Host = globalThis): LoaderPlugin {
@@ -103,6 +106,7 @@ export function startEdition(loader: Loader, scope: Host = globalThis): LoaderPl
   start.into(core.log.logger(), core.logger);
   start.stage("the core started");
   fixtureLog(log);
+  const unread = fixtureReads(scope, core);
   letEarlierArtGo(scope, log);
   const unentered = enteredOnceRead(core.features?.store, backend, version, (said) => {
     core.version.refine(said);
@@ -123,6 +127,7 @@ export function startEdition(loader: Loader, scope: Host = globalThis): LoaderPl
     untabbed();
     unchecked();
     unfollow();
+    unread();
     void core.teardown();
     bound.stop();
     shown.stop();

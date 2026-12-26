@@ -2,6 +2,7 @@
 // from what the backend read, so the flags combine; nothing here is ever written back.
 import { withSampleAlerts } from "@deck-shelves/core/reference";
 import type { QaFlags } from "./flags";
+import { LONG_ROW, longRowCount } from "./long-row";
 
 type Doc = Record<string, unknown>;
 
@@ -73,6 +74,9 @@ const stressSmart = (_: unknown, i: number) =>
   smart(`stress-smart-${i + 1}`, `Stress smart ${i + 1}`, MODES[i % MODES.length] ?? "quick_play", {
     limit: 50,
   });
+
+const longShelf = (count: number): Doc =>
+  shelf("long-row", "Long row", { type: "collection", collectionId: LONG_ROW }, { limit: count });
 
 const listOf = (value: unknown): Doc[] => (Array.isArray(value) ? value : []);
 
@@ -151,6 +155,7 @@ const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
     ),
     smartShelvesEnabled: true,
   }),
+  LONG_ROW: (doc, count) => ({ ...added("shelves", [longShelf(longRowCount(count))])(doc), enabled: true }),
   SAMPLE_YEAR: (doc) => ({ ...doc, historyEnabled: true }),
   REWIND_DAY: (doc) => ({ ...doc, historyEnabled: true }),
   REWIND_EMPTY: (doc) => ({ ...doc, historyEnabled: true }),

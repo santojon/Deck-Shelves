@@ -63,7 +63,7 @@ run_checks() {
   fi
 
   # A production build takes no QA flags, so none of the harness reaches the package.
-  if grep -rqE "QA flags on|qa-installed" "$root/dist" 2>/dev/null; then
+  if grep -rqE "QA flags on|qa-installed|qa-long-row|__DECK_SHELVES_QA__" "$root/dist" 2>/dev/null; then
     echo "  ❌ The QA harness is in the bundle"
     ((fail++))
   else

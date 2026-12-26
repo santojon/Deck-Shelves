@@ -7,6 +7,7 @@ import type { ScreensOptions } from "@deck-shelves/core/presentation";
 import { sampleYear, sampleYearOfUses } from "@deck-shelves/core/reference";
 import { deviceStorage, storagePort } from "../ports/storage";
 import { QA_FLAGS, type QaFlags } from "./flags";
+import { longRowCount, longRowLibrary } from "./long-row";
 import {
   failingRecents,
   heldLocale,
@@ -18,10 +19,17 @@ import {
   releasedScope,
 } from "./ports";
 
+export { qaRead } from "./reads";
+
 type Ports = CoreBindings;
 
-const libraryOf = (ports: Ports, flags: QaFlags) =>
+const playOf = (ports: Ports, flags: QaFlags) =>
   flags.REWIND_EMPTY && ports.library ? playlessLibrary(ports.library) : ports.library;
+
+const libraryOf = (ports: Ports, flags: QaFlags) => {
+  const library = playOf(ports, flags);
+  return flags.LONG_ROW && library ? longRowLibrary(library, longRowCount(flags.LONG_ROW)) : library;
+};
 
 const recentsOf = (ports: Ports, flags: QaFlags) =>
   flags.FORCE_REPLACE_FAILED && ports.recents ? failingRecents(ports.recents) : ports.recents;
