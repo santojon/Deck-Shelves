@@ -247,6 +247,15 @@ def test_unsafe_paths_links_binaries_and_source_maps_are_refused(tmp_path):
     assert "the package carries sourcemaps (development build)" in problems
 
 
+@pytest.mark.parametrize("mark", [b"QA flags on: nothing is written", b"__DECK_SHELVES_QA__", b"LibraryAccessDenied"])
+def test_a_bundle_that_carries_the_qa_harness_is_refused(mark):
+    files = {"dist/index.js": b"export {};\n", "dist/chunks/home.js": b"const said = `" + mark + b"`;", "README.md": mark}
+    refused = ["dist/chunks/home.js carries the QA harness (development build)"]
+    assert package.harness_problems(files) == refused
+    assert refused[0] in package.file_problems(files)
+    assert package.harness_problems({"dist/index.js": b"export {};\n"}) == []
+
+
 # Each made up when the test runs, so no file of the repository holds a secret's shape whole.
 @pytest.mark.parametrize("text", [
     b"-----BEGIN OPENSSH PRIVATE" + b" KEY-----",

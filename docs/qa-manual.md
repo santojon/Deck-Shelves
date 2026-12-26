@@ -184,6 +184,19 @@ A build with any flag also leaves `__DECK_SHELVES_QA__` on the client's global
 object, for a tool that measures it: `measures()` answers the core's own
 timings and counts, the ones the Diagnostics page shows.
 
+Under `DS_QA_LIBRARY_ACCESS`, `libraryAccess()` there answers what the plugin
+read off the loader's UI library since it loaded: the mode, the totals
+(`lib_access_count`, `lib_denied_count`) and, for each capability that was
+read, its reads by member. The capabilities are `focus`, `controls`,
+`pending-controls`, `menus-modals`, `navigation`, `game-menu`,
+`classes-theme`, `react-dom`, `recents`, `notifications`, `file-picker`,
+`routes`, `global` (the read of the library off the loader's global) and
+`other` (a member under none of them). A scenario's count is the reading
+after it less the reading before. A refused read throws an error named
+`LibraryAccessDenied` and is written to the console once for each member. The
+library stays as it is on the loader's global, so the loader and the other
+plugins read it as before.
+
 | Flag | Effect |
 |------|--------|
 | `DS_QA_FORCE_FIRST_RUN` | Empty shelf list and plugin disabled: the first-run banner |
@@ -214,6 +227,7 @@ timings and counts, the ones the Diagnostics page shows.
 | `DS_QA_UPDATE_AVAILABLE` | A fake `99.0.0` release, so the update notice and the mark on the plugin's icon show without a network call |
 | `DS_QA_NATIVE_SECTIONS` | Native integrations on with the Quick Settings area accepted, so the section shows in the client's Quick Settings tab |
 | `DS_QA_OVERLAY` | Opens a Home overlay over your own shelves as soon as the Home loads, with its switch on for the session: `search` or `nav` at their default combination, `screensaver` after a second idle, `showcase` a second into its idle. The screensaver and the showcase come back a second after each input |
+| `DS_QA_LIBRARY_ACCESS` | Counts the plugin's reads of the loader's UI library: `count` only counts them, `deny` makes each one an error, and `deny:<capability>[,<capability>]` makes an error of the capabilities listed alone and counts the others. A value that is none of these stops the plugin's start |
 | `DS_QA_FORCE_TABMASTER` | `present` / `absent` overrides TabMaster detection |
 | `DS_QA_FORCE_UNIFIDECK` | `present` / `absent` overrides UnifiDeck detection |
 | `DS_QA_FORCE_NONSTEAMBADGES` | `present` / `absent` overrides Non-Steam Badges detection |

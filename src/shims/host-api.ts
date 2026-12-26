@@ -2,6 +2,7 @@
 // the page routes from the loader; the rest the loader lends is read only where the steam package,
 // the UI library and the plugin's own code have nothing.
 import { isObject, memberOf, methodOf } from "../ports/shape";
+import { accessed } from "../qa/library-access";
 import { logWarn } from "../runtime/logger";
 
 const NAME = "Deck Shelves";
@@ -16,9 +17,11 @@ const scopes = (): unknown[] => [globalThis, memberOf(globalThis, "window")];
 
 /** The loader's UI library, as its global holds it. */
 export function lentLibrary(): unknown {
-  return scopes()
+  const library = scopes()
     .flatMap((scope) => LIBRARY_GLOBALS.map((name) => memberOf(scope, name)))
-    .find((library) => library !== undefined && library !== null);
+    .find((found) => found !== undefined && found !== null);
+  // A development build on its QA flag counts each read of the library, or refuses it.
+  return __QA_ON__ ? accessed(library) : library;
 }
 
 function connectedApi(): unknown {
