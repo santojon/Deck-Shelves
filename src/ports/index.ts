@@ -25,7 +25,7 @@ import { earlierRecordsPort } from "./earlier-records";
 import { environmentPort, systemOf } from "./environment";
 import { filePickerPort } from "./file-picker";
 import { homePort } from "./home";
-import { ownRootIn } from "./home/reserve";
+import { sectionRootIn } from "./home/reserve";
 import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
 import { type InstanceRecord, instanceRecord } from "./instances";
@@ -179,7 +179,7 @@ export function bindings(
   // The plugin's sections in the client's own tabs.
   const sections = tabSectionsPort({
     places,
-    root: ownRootIn(lent.library),
+    root: sectionRootIn(lent.library),
     log,
   });
   const stops = [

@@ -11,7 +11,6 @@ const LAYER_STYLE = "position:absolute;inset:0;pointer-events:none;";
 
 export interface FocusLayerOptions {
   readonly routerHook: unknown;
-  readonly library: unknown;
   readonly content: () => unknown;
   readonly failed: (detail: string) => void;
   /** Asks the area to look at the Home again: the core marked the layer ready. */
@@ -84,7 +83,7 @@ export function focusLayer(o: FocusLayerOptions, log: Logger) {
         name: "DeckShelvesAboveFocus",
         routerHook: o.routerHook,
         portal: portalIn(),
-        rootIn: ownRootIn(o.library),
+        rootIn: ownRootIn,
         content: o.content,
         failed: o.failed,
         arrived: () => undefined,
