@@ -8,6 +8,8 @@ import type { Spot } from "./place";
 const MARK = "data-ds-hidden";
 /** The mark on a block of the plugin's own beside the area, never taken for one of the client's. */
 export const OWN_BLOCK = "data-ds-own";
+// The mark on a section another plugin put on the Home, which is not the client's either.
+const SECTION = "data-home-section";
 // The recents block clears the client's header. The block the plugin draws above it leaves that
 // room itself, and so does the area while nothing of the plugin's is above it and the recents
 // block is gone.
@@ -37,11 +39,14 @@ export const hiddenAround = (element: Element) => element.closest(`[${MARK}]`) !
 /** Whether the client lays its Home out with one large piece of art. */
 export const largeArt = (page: Document) => page.querySelector(".BigArtMode") !== null;
 
-// Without the row's label, the block right before the area, past the plugin's own, is the row's
-// when it holds a grid, and in the client's large-art layout, whose single game carries no label.
+const added = (block: Element) => block.hasAttribute(OWN_BLOCK) || block.hasAttribute(SECTION);
+
+// Without the row's label, the block right before the area, past the plugin's own and the sections
+// of other plugins, is the row's when it holds a grid, and in the client's large-art layout, whose
+// single game carries no label.
 function before(root: HTMLElement): HTMLElement | undefined {
   let block = root.previousElementSibling;
-  while (block?.hasAttribute(OWN_BLOCK)) block = block.previousElementSibling;
+  while (block && added(block)) block = block.previousElementSibling;
   if (!styled(block)) return undefined;
   const known = block.querySelector('[role="grid"]') !== null || largeArt(root.ownerDocument);
   return known ? block : undefined;
@@ -65,7 +70,8 @@ export function recentsBeside(
 const tabsBeside = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.parentElement?.children ?? [])
     .filter(styled)
-    .filter((block) => block !== root && block.querySelector('[role="tablist"]') !== null);
+    .filter((block) => block !== root && !block.hasAttribute(SECTION))
+    .filter((block) => block.querySelector('[role="tablist"]') !== null);
 
 function uncover(block: HTMLElement, kept: Kept | undefined): void {
   block.style.removeProperty("display");
