@@ -18,11 +18,15 @@ export interface PageMoves {
 // Where the window gives no move, the loader's navigation, from its library, makes it.
 const LENT_WHEN = new Set<string>(["not-offered", "no-window"]);
 
+// The loader's move, read off its library only when the window gave none.
+type LentMove = () => (() => void) | undefined;
+
 // A move the window refuses or cannot make, with no lent one to stand in, is told with the
 // window's reason.
-function orLent(log: Logger, what: string, move: WindowMove, lent?: () => void): void {
+function orLent(log: Logger, what: string, move: WindowMove, lent: LentMove): void {
   if (move.ok) return;
-  if (lent && LENT_WHEN.has(move.reason)) lent();
+  const stand = LENT_WHEN.has(move.reason) ? lent() : undefined;
+  if (stand) stand();
   else log.warn(what, { reason: move.reason });
 }
 
@@ -34,11 +38,12 @@ export function pageMovesOf(
   log: Logger,
 ): PageMoves {
   const { main } = client;
-  const lent = memberOf(library, "Navigation");
-  const move = (name: string, ...args: unknown[]) => {
-    const method = methodOf(lent, name);
-    return method && (() => void method(...args));
-  };
+  const move =
+    (name: string, ...args: unknown[]): LentMove =>
+    () => {
+      const method = methodOf(memberOf(library, "Navigation"), name);
+      return method && (() => void method(...args));
+    };
   return {
     open: (path) => orLent(log, "the page was not opened", main.open(path), move("Navigate", path)),
     back: () => orLent(log, "the page was not left", main.back(), move("NavigateBack")),
