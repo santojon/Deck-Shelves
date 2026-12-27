@@ -42,6 +42,9 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
 };
 const backend = (method: string) => ANSWERS[method];
 
+// The members of the loader's library that are read only where nothing before them serves.
+const RESERVES = ["Navigation", "DialogButton", "ToggleField", "SliderField", "TextField"];
+
 describe("the edition's bindings", () => {
   it("pass the core's port kit at the version they state", async () => {
     const { loader } = fakeLoader({ answer: backend, library });
@@ -104,6 +107,22 @@ describe("the edition's bindings", () => {
     const bound = bindings(loader, quietLog, client());
     expect(bound.ports.images).toBeDefined();
     expect(bound.ports.images?.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
+    bound.stop();
+  });
+
+  it("leave the reserves of the loader's library unread as they are made", () => {
+    const { loader } = fakeLoader({ answer: backend, library });
+    const read = new Set<string | symbol>();
+    const spied = new Proxy(loader.lent.library as object, {
+      get(target, name) {
+        read.add(name);
+        return Reflect.get(target, name);
+      },
+    });
+    const lent = { ...loader.lent, library: spied };
+    const bound = bindings({ ...loader, lent }, quietLog, client());
+    expect(read).toContain("Focusable");
+    for (const name of RESERVES) expect(read).not.toContain(name);
     bound.stop();
   });
 

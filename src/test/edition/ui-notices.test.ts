@@ -3,7 +3,7 @@ import { type HostUiPort, ShFocusable, ShProvider, ShToggleRow } from "@shelvesl
 import { act, createElement, type ReactNode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { uiPort } from "../../ports/ui";
+import { lentControls, uiPort } from "../../ports/ui";
 import { quietLog } from "./fake-loader";
 
 beforeEach(() => vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true));
@@ -78,6 +78,26 @@ describe("the UI port's notices", () => {
     const shelf = container.querySelector("[data-library] p")?.textContent;
     expect([mounts, shelf]).toEqual([1, "shelf 1"]);
     expect(container.querySelector("[data-library] [data-row]")).not.toBeNull();
+    await act(async () => root.unmount());
+  });
+
+  it("draw the client's toggle in place of the library's, the focus on the same row", async () => {
+    const changing = changingSource();
+    const Toggle = (props: { label?: ReactNode }) =>
+      createElement("button", { type: "button", "data-toggle": "" }, props.label);
+    const read = vi.fn(() => Toggle);
+    const library = Object.defineProperty({}, "ToggleField", { get: read });
+    const ui = uiPort(null, [changing.source], quietLog, lentControls(library));
+    expect(read).not.toHaveBeenCalled();
+    const row = createElement(ShToggleRow, { label: "Shelves", checked: true, onChange() {} });
+    const { container, root } = await drawn(ui.port.components, row);
+    const toggle = container.querySelector<HTMLElement>("[data-toggle]");
+    expect(read).toHaveBeenCalledTimes(1);
+    toggle?.focus();
+    await act(async () => changing.give({ controls: { ToggleRow: Toggle } }));
+    expect(container.querySelector("[data-toggle]")).toBe(document.activeElement);
+    expect(document.activeElement).toBe(toggle);
+    expect(read).toHaveBeenCalledTimes(1);
     await act(async () => root.unmount());
   });
 });

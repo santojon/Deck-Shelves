@@ -46,7 +46,13 @@ import { memberOf } from "./shape";
 import { sidecar } from "./sidecar";
 import { deviceStorage, storagePort } from "./storage";
 import { tabSectionsPort } from "./tab-sections";
-import { type ComponentSource, libraryComponents, lookWhileLoaded, uiPort } from "./ui";
+import {
+  type ComponentSource,
+  lentControls,
+  libraryComponents,
+  lookWhileLoaded,
+  uiPort,
+} from "./ui";
 
 /** The ports version these bindings are written for. */
 export const PORTS_VERSION = "2.8.0";
@@ -91,7 +97,9 @@ export function bindings(
     { current: () => mounted.map, subscribe: (listener) => mounted.subscribe(listener) },
     { current: () => lentComponents },
   ];
-  const ui = uiPort(React, sources, log);
+  // The library's button, toggle, slider and text field are read only where a screen draws one the
+  // client has not mounted yet.
+  const ui = uiPort(React, sources, log, lentControls(lent.library));
   // The client's look, which the UI library follows on its roots for as long as they are up and
   // the plugin is loaded.
   const look = lookWhileLoaded(createClientLook());

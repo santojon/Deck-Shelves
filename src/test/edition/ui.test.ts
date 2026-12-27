@@ -1,6 +1,12 @@
 import type { HostUiPort } from "@shelveslabs/ui";
 import { describe, expect, it, vi } from "vitest";
-import { type ComponentSource, libraryComponents, lookWhileLoaded, uiPort } from "../../ports/ui";
+import {
+  type ComponentSource,
+  lentControls,
+  libraryComponents,
+  lookWhileLoaded,
+  uiPort,
+} from "../../ports/ui";
 import { quietLog } from "./fake-loader";
 
 const Row = () => null;
@@ -39,6 +45,17 @@ const NO_CONTROLS = {
   PanelSection: undefined,
 };
 
+const CONTROLS = ["DialogButton", "ToggleField", "SliderField", "TextField"];
+
+// The library with each read of a member told to `read`.
+const tellingLibrary = (read: (name: string) => void) =>
+  new Proxy(FULL_LIBRARY, {
+    get(target, name) {
+      read(String(name));
+      return Reflect.get(target, name);
+    },
+  });
+
 describe("the loader's library as a source", () => {
   it("lends its focus target, its button table, its menu and its modal opener", () => {
     const port = libraryComponents(FULL_LIBRARY);
@@ -54,22 +71,16 @@ describe("the loader's library as a source", () => {
     expect(Object.keys(port.dialogs ?? {})).toEqual(["open"]);
   });
 
-  it("lends its rows, buttons, fields, dropdown rows and sections", () => {
+  it("lends its labeled rows, dropdown rows and sections", () => {
     const port = libraryComponents(FULL_LIBRARY);
-    expect(port.controls).toEqual({
-      ActionButton: expect.any(Function),
-      LabeledRow: Row,
-      ToggleRow: Row,
-      SliderRow: Row,
-      TextInput: Row,
-    });
+    expect(port.controls).toEqual({ LabeledRow: Row });
     expect(port.choice).toMatchObject({ PickerRow: Row });
     expect(port.page).toEqual({ ControlGroup: Row });
   });
 
   it("calls the button's action on the pad's A as on a click", () => {
     const onClick = vi.fn();
-    const Button = libraryComponents(FULL_LIBRARY).controls?.ActionButton as (props: object) => {
+    const Button = lentControls(FULL_LIBRARY).controls?.ActionButton as (props: object) => {
       type: unknown;
       props: Record<string, unknown>;
     };
@@ -160,12 +171,12 @@ describe("the UI port", () => {
     const components = componentsOf(uiPort({}, [mounted, lent], quietLog).port);
     expect(components.controls?.ToggleRow).toBe(Other);
     expect(components.page?.ControlGroup).toBe(Other);
-    expect(components.controls?.SliderRow).toBe(Row);
+    expect(components.controls?.LabeledRow).toBe(Row);
     expect(components.choice?.PickerRow).toBe(Row);
   });
 
   it("puts a lent row aside once it fails, and keeps the others", () => {
-    const components = componentsOf(uiPort({}, [fixed(libraryComponents(FULL_LIBRARY))], quietLog).port);
+    const components = componentsOf(uiPort({}, [], quietLog, lentControls(FULL_LIBRARY)).port);
     components.reportFailure("controls.ToggleRow", "TypeError: no switch");
     expect(components.controls?.ToggleRow).toBeUndefined();
     expect(components.controls?.SliderRow).toBe(Row);
@@ -238,6 +249,49 @@ describe("the UI port", () => {
     ui.stop();
     components.reportFailure("controls.ToggleRow", "threw");
     expect(heard).not.toHaveBeenCalled();
+  });
+});
+
+describe("the library's button, toggle, slider and text field", () => {
+  it("are read as one is drawn, and not as the port is filled or told of a change", () => {
+    const read = vi.fn();
+    const library = tellingLibrary(read);
+    const sources = [fixed({}), fixed(libraryComponents(library))];
+    const components = componentsOf(uiPort({}, sources, quietLog, lentControls(library)).port);
+    components.reportFailure("page.ControlGroup", "threw");
+    const names = () => read.mock.calls.map(([name]) => name).filter((n) => CONTROLS.includes(n));
+    expect(names()).toEqual([]);
+    expect(components.controls?.ToggleRow).toBe(Row);
+    expect(names()).toEqual(["ToggleField"]);
+  });
+
+  it("are left unread where the client has mounted its own", () => {
+    const read = vi.fn();
+    const own = { ActionButton: Other, ToggleRow: Other, SliderRow: Other, TextInput: Other };
+    const atDraw = lentControls(tellingLibrary(read));
+    const components = componentsOf(uiPort({}, [fixed({ controls: own })], quietLog, atDraw).port);
+    expect(components.controls).toMatchObject(own);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("stay the same components across notices, the wrapped button too", () => {
+    const components = componentsOf(uiPort({}, [], quietLog, lentControls(FULL_LIBRARY)).port);
+    const before = components.controls?.ActionButton;
+    components.reportFailure("controls.TextInput", "threw");
+    expect(before).toEqual(expect.any(Function));
+    expect(components.controls?.ActionButton).toBe(before);
+  });
+
+  it("are none where the library lacks them or refuses the read", () => {
+    const refusing = new Proxy(FULL_LIBRARY, {
+      get() {
+        throw new Error("refused");
+      },
+    });
+    for (const library of [undefined, NO_CONTROLS, refusing]) {
+      const components = componentsOf(uiPort({}, [], quietLog, lentControls(library)).port);
+      expect(Object.values(components.controls ?? {}).filter(Boolean)).toEqual([]);
+    }
   });
 });
 
