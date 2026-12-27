@@ -66,18 +66,18 @@ export async function call(method: string, ...args: unknown[]): Promise<unknown>
 export const routerHookOf = (api: unknown): unknown =>
   memberOf(api, "routerHook") ?? memberOf(lentLibrary(), "routerHook");
 
-// What lends a member: the entry's object, the connected one, then the library.
-const lenders = (): unknown[] => [given, connectedApi(), lentLibrary()];
+// What lends a member, in the order they are asked: the entry's object, the connected one, then
+// the library.
+const LENDERS = [() => given, connectedApi, lentLibrary];
 
 /** Shows a toast through the loader's toaster and gives what it answers; throws where the loader
  *  has no toaster. */
 export function lentToast(toast: unknown): unknown {
-  const toaster = lenders()
-    .map((lender) => memberOf(lender, "toaster"))
-    .find((found) => methodOf(found, "toast") !== undefined);
-  const show = methodOf(toaster, "toast");
-  if (!show) throw new Error("the loader has no toaster");
-  return show(toast);
+  for (const lender of LENDERS) {
+    const show = methodOf(memberOf(lender(), "toaster"), "toast");
+    if (show) return show(toast);
+  }
+  throw new Error("the loader has no toaster");
 }
 
 const pickerOf = (lender: unknown) =>
@@ -85,7 +85,7 @@ const pickerOf = (lender: unknown) =>
 
 /** Opens the loader's file picker with the arguments it takes. */
 export async function lentPick(...args: unknown[]): Promise<unknown> {
-  const pick = lenders().map(pickerOf).find((found) => found !== undefined);
+  const pick = LENDERS.map((lender) => pickerOf(lender())).find((found) => found !== undefined);
   if (!pick) throw new Error("Deck Shelves: the loader has no file picker");
   return await pick(...args);
 }
