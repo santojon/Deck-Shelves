@@ -43,7 +43,14 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
 const backend = (method: string) => ANSWERS[method];
 
 // The members of the loader's library that are read only where nothing before them serves.
-const RESERVES = ["Navigation", "DialogButton", "ToggleField", "SliderField", "TextField"];
+const RESERVES = [
+  "Navigation",
+  "DialogButton",
+  "ToggleField",
+  "SliderField",
+  "TextField",
+  "afterPatch",
+];
 
 describe("the edition's bindings", () => {
   it("pass the core's port kit at the version they state", async () => {
