@@ -52,9 +52,10 @@ Usually out of scope, unless they lead to a practical exploit:
 ## How the plugin handles data
 
 - **Local first.** Everything works offline. The online features (wishlist,
-  store shelves, prices) are off by default; with them on, the plugin asks
-  Steam's store (`store.steampowered.com`) and Steam's Web API
-  (`api.steampowered.com`, for the wishlist). Artwork the Steam client has not
+  store shelves, prices, game languages) are off by default; with them on, the
+  plugin asks Steam's store (`store.steampowered.com`) and Steam's Web API
+  (`api.steampowered.com`, for the wishlist), and has the Steam client ask the
+  store which languages your games list. Artwork the Steam client has not
   cached loads from Steam's image servers.
 - **The update check is on by default.** It only reads this repository's
   public list of releases from GitHub's releases API (`api.github.com`), and

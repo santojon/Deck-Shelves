@@ -129,6 +129,22 @@ share, say, or two specific SD cards but not a third.
 The achievement conditions read the client's own achievement list for the Steam
 games you have played; a game never played counts as having no progress.
 
+### Languages
+
+| Type | Description | Parameters |
+|------|-------------|------------|
+| `gameLanguage` | Comes in a language, Steam's own by default: with the interface, the subtitles or the audio in it, at least one of the ones turned on or all of them | `language`: `"current"` (the language Steam is in) or a language tag such as `"pt-BR"`, `interface`, `subtitles`, `audio`: `true` for each one asked for, `match`: `"any"` \| `"all"` (default `"any"`) |
+
+The Steam client knows the languages a game of your library comes in, without
+telling the interface, the subtitles and the audio apart. That answers the
+condition with all three turned on and "At least one", offline. Which of the
+three a game has comes from Steam's store: with Online features on, the plugin
+has the client ask the store about the games the condition cannot decide for,
+in the background, and keeps the answers for two weeks. A game nothing is known
+about is left out, by the negated condition too, and the editor says how many
+games are still being checked. "Same language as Steam" follows the client's
+language when it changes.
+
 ### Tags
 
 | Type | Description | Parameters |

@@ -19,7 +19,15 @@ import { fakeLoader, quietLog } from "./fake-loader";
 function client() {
   const { scope } = fakeClient({
     account: "76561198000000042",
-    apps: [{ appid: 10, display_name: "Aurora Drift", app_type: 1, local_cache_version: 7 }],
+    apps: [
+      {
+        appid: 10,
+        display_name: "Aurora Drift",
+        app_type: 1,
+        local_cache_version: 7,
+        bitfield_supported_languages: "1",
+      },
+    ],
     recent: [10],
     screenshots: [{ nAppID: 10, strUrl: "screenshots/10/1.jpg" }],
     texts: { "#AppDetails_Feature_SinglePlayer": "Single-player", ...TEXTS },
@@ -94,6 +102,9 @@ describe("the edition's bindings", () => {
         "input subscription stops",
         "input keyboard shows and hides",
         "library takes the fields in use",
+        "library languages of an app are tags, never an empty list",
+        "library language lists settle once ended",
+        "environment client language is a tag and its subscription stops",
         "environment device takes the fields in use",
         "environment clock",
         "sidecar takes its tabs back",
@@ -215,7 +226,9 @@ describe("the edition's bindings", () => {
       "input.keyboard",
       "clientSettings",
       "environment.device",
+      "environment.clientLanguage",
       "library.fieldsInUse",
+      "library.languages",
       "steamCollections",
     ])
       expect(missing).not.toContain(filled);
@@ -264,6 +277,7 @@ describe("the edition's bindings", () => {
         "hostPage",
         "clientSettings",
         "input.keyboard",
+        "library.languages",
       ]),
     );
   });
@@ -274,5 +288,13 @@ describe("the edition's bindings", () => {
     expect(steamCollections?.report().store).toBe(false);
     Object.assign(scope, { collectionStore });
     expect(steamCollections?.report().store).toBe(true);
+  });
+
+  it("read an app's languages from the client that had no app store when they were made", () => {
+    const { appStore, ...scope } = client();
+    const { library } = bindings(fakeLoader().loader, quietLog, scope).ports;
+    expect(library?.languages).toBeUndefined();
+    Object.assign(scope, { appStore });
+    expect(library?.languages?.of(10)).toEqual(["en"]);
   });
 });

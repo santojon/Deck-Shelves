@@ -15,6 +15,7 @@ import { appIdsOf, collectionsOf } from "./collections";
 import { descriptionsOf } from "./descriptions";
 import { friendsOf } from "./friends";
 import { inUse } from "./in-use";
+import { appLanguages } from "./languages";
 import { launchersOf } from "./launchers";
 import { openers, storeOpener } from "./open";
 import { quickActionOf } from "./quick-action";
@@ -375,9 +376,13 @@ export function libraryPort(from: LibrarySources, log: Logger) {
   untilListed(FIRST_RETRY_MS, RETRIES);
   askBackend();
 
+  const languages = appLanguages(from.client);
   const port: LibraryPort = {
     get loaded() {
       return loaded;
+    },
+    get languages() {
+      return languages();
     },
     apps: () => current().apps,
     collections: () => current().collections,

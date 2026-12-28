@@ -83,7 +83,8 @@ src/
 │   ├── index.ts        the composition and the ports version the bindings are written for
 │   ├── loader.ts       the loader as the bindings see it: UI library, toaster, router hook, call
 │   ├── shape.ts        guards for values of unknown shape, and guarded calls
-│   ├── library/        apps, collections, art, descriptions, friends, folders, screenshots
+│   ├── library/        apps, collections, art, descriptions, friends, folders, screenshots,
+│   │                   languages
 │   ├── home/           the area and the block above the recents, the client's blocks it hides,
 │   │                   the cards' look, themes
 │   ├── recents/        the first shelf in the client's recents row
@@ -138,14 +139,14 @@ diagnostics.
 | Port | What the plugin binds it to |
 |---|---|
 | Lifecycle | a new id per activation, a new session per client start |
-| Environment | the loader's name, the system from the user agent, the client's language, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
+| Environment | the loader's name, the system from the user agent, the renderer's language and the language of the client's interface, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
 | UI | the client's React, its mounted components (rows, buttons, fields, dropdowns and sections included) and its look; the loader's library for the menu, the modal stack, and the components, focus and button codes the client lacks |
 | Quick Access | the plugin's panel in the loader's list, and the plugin's own tab when that option is on |
 | Pages | pages under `/deck-shelves/` through the loader's router hook |
 | Notifications | the loader's toasts, with the toast's own picture or the plugin's logo |
 | Backend | the loader's call to the Python backend, held until the backend runs the same core as the bundle |
 | Storage | the renderer's storage, under a prefix of its own |
-| Library | the client's apps, collections, art, descriptions, friends, screenshots and recent games, and the library folders and shortcut tags from the backend |
+| Library | the client's apps, collections, art, descriptions, friends, screenshots and recent games, the languages each game comes in (the store's lists only when the core asks for them), and the library folders and shortcut tags from the backend |
 | Account | the signed-in Steam account |
 | App events | games starting and stopping, suspend and resume |
 | Roaming storage | the account's own storage in the client, which carries sync |

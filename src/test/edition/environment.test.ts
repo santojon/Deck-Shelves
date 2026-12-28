@@ -51,6 +51,32 @@ describe("the environment", () => {
     expect(heard).toHaveBeenCalledTimes(1);
   });
 
+  it("reads the client's language at each ask and tells its changes until stopped", () => {
+    const listening = new Set<() => void>();
+    const named: { language?: string } = {};
+    const client = {
+      language: () => named.language,
+      subscribe(listener: () => void) {
+        listening.add(listener);
+        return () => listening.delete(listener);
+      },
+    };
+    const { clientLanguage } = environmentPort(renderer("en-US"), undefined, client);
+    const heard = vi.fn();
+    const stop = clientLanguage?.subscribe(heard);
+    expect(clientLanguage?.current()).toBeUndefined();
+    named.language = "pt-BR";
+    for (const tell of listening) tell();
+    expect(clientLanguage?.current()).toBe("pt-BR");
+    expect(heard).toHaveBeenCalledTimes(1);
+    stop?.();
+    expect(listening.size).toBe(0);
+  });
+
+  it("names no language of the client where no reader of it is given", () => {
+    expect(environmentPort(renderer()).clientLanguage).toBeUndefined();
+  });
+
   it("runs a timer once, unless it is cancelled first", () => {
     vi.useFakeTimers();
     const { timers } = environmentPort(renderer());

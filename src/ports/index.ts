@@ -220,7 +220,7 @@ export function bindings(
   ];
   const ports: CoreBindings = {
     lifecycle: lifecyclePort(scope),
-    environment: environmentPort(window, device.member),
+    environment: environmentPort(window, device.member, client.locale),
     ui: ui.port,
     quickAccess: panel.port,
     pages: pagesPort(loader.routerHook, navigation, log),

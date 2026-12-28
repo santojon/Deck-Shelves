@@ -5,9 +5,11 @@ import {
   type AccountStore,
   type AppArtReader,
   type AppDetailsStore,
+  type AppLanguages,
   type AppStore,
   type Battery,
   type ClientAddresses,
+  type ClientLocale,
   type ClientSettings,
   type ClientTexts,
   type CollectionEditor,
@@ -16,9 +18,11 @@ import {
   createAccountStore,
   createAppArt,
   createAppDetailsStore,
+  createAppLanguages,
   createAppStore,
   createBattery,
   createClientAddresses,
+  createClientLocale,
   createClientSettings,
   createClientTexts,
   createCollectionEditor,
@@ -29,12 +33,14 @@ import {
   createMainWindow,
   createRoamingStorage,
   createScreenshots,
+  createStoreLanguages,
   createSystemInfo,
   type DownloadQueue,
   type FriendStore,
   type MainWindow,
   type RoamingStorage,
   type Screenshots,
+  type StoreLanguages,
   type SystemInfoReader,
 } from "@open-gaming-tools/steam";
 import { ASKED } from "../ports/library/store";
@@ -45,6 +51,11 @@ export interface Client {
   readonly collections: CollectionStore;
   readonly collectionEditor: CollectionEditor;
   readonly appDetails: AppDetailsStore;
+  /** The languages each app comes in, from what the client has loaded of the library. */
+  readonly languages: AppLanguages;
+  /** The languages the store lists for a game. A single reader, so an app two shelves ask for at
+   *  the same time is asked for once. */
+  readonly storeLanguages: StoreLanguages;
   /** Where each app's art loads from, and the notice that one app's art changed. */
   readonly art: AppArtReader;
   readonly downloads: DownloadQueue;
@@ -53,6 +64,8 @@ export interface Client {
   readonly settings: ClientSettings;
   /** The client's texts, by token, in the user's language. */
   readonly texts: ClientTexts;
+  /** The language the client's interface is in. */
+  readonly locale: ClientLocale;
   /** The addresses the client opens for its own pages. */
   readonly addresses: ClientAddresses;
   readonly account: AccountStore;
@@ -81,12 +94,15 @@ export function clientOf(scope: object): Client {
     collections: createCollectionStore(global),
     collectionEditor: createCollectionEditor(global),
     appDetails: createAppDetailsStore(global),
+    languages: createAppLanguages(global),
+    storeLanguages: createStoreLanguages(global),
     art: createAppArt(global),
     downloads: createDownloadQueue(global),
     friends: createFriendStore(global),
     screenshots: createScreenshots(global),
     settings: createClientSettings(global),
     texts: createClientTexts(global),
+    locale: createClientLocale(global),
     addresses: createClientAddresses(global),
     account: createAccountStore(global),
     battery: createBattery(global),
