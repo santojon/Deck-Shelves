@@ -393,6 +393,16 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     renewFolders(): void {
       placed.renew();
     },
+    /** The plugin changed a collection: the next read has the client's collections, and the notice
+     *  that has the whole library read again follows. */
+    renewCollections(): void {
+      if (stopped || !listed) return;
+      const collections = guarded(log, "the collections were not read", () =>
+        collectionsOf(from.client),
+      );
+      if (collections) listed = { ...listed, collections };
+      outdate();
+    },
     /** The Home built again can be in a window the client made anew: the apps' pages are
      *  followed there. */
     renewArt() {

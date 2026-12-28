@@ -66,6 +66,7 @@ describe("the edition's bindings", () => {
       expect.arrayContaining([
         "roaming storage keeps a text",
         "earlier records cannot write",
+        "steam collections report what they offer",
         "account keeps its id across two starts",
         "account subscription stops",
         "library subscription stops",
@@ -157,7 +158,12 @@ describe("the edition's bindings", () => {
   it("leave out the ports and members the loader's place does not fill", () => {
     const missing = unavailable(bindings(fakeLoader({ library }).loader, quietLog, client()).ports);
     expect(missing).toEqual(
-      expect.arrayContaining(["lifecycle.safeMode", "quickAccess.mark", "backend.on"]),
+      expect.arrayContaining([
+        "lifecycle.safeMode",
+        "quickAccess.mark",
+        "backend.on",
+        "steamCollections.createDynamic",
+      ]),
     );
     for (const filled of [
       "home",
@@ -210,6 +216,7 @@ describe("the edition's bindings", () => {
       "clientSettings",
       "environment.device",
       "library.fieldsInUse",
+      "steamCollections",
     ])
       expect(missing).not.toContain(filled);
   });
@@ -252,7 +259,20 @@ describe("the edition's bindings", () => {
   it("leave the client's own ports out where the client is not there", () => {
     const missing = unavailable(bindings(fakeLoader().loader, quietLog, {}).ports);
     expect(missing).toEqual(
-      expect.arrayContaining(["roamingStorage", "hostPage", "clientSettings", "input.keyboard"]),
+      expect.arrayContaining([
+        "roamingStorage",
+        "hostPage",
+        "clientSettings",
+        "input.keyboard",
+      ]),
     );
+  });
+
+  it("report the client's collections on the port given before the client had them", () => {
+    const { collectionStore, ...scope } = client();
+    const { steamCollections } = bindings(fakeLoader().loader, quietLog, scope).ports;
+    expect(steamCollections?.report().store).toBe(false);
+    Object.assign(scope, { collectionStore });
+    expect(steamCollections?.report().store).toBe(true);
   });
 });

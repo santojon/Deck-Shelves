@@ -10,6 +10,7 @@ import {
   type ClientAddresses,
   type ClientSettings,
   type ClientTexts,
+  type CollectionEditor,
   type CollectionStore,
   type Controllers,
   createAccountStore,
@@ -20,6 +21,7 @@ import {
   createClientAddresses,
   createClientSettings,
   createClientTexts,
+  createCollectionEditor,
   createCollectionStore,
   createControllers,
   createDownloadQueue,
@@ -41,6 +43,7 @@ import { memberOf } from "../ports/shape";
 export interface Client {
   readonly apps: AppStore;
   readonly collections: CollectionStore;
+  readonly collectionEditor: CollectionEditor;
   readonly appDetails: AppDetailsStore;
   /** Where each app's art loads from, and the notice that one app's art changed. */
   readonly art: AppArtReader;
@@ -76,6 +79,7 @@ export function clientOf(scope: object): Client {
   return {
     apps: createAppStore({ ...global, storeCategories: ASKED }),
     collections: createCollectionStore(global),
+    collectionEditor: createCollectionEditor(global),
     appDetails: createAppDetailsStore(global),
     art: createAppArt(global),
     downloads: createDownloadQueue(global),

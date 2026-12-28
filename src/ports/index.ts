@@ -44,6 +44,7 @@ import { armedWhileHeld, recentsPort } from "./recents";
 import { roamingStoragePort } from "./roaming-storage";
 import { memberOf } from "./shape";
 import { sidecar } from "./sidecar";
+import { steamCollectionsPort } from "./steam-collections";
 import { deviceStorage, storagePort } from "./storage";
 import { tabSectionsPort } from "./tab-sections";
 import {
@@ -55,7 +56,7 @@ import {
 } from "./ui";
 
 /** The ports version these bindings are written for. */
-export const PORTS_VERSION = "2.8.0";
+export const PORTS_VERSION = "2.11.0";
 
 const DESKTOP = new Set(["windows", "macos"]);
 
@@ -250,6 +251,9 @@ export function bindings(
     filePicker: filePickerPort(lent.pick),
     input: input.port,
     clientSettings: clientSettingsPort({ client }, log),
+    // Given on every client: its collections can be there only after the plugin is, and the report
+    // says at each read what it takes.
+    steamCollections: steamCollectionsPort(client.collectionEditor, library.renewCollections),
   };
   // The same panel in the plugin's own tab of the client's strip.
   const ownTab = (activation: Activation) =>

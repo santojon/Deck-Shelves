@@ -288,6 +288,36 @@ describe("the library", () => {
     stop();
   });
 
+  it("has the collections the plugin changed at the next read, amid a burst of notices", () => {
+    const { port, fake, renewCollections } = library({ apps: [game()] });
+    const told = vi.fn();
+    port.subscribe(told);
+    fake.send("overviews");
+    const { length } = port.collections();
+    fake.collections.set("uc-couch", { id: "uc-couch", displayName: "Couch Co-op", apps: [10] });
+    expect(port.collections()).toHaveLength(length);
+    renewCollections();
+    const lists = port.collections();
+    expect(lists.map((list) => list.name)).toContain("Couch Co-op");
+    expect(port.collections()).toBe(lists);
+    told.mockClear();
+    vi.advanceTimersByTime(5000);
+    expect(told).toHaveBeenCalledWith({});
+  });
+
+  it("reads no collection again before the library is listed or once stopped", () => {
+    const early = library({ ready: false });
+    early.renewCollections();
+    expect(early.port.collections()).toEqual([]);
+
+    const { port, fake, renewCollections, stop } = library({ apps: [game()] });
+    const lists = port.collections();
+    stop();
+    fake.collections.set("uc-couch", { id: "uc-couch", apps: [10] });
+    renewCollections();
+    expect(port.collections()).toBe(lists);
+  });
+
   it("stops asking a client that never lists its library", () => {
     library({ ready: false });
     vi.advanceTimersByTime(120_000);

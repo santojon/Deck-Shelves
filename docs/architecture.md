@@ -149,6 +149,7 @@ diagnostics.
 | Account | the signed-in Steam account |
 | App events | games starting and stopping, suspend and resume |
 | Roaming storage | the account's own storage in the client, which carries sync |
+| Steam collections | the client's own changes to the user's collections, each made on the user's press |
 | Earlier records | read-only access to what the 3.4 line kept in the renderer |
 | Home | the area after the client's recents row, the client's blocks it hides, the look of the client's cards, the layer over the Home |
 | Navigation | the client's controller navigation: a row, a card, the recents row, the side menus |
