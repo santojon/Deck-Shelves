@@ -12,6 +12,7 @@ another device in Gaming Mode) with [Decky Loader](https://decky.xyz),
 reachable over SSH.
 
 ```bash
+node scripts/ci/siblings.mjs         # the libraries package.json links, beside this folder
 pnpm install
 cp .env.example .env                 # at least DECK_HOST
 pnpm run deck:send                   # development build, copied over SSH

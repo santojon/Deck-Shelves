@@ -73,10 +73,10 @@
     "vitest": "^5.1.0"
   },
   "dependencies": {
-    "@deck-shelves/core": "0.2.6",
-    "@open-gaming-tools/steam": "0.5.0",
-    "@shelveslabs/data": "0.1.1",
-    "@shelveslabs/ui": "1.0.0"
+    "@deck-shelves/core": "link:../deck-shelves-core",
+    "@open-gaming-tools/steam": "link:../steam",
+    "@shelveslabs/data": "link:../data",
+    "@shelveslabs/ui": "link:../ui"
   },
   "packageManager": "pnpm@12.18.0",
   "engines": {

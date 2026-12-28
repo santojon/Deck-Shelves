@@ -94,6 +94,14 @@ def _listing(folder: str, parent: str | None, entries: list[tuple[str, bool]]) -
     }
 
 
+def _real(path: str) -> str:
+    """The real path, or "" for one no file can have, as one with a null character."""
+    try:
+        return os.path.realpath(path)
+    except ValueError:
+        return ""
+
+
 def _under(path: str, folders: Iterable[str]) -> bool:
     reals = (os.path.realpath(folder) for folder in folders)
     return any(path == real or path.startswith(real + os.sep) for real in reals)
@@ -150,7 +158,7 @@ class UserFiles:
         if not path:
             return ""
         expanded = os.path.join(self._home(), path[2:]) if path.startswith("~/") else path
-        resolved = os.path.realpath(expanded)
+        resolved = _real(expanded)
         if os.path.abspath(expanded) != resolved:
             return ""
         home = self._home()
@@ -188,12 +196,13 @@ class UserFiles:
         extensions, each group by name. No path, or one outside the user's folders, answers
         those folders themselves."""
         roots = self._picker_roots()
-        folder = self._picked(path, roots)
-        if not folder:
-            return _listing("", None, [(root, True) for root in roots])
         try:
+            folder = self._picked(path, roots)
+            if not folder:
+                return _listing("", None, [(root, True) for root in roots])
             entries = _entries(folder, folders_only, _suffixes(extensions))
-        except (FileNotFoundError, NotADirectoryError):
+        # A path no file can have, as one with a null character, is a ValueError.
+        except (FileNotFoundError, NotADirectoryError, ValueError):
             return {"ok": False, "error": "not_found"}
         except OSError:
             return {"ok": False, "error": "unreadable"}

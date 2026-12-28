@@ -128,6 +128,7 @@ FLAGS = (
     "screensaverDescriptionEnabled",
     "screensaverDescriptionAboveLogo",
     "cloudSyncEnabled",
+    "cloudSyncKeepLatestOnly",
     "historyEnabled",
     "rewindSeasonalEntry",
     "rewindReducedMotion",

@@ -36,7 +36,10 @@ describe("the Tab sections binding", () => {
     const sections = port(strip);
     expect(sections.anchors("quick-settings")).toEqual({ anchors: ["top", "end"], reasons: {} });
     expect(sections.anchors("help").reasons).toEqual({ top: "unsupported", end: "unsupported" });
-    expect(sections.anchors("performance").reasons).toEqual({ "after-overlay-level": "not-found" });
+    expect(sections.anchors("performance").reasons).toEqual({
+      "before-overlay-level": "not-found",
+      "after-overlay-level": "not-found",
+    });
     expect(sections.anchors("notifications")).toEqual({
       anchors: [],
       reasons: { top: "unsupported", end: "unsupported" },

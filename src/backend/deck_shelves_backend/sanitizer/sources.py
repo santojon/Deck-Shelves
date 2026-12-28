@@ -6,6 +6,7 @@ from collections.abc import Callable
 from typing import Any
 
 from .sorting import read_reverse, read_sort_keys
+from .source_params import read_params
 from .table import LIMITS
 from .trees import Trees
 from .values import is_app_id, read_flag, read_one_of, whole
@@ -96,10 +97,18 @@ def _read_tab(raw: dict[str, Any], trees: Trees, _depth: int) -> dict[str, Any] 
     return _with_child_filter({"type": "tab", "tab": raw["tab"]}, raw, trees)
 
 
-def _read_provided(raw: dict[str, Any], _trees: Trees, _depth: int) -> dict[str, Any] | None:
-    return (
-        {"type": raw["type"], "sourceId": raw["sourceId"]} if _text(raw.get("sourceId")) else None
-    )
+def _read_builtin(raw: dict[str, Any], _trees: Trees, _depth: int) -> dict[str, Any] | None:
+    return {"type": "builtin", "sourceId": raw["sourceId"]} if _text(raw.get("sourceId")) else None
+
+
+def _read_external(raw: dict[str, Any], _trees: Trees, _depth: int) -> dict[str, Any] | None:
+    if not _text(raw.get("sourceId")):
+        return None
+    source = {"type": "external", "sourceId": raw["sourceId"]}
+    params = read_params(raw.get("params"))
+    if params is not None:
+        source["params"] = params
+    return source
 
 
 def _read_smart(raw: dict[str, Any], _trees: Trees, _depth: int) -> dict[str, Any] | None:
@@ -118,8 +127,8 @@ KINDS: dict[str, KindRead] = {
     "collection": _read_collection,
     "tab": _read_tab,
     "filter": _read_filter,
-    "external": _read_provided,
-    "builtin": _read_provided,
+    "external": _read_external,
+    "builtin": _read_builtin,
     "smart": _read_smart,
     "wishlist": _read_store_kind,
     "store": _read_store_kind,

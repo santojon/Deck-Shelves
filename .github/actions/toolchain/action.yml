@@ -11,6 +11,11 @@ runs:
         node-version: 26
         cache: pnpm
 
+    # The libraries package.json takes by `link:`, cloned and built beside the repository.
+    - name: Linked libraries
+      shell: bash
+      run: node scripts/ci/siblings.mjs
+
     - name: Install dependencies
       shell: bash
       run: pnpm install --frozen-lockfile

@@ -97,6 +97,7 @@ def _common_fields(rules: dict[str, dict[str, Any]]) -> dict[str, Read]:
         "enabled": read_flag,
         "hidden": read_flag,
         "limit": _whole(rules.get("limit")),
+        "unlimited": read_flag,
         "randomHoldHours": _whole(rules.get("randomHoldHours")),
         "sort": read_sort_keys,
         "sortReverse": read_reverse,

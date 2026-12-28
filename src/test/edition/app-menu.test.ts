@@ -176,7 +176,9 @@ describe("the App menu port", () => {
       submenu: MenuGroup,
       topLevelOf: (output) => {
         const parts = { entry: MenuItem, submenu: MenuGroup };
-        return isGameMenuList(output, {}, parts) ? { list: output as unknown[], appId: 10 } : null;
+        if (!isGameMenuList(output, {}, parts)) return null;
+        const list = output as unknown[];
+        return { list, appId: 10, own: 0, others: list.length };
       },
     });
     expect(keysOf(mountMenu(world).list())).toEqual(PLACED);
