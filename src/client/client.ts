@@ -31,17 +31,21 @@ import {
   createDownloadQueue,
   createFriendStore,
   createMainWindow,
+  createReducedMotion,
   createRoamingStorage,
   createScreenshots,
   createStoreLanguages,
   createSystemInfo,
+  createThemePresence,
   type DownloadQueue,
   type FriendStore,
   type MainWindow,
+  type ReducedMotion,
   type RoamingStorage,
   type Screenshots,
   type StoreLanguages,
   type SystemInfoReader,
+  type ThemePresence,
 } from "@open-gaming-tools/steam";
 import { ASKED } from "../ports/library/store";
 import { memberOf } from "../ports/shape";
@@ -71,6 +75,10 @@ export interface Client {
   readonly account: AccountStore;
   readonly battery: Battery;
   readonly system: SystemInfoReader;
+  /** Whether another party's theme is on in the client's main window. */
+  readonly theme: ThemePresence;
+  /** Whether the user asked for less motion, in the client or in the system. */
+  readonly motion: ReducedMotion;
   readonly controllers: Controllers;
   readonly roaming: RoamingStorage;
   /** The window the client draws its controller interface in. */
@@ -107,6 +115,8 @@ export function clientOf(scope: object): Client {
     account: createAccountStore(global),
     battery: createBattery(global),
     system: createSystemInfo(global),
+    theme: createThemePresence(global),
+    motion: createReducedMotion(global),
     controllers: createControllers(global),
     roaming: createRoamingStorage(global),
     main: createMainWindow(global),

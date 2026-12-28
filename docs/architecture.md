@@ -160,6 +160,7 @@ diagnostics.
 | Tab sections | the core's sections in the client's own Quick Access tabs, placed by `@open-gaming-tools/steam` |
 | Input | the controller's presses and the keys on the controller interface, and the on-screen keyboard |
 | Client settings | the client's idle timeouts, for the screensaver |
+| Appearance | whether a theme is on in the client's main window and whether the user asked for less motion, each unknown where the client does not tell |
 | File picker | the loader's file and folder picker, where the core's own lists no folders |
 | Host page | the system browser, and the plugin's update page |
 | Network | the core's requests, sent by the backend to the hosts the core allows |

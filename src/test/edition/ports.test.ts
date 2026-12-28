@@ -107,6 +107,8 @@ describe("the edition's bindings", () => {
         "environment client language is a tag and its subscription stops",
         "environment device takes the fields in use",
         "environment clock",
+        "appearance theme is a yes, a no or unknown",
+        "appearance reduced motion is a yes, a no or unknown",
         "sidecar takes its tabs back",
       ]),
     );
@@ -225,6 +227,9 @@ describe("the edition's bindings", () => {
       "input",
       "input.keyboard",
       "clientSettings",
+      "appearance",
+      "appearance.theme",
+      "appearance.reducedMotion",
       "environment.device",
       "environment.clientLanguage",
       "library.fieldsInUse",

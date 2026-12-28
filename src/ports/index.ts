@@ -14,6 +14,7 @@ import { clientOf } from "../client/client";
 import { moveTo } from "../client/focus";
 import { GITHUB_RELEASES } from "../constants";
 import { accountPort } from "./account";
+import { appearancePort } from "./appearance";
 import { appMenuPort } from "./app-menu";
 import { isOwn } from "./app-menu/items";
 import { appEventsPort } from "./app-events";
@@ -222,6 +223,7 @@ export function bindings(
     lifecycle: lifecyclePort(scope),
     environment: environmentPort(window, device.member, client.locale),
     ui: ui.port,
+    appearance: appearancePort(client),
     quickAccess: panel.port,
     pages: pagesPort(loader.routerHook, navigation, log),
     notifications,
