@@ -2,6 +2,7 @@ import type { HostUiPort } from "@shelveslabs/ui";
 import { describe, expect, it, vi } from "vitest";
 import {
   type ComponentSource,
+  filledCodes,
   lentControls,
   libraryComponents,
   lookWhileLoaded,
@@ -116,6 +117,31 @@ describe("the loader's library as a source", () => {
     expect(libraryComponents(null).choice?.openMenu).toBeUndefined();
     expect(libraryComponents({ ...FULL_LIBRARY, showModal: "modal" }).dialogs?.open).toBeUndefined();
     expect(libraryComponents({ ...FULL_LIBRARY, Menu: undefined }).choice?.ActionMenu).toBeUndefined();
+  });
+});
+
+describe("the client's table of the pad's buttons", () => {
+  const library = { ...FULL_LIBRARY, GamepadButton: { OK: 1, CANCEL: 2, TRIGGER_LEFT: 7 } };
+
+  it("takes the loader's code for each button it leaves out, and no other", () => {
+    const codes = filledCodes(() => ({ OK: 11, CANCEL: 2 }), library).current().focus?.buttonCodes;
+    expect(codes).toEqual({ OK: 11, CANCEL: 2, TRIGGER_LEFT: 7 });
+  });
+
+  it("is one object until the client gives another", () => {
+    let client: object | undefined = { OK: 1 };
+    const source = filledCodes(() => client, library);
+    const codes = () => source.current().focus?.buttonCodes;
+    const first = codes();
+    expect(codes()).toBe(first);
+    client = { OK: 1, CANCEL: 2 };
+    expect(codes()).not.toBe(first);
+    client = undefined;
+    expect(codes()).toBeUndefined();
+  });
+
+  it("stands as the client gives it where the loader's library has none", () => {
+    expect(filledCodes(() => ({ OK: 1 }), null).current().focus?.buttonCodes).toEqual({ OK: 1 });
   });
 });
 

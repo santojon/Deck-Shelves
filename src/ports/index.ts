@@ -50,6 +50,7 @@ import { deviceStorage, storagePort } from "./storage";
 import { tabSectionsPort } from "./tab-sections";
 import {
   type ComponentSource,
+  filledCodes,
   lentControls,
   libraryComponents,
   lookWhileLoaded,
@@ -96,6 +97,7 @@ export function bindings(
   const own: HostUiPort = { focus: { moveTo }, choice: { openMenu: column.openMenu } };
   const sources: ComponentSource[] = [
     { current: () => own },
+    filledCodes(() => mounted.map.focus?.buttonCodes, lent.library),
     { current: () => mounted.map, subscribe: (listener) => mounted.subscribe(listener) },
     { current: () => lentComponents },
   ];

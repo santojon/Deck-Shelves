@@ -110,6 +110,22 @@ export function libraryComponents(library: unknown): HostUiPort {
   };
 }
 
+/** The client's table of the pad's buttons, filled with the loader's code for each button it leaves
+ *  out: on some builds the client's names only the ones it is sure of. */
+export function filledCodes(client: () => unknown, library: unknown): ComponentSource {
+  const lent = taken(library, "GamepadButton");
+  let from: unknown;
+  let table: object | undefined;
+  return {
+    current() {
+      const now = client();
+      // The same table while the client's is the same: who reads it tells a change by the object.
+      if (now !== from) [from, table] = [now, isObject(now) ? { ...lent, ...now } : undefined];
+      return { focus: { buttonCodes: table } };
+    },
+  };
+}
+
 const firstWith = (family: Family, name: string, sources: readonly ComponentSource[]) =>
   sources
     .map((source) => memberOf(source.current()[family], name))
