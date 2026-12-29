@@ -8,8 +8,10 @@ type Answer = boolean | undefined;
 function reader(read: "present" | "reduced") {
   const listening = new Set<(answer: Answer) => void>();
   const state: { answer: Answer } = { answer: undefined };
+  const asked = vi.fn(() => state.answer);
   return {
-    [read]: () => state.answer,
+    [read]: asked,
+    asked,
     subscribe(listener: (answer: Answer) => void) {
       listening.add(listener);
       return () => listening.delete(listener);
@@ -58,5 +60,33 @@ describe("the client's appearance", () => {
     expect(theme.listening.size + motion.listening.size).toBe(0);
     theme.set(false);
     expect(heard).toHaveBeenCalledTimes(2);
+  });
+
+  it("answers with what was last told while somebody listens, and reads the client again after", () => {
+    const { theme, port } = client();
+    theme.set(false);
+    const stops = [port.theme?.subscribe(vi.fn()), port.theme?.subscribe(vi.fn())];
+    theme.asked.mockClear();
+    expect([port.theme?.current(), port.theme?.current()]).toEqual([false, false]);
+    theme.set(true);
+    expect(port.theme?.current()).toBe(true);
+    stops[0]?.();
+    expect(port.theme?.current()).toBe(true);
+    expect(theme.asked).not.toHaveBeenCalled();
+    stops[1]?.();
+    port.theme?.current();
+    expect(theme.asked).toHaveBeenCalledTimes(1);
+  });
+
+  it("has the new answer when the listener hears it, and asks on while it is unknown", () => {
+    const { motion, port } = client();
+    const seen: Answer[] = [];
+    const stop = port.reducedMotion?.subscribe(() => seen.push(port.reducedMotion?.current()));
+    motion.set(true);
+    motion.set(undefined);
+    expect(seen).toEqual([true, undefined]);
+    motion.asked.mockReturnValueOnce(false);
+    expect(port.reducedMotion?.current()).toBe(false);
+    stop?.();
   });
 });
