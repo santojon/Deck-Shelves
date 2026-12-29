@@ -40,6 +40,17 @@ describe("the user's Steam collections", () => {
     ]);
   });
 
+  it("are made from a filter with the filter as it was given", async () => {
+    const createDynamic = vi.fn(async () => DONE);
+    const answered = vi.fn();
+    const editor = { createDynamic } as unknown as CollectionEditor;
+    const filter = { features: { all: ["deck-verified"] }, tags: { any: [19, 492] } } as const;
+    const { createDynamic: make } = steamCollectionsPort(editor, answered);
+    expect(await make?.("Verified", filter)).toEqual(DONE);
+    expect(createDynamic.mock.calls).toEqual([["Verified", filter]]);
+    expect(answered).toHaveBeenCalledTimes(1);
+  });
+
   it("are read again before the answer reaches whoever asked, a refusal included", async () => {
     for (const answer of [DONE, REFUSED]) {
       const { order, port: collections } = port(answer);

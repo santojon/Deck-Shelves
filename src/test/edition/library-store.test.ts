@@ -52,6 +52,11 @@ describe("what the store says of an app", () => {
     expect(app.vr).toBe("supported");
   });
 
+  it("gives an app of no feature an empty list, whichever way the client tells it", () => {
+    for (const told of [{ m_setStoreCategories: new Set() }, answering()])
+      expect(only(told).storeCategoryIds).toEqual([]);
+  });
+
   it("says nothing of the store for an overview that holds none of it", () => {
     const app = only({});
     expect([app.storeCategoryIds, app.playModes, app.vr, app.storeTags]).toEqual([
