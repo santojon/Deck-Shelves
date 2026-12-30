@@ -1,4 +1,6 @@
 import type { AppArt } from "@deck-shelves/core";
+import { APP_ART_ORIGINS } from "@open-gaming-tools/steam";
+import { memoryArtPorts } from "@shelveslabs/data/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clientOf } from "../../client/client";
 import { storeImages } from "../../ports/library/art";
@@ -203,6 +205,30 @@ describe("the device's copies of the store's art", () => {
     const images = storeImages(undefined);
     expect(await images.warm(64)).toBe(0);
     expect(images.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
+    images.end();
+  });
+
+  it("come from the store and then its mirror", () => {
+    expect(APP_ART_ORIGINS.store).toEqual([
+      "https://shared.steamstatic.com",
+      "https://cdn.akamai.steamstatic.com",
+    ]);
+    expect(APP_ART_ORIGINS.store).not.toContain(APP_ART_ORIGINS.client);
+  });
+
+  it("keep the store's images and leave the client's copies where they are", async () => {
+    const ports = memoryArtPorts();
+    const [store, mirror] = APP_ART_ORIGINS.store.map(
+      (origin) => `${origin}/steam/apps/10/header.jpg`,
+    );
+    const copy = `${APP_ART_ORIGINS.client}/assets/10/cap.jpg?c=7`;
+    for (const address of [store, mirror, copy]) ports.serve(address, 64);
+    const images = storeImages(ports);
+
+    expect(await images.ask(copy)).toBe(copy);
+    expect(await images.ask(store)).not.toBe(store);
+    expect(await images.ask(mirror)).not.toBe(mirror);
+    expect(ports.downloads).toEqual([store, mirror]);
     images.end();
   });
 });
