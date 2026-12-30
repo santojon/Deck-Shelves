@@ -69,17 +69,24 @@ const statusOf = (copy: AppCopy | undefined) => copy?.displayStatus ?? 0;
 
 const copyInstalled = (copy: AppCopy) => copy.installed ?? statusOf(copy) === READY_TO_LAUNCH;
 
+// The client lists the app on other devices of the account and not on this one.
+const onlyElsewhere = ({ local, others }: Copies) => local === undefined && others.length > 0;
+
 const sizeOf = (overview: AppOverview) => positiveOf(overview.sizeOnDisk);
 
-// Another device's copy never counts: with copies listed, only this device's says.
+// The overview's own mark is for the whole account, so it never says that an app is installed here.
+// With no copy listed, taking space on this disk does.
 function storeAppInstalled(overview: AppOverview, copies: Copies): boolean | undefined {
   if (copies.here.length > 0) return copies.local !== undefined && copyInstalled(copies.local);
-  return overview.installed ?? (sizeOf(overview) === undefined ? undefined : true);
+  if (overview.installed === false) return false;
+  if (sizeOf(overview) !== undefined) return true;
+  return overview.installed === undefined ? undefined : false;
 }
 
-// A shortcut has a copy only when a tool wrote its state there. Without one, taking space on the
-// disk or having been played on this device tells.
+// A shortcut's copy says it only when a tool wrote its state there. Without that, taking space on
+// the disk or having been played on this device tells, and a shortcut that was added here counts.
 function shortcutInstalled(overview: AppOverview, copies: Copies): boolean {
+  if (onlyElsewhere(copies)) return false;
   const said = copies.local?.installed;
   if (said !== undefined) return said;
   const signs = [overview.sizeOnDisk, overview.lastPlayedHere];
@@ -94,9 +101,17 @@ function updateWaits(copy: AppCopy): boolean {
   return UPDATE_WAITING.has(statusOf(copy)) || moving;
 }
 
-// Ready to play on another of the account's devices, as far as the client tracks its copies.
-const installedElsewhere = (copies: Copies) =>
-  copies.others.some((copy) => statusOf(copy) === READY_TO_LAUNCH);
+// The account's mark on an app that is not installed here comes from another device. The client
+// marks every shortcut, so one counts only where another device alone lists it.
+function markedElsewhere(overview: AppOverview, copies: Copies, here: boolean | undefined) {
+  if (overview.installed !== true || here === true) return false;
+  if (overview.type === SHORTCUT) return onlyElsewhere(copies);
+  return copies.others.length > 0 || copies.local === undefined;
+}
+
+const installedElsewhere = (overview: AppOverview, copies: Copies, here: boolean | undefined) =>
+  copies.others.some((copy) => copyInstalled(copy) || statusOf(copy) === READY_TO_LAUNCH) ||
+  markedElsewhere(overview, copies, here);
 
 // An installed app can read as ready while its update still sits in this device's queue.
 function updatePending(shown: AppCopy | undefined, queued: boolean): boolean | undefined {
@@ -116,7 +131,7 @@ function installState(overview: AppOverview, shortcut: boolean, listing: Listing
   const queued = installed === true && listing.downloading.has(overview.appId);
   return {
     installed,
-    installedElsewhere: installedElsewhere(copies),
+    installedElsewhere: installedElsewhere(overview, copies, installed),
     updatePending: updatePending(shown, queued),
     displayStatus: positiveOf(shown?.displayStatus),
     availableHere: availableHere(copies.local, listing.desktop),

@@ -19,6 +19,7 @@ const library = (count: number): FakeOverview[] =>
     display_name: `Game ${i + 1}`,
     app_type: 1,
     installed: i % 4 === 0,
+    per_client_data: [{ clientid: "0", installed: i % 4 === 0 }],
     rt_last_time_played: i % 3 === 0 ? 1_700_000_000 + i : 0,
   }));
 

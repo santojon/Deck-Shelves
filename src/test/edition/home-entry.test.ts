@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { startEdition } from "../../edition";
 import { bindDom } from "./client-dom";
-import { fakeClient } from "./fake-client";
+import { fakeClient, type FakeOverview } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
 import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
@@ -37,7 +37,17 @@ const installed = (appid: number, name: string) => ({
   display_name: name,
   app_type: 1,
   installed: true,
+  per_client_data: [{ clientid: "0", installed: true, display_status: 11 }],
 });
+
+const SHORTCUT = 1073741824;
+const THERE = { clientid: "42", installed: true, display_status: 11 };
+// Two games of other devices alone, one of them a shortcut, and one that is on both.
+const ELSEWHERE = [
+  { appid: 30, display_name: "Copper Tide", app_type: 1, installed: true, per_client_data: [THERE] },
+  { appid: 40, display_name: "Dune Runner", app_type: SHORTCUT, installed: true, per_client_data: [THERE] },
+  { ...installed(50, "Ember Vale"), remote_per_client_data: [THERE] },
+];
 
 const SHELF = {
   id: "installed",
@@ -72,10 +82,10 @@ afterEach(() => {
 });
 
 /** The plugin started over a client that shows its Home, with the loader drawing its component. */
-async function started(settings: Record<string, unknown>) {
+async function started(settings: Record<string, unknown>, more: FakeOverview[] = []) {
   const fake = fakeLoader({ settings: { enabled: true, shelves: [SHELF], ...settings } });
   const client = fakeClient({
-    apps: [installed(20, "Brass Lantern"), installed(10, "Aurora Drift")],
+    apps: [installed(20, "Brass Lantern"), installed(10, "Aurora Drift"), ...more],
     texts: TEXTS,
   });
   const scope: Host & Record<string, unknown> = {
@@ -109,6 +119,23 @@ describe("the plugin on the client's Home", () => {
     await act(async () => plugin.onDismount());
     await until(() => expect(home.root()).toBeNull());
     expect(home.page.querySelector(".ds-shelf")).toBeNull();
+    await tree.leave();
+  });
+
+  // Remote Play location is on "only on another device" until the user picks another choice.
+  it.each([
+    ["installed", {}, ["Aurora Drift", "Brass Lantern", "Ember Vale"]],
+    ["remotePlayLocation", {}, ["Copper Tide", "Dune Runner"]],
+    ["remotePlayLocation", { mode: "remote-only" }, ["Copper Tide", "Dune Runner"]],
+    ["remotePlayLocation", { mode: "remote" }, ["Copper Tide", "Dune Runner", "Ember Vale"]],
+    ["remotePlayLocation", { mode: "both" }, ["Ember Vale"]],
+    ["remotePlayLocation", { mode: "local-only" }, ["Aurora Drift", "Brass Lantern"]],
+  ])("finds by %s %o the games of the devices it names, shortcuts included", async (filter, options, found) => {
+    const source = { type: "filter", filter: { condition: { filter, options } } };
+    const { plugin, tree } = await started({ shelves: [{ ...SHELF, source }] }, ELSEWHERE);
+    expect(names()).toEqual(found);
+
+    await act(async () => plugin.onDismount());
     await tree.leave();
   });
 

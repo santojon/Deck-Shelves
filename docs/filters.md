@@ -50,7 +50,7 @@ to the whole library because one of its parts is missing.
 
 | Type | Description | Parameters |
 |------|-------------|------------|
-| `installed` | Games currently installed | — |
+| `installed` | Games installed on this device; `remotePlayLocation` finds the ones on another | — |
 | `favorites` | Games in your favorites | — |
 | `nonSteam` | Non-Steam shortcuts (Epic, GOG, etc.) | — |
 | `hidden` | Hidden games | `mode`: `"only"` or `"exclude"` |
