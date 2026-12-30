@@ -10,7 +10,11 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const BRANCH = "next";
-const OWNERS = { steam: "open-gaming-tools", "game-criteria": "open-gaming-tools" };
+const OWNERS = {
+  steam: "open-gaming-tools",
+  "game-criteria": "open-gaming-tools",
+  resolver: "santojon",
+};
 
 const call = (cmd, args, cwd) => execFileSync(cmd, args, { cwd, stdio: "inherit" });
 
