@@ -7,7 +7,7 @@ from typing import Any
 from ..store.backups import exported
 from ..store.files import UserFiles
 from ..store.settings_store import SettingsStore
-from .keeper import DataKeeper
+from .keeper import DataKeeper, path_error
 
 EXTENSION = ".slvault"
 
@@ -53,7 +53,9 @@ class FullBackups:
         if place is None:
             return {"ok": False, "error": "invalid_path"}
         read = self._keeper.read_backup(*place)
-        return read if read["ok"] else {"ok": False, "error": read.get("code", "unreadable")}
+        if read["ok"]:
+            return read
+        return {"ok": False, "error": path_error(read) or read.get("code", "unreadable")}
 
     def inspect(self, path: Any) -> Answer:
         read = self._read(path)

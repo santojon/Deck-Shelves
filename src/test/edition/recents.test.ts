@@ -77,6 +77,19 @@ describe("the recents row's slot", () => {
     expect(wrap).not.toHaveBeenCalled();
   });
 
+  it("reads the loader's helper only where the edition's own wrapper does not wrap", async () => {
+    const read = vi.fn(() => afterPatch);
+    const library = Object.defineProperty({}, "afterPatch", { get: read });
+    const from = { routerHook: fakeRouter(), library, scope: fakeScope() };
+    expect(recentsPort(from, quietLog).port.claim()).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    vi.spyOn(Reflect, "set").mockReturnValue(false);
+    const claimed = recentsPort(from, quietLog).port.claim();
+    vi.restoreAllMocks();
+    expect(claimed).toBe(true);
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("is unavailable on a loader without route patches", () => {
     const bound = recentsPort({ routerHook: {}, library: { afterPatch }, scope: fakeScope() }, quietLog);
     expect(bound.port.claim()).toBe("unavailable");

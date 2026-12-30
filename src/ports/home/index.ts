@@ -25,8 +25,7 @@ export interface HomeSources {
   readonly client: Client;
   /** The loader's router hook, which draws a component in the client's own tree. */
   readonly routerHook: unknown;
-  /** The loader's UI library, read last for the class names of the client's cards and rows and
-   *  for the client's `createRoot`. */
+  /** The loader's UI library, read last for the class names of the client's cards and rows. */
   readonly library: unknown;
   /** The table of the pad's buttons the UI port holds now. */
   readonly codes: () => unknown;
@@ -394,7 +393,7 @@ function areaOf(port: Parts, content: () => unknown, failed: (detail: string) =>
         name: "DeckShelvesHome",
         routerHook: from.routerHook,
         portal: portalIn(),
-        rootIn: ownRootIn(from.library),
+        rootIn: ownRootIn,
         content,
         failed: broken,
         arrived: () => check(a),
@@ -495,7 +494,6 @@ export function homePort(from: HomeSources, log: Logger) {
       const made = topBlock(
         {
           routerHook: from.routerHook,
-          library: from.library,
           content,
           failed,
           changed: again,
@@ -523,7 +521,7 @@ export function homePort(from: HomeSources, log: Logger) {
     aboveFocus(content, failed) {
       kept.above?.remove();
       const made = focusLayer(
-        { routerHook: from.routerHook, library: from.library, content, failed, changed: again },
+        { routerHook: from.routerHook, content, failed, changed: again },
         log,
       );
       kept.above = made;

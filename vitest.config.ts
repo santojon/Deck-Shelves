@@ -18,5 +18,7 @@ export default defineConfig({
   test: {
     environment: 'node',
     include: ['src/test/**/*.test.ts'],
+    // A test that starts the whole plugin takes seconds on a busy machine.
+    testTimeout: 20_000,
   },
 })

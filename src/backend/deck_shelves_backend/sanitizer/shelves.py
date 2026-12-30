@@ -14,6 +14,7 @@ from .values import (
     cut,
     is_number,
     keep_unknown,
+    put,
     read_app_ids,
     read_clock,
     read_fields,
@@ -97,6 +98,7 @@ def _common_fields(rules: dict[str, dict[str, Any]]) -> dict[str, Read]:
         "enabled": read_flag,
         "hidden": read_flag,
         "limit": _whole(rules.get("limit")),
+        "unlimited": read_flag,
         "randomHoldHours": _whole(rules.get("randomHoldHours")),
         "sort": read_sort_keys,
         "sortReverse": read_reverse,
@@ -151,22 +153,24 @@ CARD_FIELDS: dict[str, Read] = {
 }
 
 
+def _is_card(value: Any) -> bool:
+    """A record whose position, when it has one, is a number."""
+    if not isinstance(value, dict):
+        return False
+    position = value.get("position")
+    return position is None or is_number(position)
+
+
 def _read_card(value: Any) -> dict[str, Any] | None:
     """A decoration card: an image or, without one, a text; a link only when it has either."""
-    if not isinstance(value, dict):
-        return None
-    if value.get("position") is not None and not is_number(value["position"]):
+    if not _is_card(value):
         return None
     card = read_fields(value, CARD_FIELDS, CARD)
     image = _read_content(value.get("image"), CARD["image"])
     text = _read_content(value.get("text"), CARD["text"]) if image is None else None
-    if image is not None:
-        card["image"] = image
-    if text is not None:
-        card["text"] = text
-    link = _read_link(value.get("link"), image is not None or text is not None)
-    if link is not None:
-        card["link"] = link
+    put(card, "image", image)
+    put(card, "text", text)
+    put(card, "link", _read_link(value.get("link"), image is not None or text is not None))
     return card
 
 

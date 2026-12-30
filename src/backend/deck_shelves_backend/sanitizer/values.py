@@ -31,6 +31,12 @@ def is_app_id(value: Any) -> bool:
     return is_number(value) and float(value).is_integer() and value > 0
 
 
+def put(out: dict[str, Any], name: str, value: Any) -> None:
+    """Sets the field only when the value reads as set."""
+    if value is not None:
+        out[name] = value
+
+
 def read_flag(value: Any) -> bool | None:
     if value is True or value is False:
         return value

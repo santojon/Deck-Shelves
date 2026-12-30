@@ -63,12 +63,27 @@ run_checks() {
   fi
 
   # A production build takes no QA flags, so none of the harness reaches the package.
-  if grep -rqE "QA flags on|qa-installed" "$root/dist" 2>/dev/null; then
+  if grep -rqE "QA flags on|qa-installed|qa-long-row|__DECK_SHELVES_QA__|LibraryAccessDenied" "$root/dist" 2>/dev/null; then
     echo "  ❌ The QA harness is in the bundle"
     ((fail++))
   else
     echo "  ✅ No QA harness in the bundle"
     ((pass++))
+  fi
+
+  # The loader's UI library is read in one place, so the bundle names each of its globals once.
+  local name once=0
+  for name in DFL deckyFrontendLib; do
+    if [[ $(grep -rhow --include='*.js' "$name" "$root/dist" 2>/dev/null | wc -l) -eq 1 ]]; then
+      once=$((once + 1))
+    fi
+  done
+  if [[ "$once" -eq 2 ]]; then
+    echo "  ✅ The loader's UI library is read in one place"
+    ((pass++))
+  else
+    echo "  ❌ The loader's UI library is read in more than one place, or in none"
+    ((fail++))
   fi
 
   # The core and the plugin must draw with one UI library, or its context splits in two.

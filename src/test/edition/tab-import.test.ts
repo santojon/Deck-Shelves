@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 import { type CoreStart, startCore } from "@deck-shelves/core/integrations";
-import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EDITION_LANGUAGES, editionCatalogOf, placeTexts } from "../../places/texts";
 import { bindings } from "../../ports";
 import { IMPORT_ID, type TabImportReach, tabImport } from "../../tab-import";
 import { fakeClient } from "./fake-client";
 import { fakeLoader, quietLog } from "./fake-loader";
+import { until } from "./until";
 
 type Doc = Record<string, unknown>;
 type Descriptor = Record<string, unknown> & {
@@ -102,8 +102,6 @@ function reachOf(given: Partial<TabImportReach> & { answer?: unknown } = {}) {
 
 const EXISTING = { id: "old", title: "Couch", source: { type: "tab", tab: "all" } };
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 50))));
-
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 });
@@ -161,10 +159,9 @@ describe("where the import shows", () => {
   it("names the import in every language the edition ships, for the core to draw it in the user's", async () => {
     const core = fakeCore({ shelves: [] });
     const stop = tabImport(reachOf().reach).follow(core.start);
-    await settle();
 
     // Each language's catalog is its own chunk, so a busy machine may still be loading some.
-    await vi.waitFor(() =>
+    await until(() =>
       expect(core.translations.map(([language]) => language).sort()).toEqual(
         [...EDITION_LANGUAGES].sort(),
       ),
@@ -256,14 +253,15 @@ describe("the import through the started core", () => {
       call: (method, args) => bound.ports.backend?.call(method, args) ?? Promise.resolve(),
     });
     const stop = tabImport(reach).follow(core);
-    await settle();
 
-    const global = scope.deckShelves as { api: Record<string, () => Descriptor[]> } | undefined;
     // The core registers its own import beside this one.
-    const ours = (list: () => Descriptor[]) => list?.().find((d) => d.id === IMPORT_ID);
-    const type = ours(global?.api.getRegisteredImportTypes as () => Descriptor[]);
-    const handler = ours(global?.api.getRegisteredImportHandlers as () => Descriptor[]);
-    expect([type?.id, handler?.id]).toEqual([IMPORT_ID, IMPORT_ID]);
+    const ours = (list: string) => {
+      const global = scope.deckShelves as { api: Record<string, () => Descriptor[]> } | undefined;
+      return global?.api[list]?.().find((d) => d.id === IMPORT_ID);
+    };
+    const type = await until(() => ours("getRegisteredImportTypes") ?? expect.fail("no import type"));
+    const handler = ours("getRegisteredImportHandlers");
+    expect([type.id, handler?.id]).toEqual([IMPORT_ID, IMPORT_ID]);
     const files = core.features?.files;
     const preview = await files?.previewThrough(handler as never, String(await type?.importer?.()));
     expect(preview?.notes).toEqual(["Tab profiles do not come over"]);
@@ -280,10 +278,9 @@ describe("the import through the started core", () => {
     const chosen =
       preview?.items.filter((item) => item.title !== "Later").map((item) => item.key) ?? [];
     expect(preview && (await files?.importPreview(preview, chosen))).toBe(true);
-    await settle();
-    const saved = fake.written() as { shelves: Doc[] };
-    expect(saved.shelves.map((s) => s.title)).toEqual(["Couch", "Couch", "Empty"]);
-    expect(saved.shelves[0]).toMatchObject(EXISTING);
+    const saved = () => fake.written() as { shelves: Doc[] };
+    await until(() => expect(saved().shelves.map((s) => s.title)).toEqual(["Couch", "Couch", "Empty"]));
+    expect(saved().shelves[0]).toMatchObject(EXISTING);
     expect(fake.calls.map((c) => c.method)).toContain("create_safety_snapshot");
 
     stop();

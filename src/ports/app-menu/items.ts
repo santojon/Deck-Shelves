@@ -1,6 +1,7 @@
 // The core's entries as the client's own menu elements, and how the plugin's elements are told
 // apart from the client's and other parties' in a menu's list: by the key every one of them has.
 import type { AppMenuEntry } from "@deck-shelves/core";
+import { MENU_INITIAL_ITEM } from "@open-gaming-tools/steam/engine";
 import { type ComponentType, createElement, type ReactElement } from "react";
 import { memberOf } from "../shape";
 
@@ -29,17 +30,18 @@ export function removeOwn(list: unknown[]): void {
   for (let at = list.length - 1; at >= 0; at--) if (isOwn(list[at])) list.splice(at, 1);
 }
 
-function itemOf(entry: AppMenuEntry, parts: ItemParts): ReactElement[] {
+// Only inside a submenu: the menu's first level starts where the client starts it.
+function itemOf(entry: AppMenuEntry, parts: ItemParts, nested = false): ReactElement[] {
   const { submenu } = parts;
+  const start = nested && entry.initial ? MENU_INITIAL_ITEM : {};
+  const key = keyOf(entry.id);
   if (!entry.children) {
-    const props = { key: keyOf(entry.id), onSelected: entry.onSelect, disabled: entry.disabled };
+    const props = { ...start, key, onSelected: entry.onSelect, disabled: entry.disabled };
     return [createElement(parts.entry as Component, props, entry.label)];
   }
   if (!submenu) return [];
-  const children = entry.children.flatMap((child) => itemOf(child, parts));
-  return [
-    createElement(submenu as Component, { key: keyOf(entry.id), label: entry.label }, ...children),
-  ];
+  const children = entry.children.flatMap((child) => itemOf(child, parts, true));
+  return [createElement(submenu as Component, { ...start, key, label: entry.label }, ...children)];
 }
 
 /** The entries as the client's elements, in order; none without the client's entry component. */

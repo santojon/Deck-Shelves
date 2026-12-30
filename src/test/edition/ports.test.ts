@@ -5,10 +5,12 @@ import {
   runPortKit,
   unavailable,
 } from "@deck-shelves/core/integrations";
+import { APP_ART_ORIGINS } from "@open-gaming-tools/steam";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { bindings, PORTS_VERSION } from "../../ports";
+import { artPorts } from "../../ports/library/art";
 import { bindDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { fakeHome, TEXTS } from "./fake-home";
@@ -19,7 +21,15 @@ import { fakeLoader, quietLog } from "./fake-loader";
 function client() {
   const { scope } = fakeClient({
     account: "76561198000000042",
-    apps: [{ appid: 10, display_name: "Aurora Drift", app_type: 1, local_cache_version: 7 }],
+    apps: [
+      {
+        appid: 10,
+        display_name: "Aurora Drift",
+        app_type: 1,
+        local_cache_version: 7,
+        bitfield_supported_languages: "1",
+      },
+    ],
     recent: [10],
     screenshots: [{ nAppID: 10, strUrl: "screenshots/10/1.jpg" }],
     texts: { "#AppDetails_Feature_SinglePlayer": "Single-player", ...TEXTS },
@@ -42,6 +52,16 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
 };
 const backend = (method: string) => ANSWERS[method];
 
+// The members of the loader's library that are read only where nothing before them serves.
+const RESERVES = [
+  "Navigation",
+  "DialogButton",
+  "ToggleField",
+  "SliderField",
+  "TextField",
+  "afterPatch",
+];
+
 describe("the edition's bindings", () => {
   it("pass the core's port kit at the version they state", async () => {
     const { loader } = fakeLoader({ answer: backend, library });
@@ -55,7 +75,9 @@ describe("the edition's bindings", () => {
     expect(results.map((result) => result.check)).toEqual(
       expect.arrayContaining([
         "roaming storage keeps a text",
+        "roaming storage reads a missing key as nothing",
         "earlier records cannot write",
+        "steam collections report what they offer",
         "account keeps its id across two starts",
         "account subscription stops",
         "library subscription stops",
@@ -63,6 +85,7 @@ describe("the edition's bindings", () => {
         "home subscription stops",
         "home card appearance subscription stops",
         "home recents row lists app ids",
+        "art cache gives origins alone or a whole cache",
         "library art lists each kind's addresses",
         "library folders are named",
         "library feature names are texts",
@@ -83,8 +106,13 @@ describe("the edition's bindings", () => {
         "input subscription stops",
         "input keyboard shows and hides",
         "library takes the fields in use",
+        "library languages of an app are tags, never an empty list",
+        "library language lists settle once ended",
+        "environment client language is a tag and its subscription stops",
         "environment device takes the fields in use",
         "environment clock",
+        "appearance theme is a yes, a no or unknown",
+        "appearance reduced motion is a yes, a no or unknown",
         "sidecar takes its tabs back",
       ]),
     );
@@ -99,11 +127,33 @@ describe("the edition's bindings", () => {
     expect(results.filter((result) => !result.ok)).toEqual([]);
   });
 
-  it("hand the core the device's copies of the store's art", () => {
+  it("hand the core the store's origins for the copies of its art, and their own beside", () => {
     const { loader } = fakeLoader({ answer: backend, library });
     const bound = bindings(loader, quietLog, client());
+    expect(bound.ports.artCache).toMatchObject({ origins: APP_ART_ORIGINS.store });
+    expect(Object.keys(bound.ports.artCache ?? {})).toEqual(["origins", "platform"]);
     expect(bound.ports.images).toBeDefined();
     expect(bound.ports.images?.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
+    bound.stop();
+  });
+
+  it("hand a test build no copies of the store's art", () => {
+    expect(artPorts(window, true)).toEqual({});
+  });
+
+  it("leave the reserves of the loader's library unread as they are made", () => {
+    const { loader } = fakeLoader({ answer: backend, library });
+    const read = new Set<string | symbol>();
+    const spied = new Proxy(loader.lent.library as object, {
+      get(target, name) {
+        read.add(name);
+        return Reflect.get(target, name);
+      },
+    });
+    const lent = { ...loader.lent, library: spied };
+    const bound = bindings({ ...loader, lent }, quietLog, client());
+    expect(read).toContain("Focusable");
+    for (const name of RESERVES) expect(read).not.toContain(name);
     bound.stop();
   });
 
@@ -121,6 +171,13 @@ describe("the edition's bindings", () => {
     const bound = bindings(fakeLoader({ library }).loader, quietLog, client());
     const components = bound.ports.ui?.components as { clientLook?: { read(): unknown } };
     expect(components.clientLook?.read()).toEqual({});
+    bound.stop();
+  });
+
+  it("start the client's menus the UI library draws on the props the client takes for it", () => {
+    const bound = bindings(fakeLoader({ library }).loader, quietLog, client());
+    const components = bound.ports.ui?.components as { choice?: { initialItem?: unknown } };
+    expect(components.choice?.initialItem).toEqual({ preferredFocus: true });
     bound.stop();
   });
 
@@ -182,8 +239,15 @@ describe("the edition's bindings", () => {
       "input",
       "input.keyboard",
       "clientSettings",
+      "appearance",
+      "appearance.theme",
+      "appearance.reducedMotion",
       "environment.device",
+      "environment.clientLanguage",
       "library.fieldsInUse",
+      "library.languages",
+      "steamCollections",
+      "steamCollections.createDynamic",
     ])
       expect(missing).not.toContain(filled);
   });
@@ -226,7 +290,29 @@ describe("the edition's bindings", () => {
   it("leave the client's own ports out where the client is not there", () => {
     const missing = unavailable(bindings(fakeLoader().loader, quietLog, {}).ports);
     expect(missing).toEqual(
-      expect.arrayContaining(["roamingStorage", "hostPage", "clientSettings", "input.keyboard"]),
+      expect.arrayContaining([
+        "roamingStorage",
+        "hostPage",
+        "clientSettings",
+        "input.keyboard",
+        "library.languages",
+      ]),
     );
+  });
+
+  it("report the client's collections on the port given before the client had them", () => {
+    const { collectionStore, ...scope } = client();
+    const { steamCollections } = bindings(fakeLoader().loader, quietLog, scope).ports;
+    expect(steamCollections?.report().store).toBe(false);
+    Object.assign(scope, { collectionStore });
+    expect(steamCollections?.report().store).toBe(true);
+  });
+
+  it("read an app's languages from the client that had no app store when they were made", () => {
+    const { appStore, ...scope } = client();
+    const { library } = bindings(fakeLoader().loader, quietLog, scope).ports;
+    expect(library?.languages).toBeUndefined();
+    Object.assign(scope, { appStore });
+    expect(library?.languages?.of(10)).toEqual(["en"]);
   });
 });

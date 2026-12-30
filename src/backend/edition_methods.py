@@ -432,6 +432,28 @@ async def _wishlist_of(steam_id64: str) -> Dict[str, Any]:
     return _wishlist_listed(items, True) if answered else _wishlist_empty()
 
 
+# The methods this edition adds for the renderer, by the kinds the core gives its own: `read`
+# changes nothing, `write` adds a line to the plugin's log, `files` reads the tab plugin's settings
+# and `network` asks a server, the release's package being saved once its digest matches. The
+# loader offers every public method of the class below, so one that is not here fails the tests.
+EDITION_METHODS: dict[str, str] = {
+    "get_css_loader_themes": "read",
+    "get_client_channel": "read",
+    "get_display_state": "read",
+    "get_device_identity": "read",
+    "get_library_locations": "read",
+    "get_perf_snapshot": "read",
+    "get_bluetooth_state": "read",
+    "get_audio_state": "read",
+    "read_tab_settings": "files",
+    "download_release": "network",
+    "plugin_version": "read",
+    "log_line": "write",
+    "get_shortcut_tags": "read",
+    "get_wishlist": "network",
+}
+
+
 class EditionMethods:
     # The folder main.py runs from, where the package's package.json says the installed version.
     plugin_folder: Optional[str] = None

@@ -333,3 +333,23 @@ describe("the 3.4 line's copy in the roaming storage", () => {
     plugin.onDismount();
   });
 });
+
+describe("this line's copy in the roaming storage", () => {
+  it("takes another device's newer copy, and never removes a key unasked", async () => {
+    const device = await updatedDevice();
+    const removes = vi.spyOn(device.client.scope.SteamClient.RoamingStorage, "DeleteKey");
+    const plugin = device.start();
+    await settle();
+    const published = JSON.parse(device.client.roaming.get(COPY) ?? "null");
+    const shelves = [...published.settings.shelves, shelf("weekend", "Weekend")];
+    const settings = { ...published.settings, shelves };
+    const newer = { ...published, settings, updatedAt: published.updatedAt + 60_000 };
+    device.client.roaming.set(COPY, JSON.stringify(newer));
+    await settle(4 * 60_000, 30_000);
+
+    const saved = device.loader.written() as { shelves: { id: string }[] };
+    expect(saved.shelves.map((s) => s.id)).toContain("weekend");
+    expect(removes).not.toHaveBeenCalled();
+    plugin.onDismount();
+  });
+});

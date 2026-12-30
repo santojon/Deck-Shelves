@@ -1,6 +1,8 @@
 // The place the core runs in: the loader's name, what the renderer says of the system and the
-// language, its clock and time zone, timers, random source and digest, and the device's readings.
+// language, the language of the client's interface, its clock and time zone, timers, random source
+// and digest, and the device's readings.
 import type { EnvironmentPort, SystemName } from "@deck-shelves/core";
+import type { ClientLocale } from "@open-gaming-tools/steam";
 
 // A Linux user agent that does not name SteamOS is left out: SteamOS does not always name itself.
 const SYSTEMS: readonly (readonly [RegExp, SystemName])[] = [
@@ -16,13 +18,22 @@ const hex = (bytes: ArrayBuffer) =>
   Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 
 type Renderer = Pick<Window, "navigator" | "addEventListener" | "removeEventListener">;
+type ClientLanguage = Pick<ClientLocale, "language" | "subscribe">;
+
+// The client names its language at each read: it can be asked before the client has one to name.
+const clientLanguageOf = (client: ClientLanguage): EnvironmentPort["clientLanguage"] => ({
+  current: () => client.language(),
+  subscribe: (listener) => client.subscribe(listener),
+});
 
 export function environmentPort(
   renderer: Renderer = window,
   device?: EnvironmentPort["device"],
+  client?: ClientLanguage,
 ): EnvironmentPort {
   return {
     ...(device ? { device } : {}),
+    ...(client ? { clientLanguage: clientLanguageOf(client) } : {}),
     label: "Decky Loader",
     system: systemOf(renderer.navigator.userAgent),
     locale: {

@@ -183,7 +183,11 @@ function holderOf(state: State) {
 /** The port, and what takes the patch off the client. */
 export function recentsPort(from: RecentsSources, log: Logger) {
   const state: State = {
-    row: { routerHook: from.routerHook, wrap: memberOf(from.library, "afterPatch"), scope: from.scope },
+    row: {
+      routerHook: from.routerHook,
+      lentWrap: () => memberOf(from.library, "afterPatch"),
+      scope: from.scope,
+    },
     statuses: listeners<RecentsStatus>(log),
     holders: listeners<void>(log),
     possible: undefined,

@@ -12,6 +12,7 @@ another device in Gaming Mode) with [Decky Loader](https://decky.xyz),
 reachable over SSH.
 
 ```bash
+node scripts/ci/siblings.mjs         # the libraries package.json links, beside this folder
 pnpm install
 cp .env.example .env                 # at least DECK_HOST
 pnpm run deck:send                   # development build, copied over SSH
@@ -75,4 +76,5 @@ Security problems go through [SECURITY.md](SECURITY.md), not public issues.
 
 - `bash scripts/dev/ensure-repo-settings.sh` checks and fixes the repository's
   merge settings (squash only, delete branch on merge); needs the `gh` CLI. A
-  weekly workflow does the same.
+  weekly workflow checks them, the rulesets and the security settings, and
+  fails when one differs.

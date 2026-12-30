@@ -43,6 +43,11 @@ class Operations:
             raise Refused("unknown-dataset", dataset=str(name))
         return self._datasets[name]
 
+    def _settled(self, folder: Any) -> Records:
+        """The folder's records, with a commit left behind settled first."""
+        records = self._records(folder)
+        return journal.settle(records)[0] if records.has(journal.JOURNAL) else records
+
     def _declared(self, entry: Any) -> Dataset:
         declared = entry if isinstance(entry, dict) else {"id": entry}
         name, version = declared.get("id"), declared.get("version")
@@ -53,12 +58,9 @@ class Operations:
         return known
 
     def _session(self, folder: Any, context: dict[str, Any]) -> Session:
-        records = self._records(folder)
-        if records.has(journal.JOURNAL):
-            journal.recover(records)
         warn_at = context.get("warnAt")
         return Session(
-            records=records,
+            records=self._settled(folder),
             datasets=[self._declared(entry) for entry in context.get("datasets") or []],
             product=str(context.get("product", "")),
             active=_account(context.get("active")),

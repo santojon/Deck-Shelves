@@ -8,12 +8,14 @@ import {
   createClientPlaces,
   createClientUi,
 } from "@open-gaming-tools/steam";
+import { MENU_INITIAL_ITEM } from "@open-gaming-tools/steam/engine";
 import { type HostUiPort, isShRoot } from "@shelveslabs/ui";
 import React from "react";
 import { clientOf } from "../client/client";
 import { moveTo } from "../client/focus";
 import { GITHUB_RELEASES } from "../constants";
 import { accountPort } from "./account";
+import { appearancePort } from "./appearance";
 import { appMenuPort } from "./app-menu";
 import { isOwn } from "./app-menu/items";
 import { appEventsPort } from "./app-events";
@@ -25,12 +27,12 @@ import { earlierRecordsPort } from "./earlier-records";
 import { environmentPort, systemOf } from "./environment";
 import { filePickerPort } from "./file-picker";
 import { homePort } from "./home";
-import { ownRootIn } from "./home/reserve";
+import { sectionRootIn } from "./home/reserve";
 import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
 import { type InstanceRecord, instanceRecord } from "./instances";
 import { libraryPort } from "./library";
-import { storeImages } from "./library/art";
+import { artPorts } from "./library/art";
 import { lifecyclePort } from "./lifecycle";
 import type { Loader } from "./loader";
 import { navigationPort, pageMovesOf } from "./navigation";
@@ -44,12 +46,20 @@ import { armedWhileHeld, recentsPort } from "./recents";
 import { roamingStoragePort } from "./roaming-storage";
 import { memberOf } from "./shape";
 import { sidecar } from "./sidecar";
+import { steamCollectionsPort } from "./steam-collections";
 import { deviceStorage, storagePort } from "./storage";
 import { tabSectionsPort } from "./tab-sections";
-import { type ComponentSource, libraryComponents, lookWhileLoaded, uiPort } from "./ui";
+import {
+  type ComponentSource,
+  filledCodes,
+  lentControls,
+  libraryComponents,
+  lookWhileLoaded,
+  uiPort,
+} from "./ui";
 
 /** The ports version these bindings are written for. */
-export const PORTS_VERSION = "2.8.0";
+export const PORTS_VERSION = "2.11.0";
 
 const DESKTOP = new Set(["windows", "macos"]);
 
@@ -82,16 +92,22 @@ export function bindings(
   const panel = quickAccess(column.Beside);
   const mounted = createClientUi({ react: React, pluginRoot: isShRoot });
   const lentComponents = libraryComponents(lent.library);
-  // The first source that has a member gives it: the edition's own focus move and menu call (a
-  // list asked from the column opens in the panel), what the client has mounted, then the loader's
-  // library where the client has none mounted, and the client's menu and modal stack.
-  const own: HostUiPort = { focus: { moveTo }, choice: { openMenu: column.openMenu } };
+  // The first source that has a member gives it: the edition's own focus move, menu call (a list
+  // asked from the column opens in the panel) and initial item, what the client has mounted, then
+  // the loader's library where the client has none mounted, and the client's menu and modal stack.
+  const own: HostUiPort = {
+    focus: { moveTo },
+    choice: { openMenu: column.openMenu, initialItem: MENU_INITIAL_ITEM },
+  };
   const sources: ComponentSource[] = [
     { current: () => own },
+    filledCodes(() => mounted.map.focus?.buttonCodes, lent.library),
     { current: () => mounted.map, subscribe: (listener) => mounted.subscribe(listener) },
     { current: () => lentComponents },
   ];
-  const ui = uiPort(React, sources, log);
+  // The library's button, toggle, slider and text field are read only where a screen draws one the
+  // client has not mounted yet.
+  const ui = uiPort(React, sources, log, lentControls(lent.library));
   // The client's look, which the UI library follows on its roots for as long as they are up and
   // the plugin is loaded.
   const look = lookWhileLoaded(createClientLook());
@@ -112,9 +128,8 @@ export function bindings(
     running: () => lifecycle.running(),
     log,
   });
-  // The device's copies of the store's art, which a card draws at once after a start; a test build
-  // keeps none.
-  const images = __QA_ON__ ? undefined : storeImages();
+  // The device's copies of the store's art, which a card draws at once after a start.
+  const art = artPorts(window, __QA_ON__);
   const library = libraryPort(
     {
       client,
@@ -179,7 +194,7 @@ export function bindings(
   // The plugin's sections in the client's own tabs.
   const sections = tabSectionsPort({
     places,
-    root: ownRootIn(lent.library),
+    root: sectionRootIn(lent.library),
     log,
   });
   const stops = [
@@ -211,14 +226,15 @@ export function bindings(
   ];
   const ports: CoreBindings = {
     lifecycle: lifecyclePort(scope),
-    environment: environmentPort(window, device.member),
+    environment: environmentPort(window, device.member, client.locale),
     ui: ui.port,
+    appearance: appearancePort(client),
     quickAccess: panel.port,
     pages: pagesPort(loader.routerHook, navigation, log),
     notifications,
     backend,
     storage: storagePort(),
-    ...(images ? { images } : {}),
+    ...art,
     library: library.port,
     account,
     appEvents: appEvents.port,
@@ -242,6 +258,9 @@ export function bindings(
     filePicker: filePickerPort(lent.pick),
     input: input.port,
     clientSettings: clientSettingsPort({ client }, log),
+    // Given on every client: its collections can be there only after the plugin is, and the report
+    // says at each read what it takes.
+    steamCollections: steamCollectionsPort(client.collectionEditor, library.renewCollections),
   };
   // The same panel in the plugin's own tab of the client's strip.
   const ownTab = (activation: Activation) =>

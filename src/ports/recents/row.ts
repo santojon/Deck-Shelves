@@ -52,9 +52,9 @@ export interface RowHooks {
 export interface RowSources {
   /** The loader's router hook, which patches a route's element. */
   readonly routerHook: unknown;
-  /** The loader's helper that wraps a function held in an object's property, taken only where
-   *  the edition's own wrapper does not wrap. */
-  readonly wrap: unknown;
+  /** Gives the loader's helper that wraps a function held in an object's property, asked only
+   *  where the edition's own wrapper does not wrap. */
+  readonly lentWrap: () => unknown;
   /** The client's global object. */
   readonly scope: object;
 }
@@ -419,13 +419,16 @@ function canWrap(wrap: Wrap): boolean {
 }
 
 // The first wrapper that wraps: the edition's own, then the loader's helper.
-const wrapperOf = (lent: unknown): Wrap | undefined =>
-  [ownWrap, wrapOf(lent)].find((wrap): wrap is Wrap => wrap !== undefined && canWrap(wrap));
+function wrapperOf(from: Pick<RowSources, "lentWrap">): Wrap | undefined {
+  if (canWrap(ownWrap)) return ownWrap;
+  const lent = wrapOf(tried(from.lentWrap));
+  return lent && canWrap(lent) ? lent : undefined;
+}
 
 /** Whether the patch has what it needs: the loader's route patches and a wrapper that wraps. */
 export function rowPatchPossible(from: Omit<RowSources, "scope">): boolean {
   return (
-    wrapperOf(from.wrap) !== undefined &&
+    wrapperOf(from) !== undefined &&
     typeof memberOf(from.routerHook, "addPatch") === "function" &&
     typeof memberOf(from.routerHook, "removePatch") === "function"
   );
@@ -476,7 +479,7 @@ function registered(state: State): Registry | undefined {
 
 /** Installs the patch, or answers undefined when the loader does not give what it needs. */
 export function installRowPatch(from: RowSources, hooks: RowHooks): RowPatch | undefined {
-  const wrap = wrapperOf(from.wrap);
+  const wrap = wrapperOf(from);
   if (!wrap || !rowPatchPossible(from)) return undefined;
   const state = stateOf(from, wrap, hooks);
   const registry = registered(state);

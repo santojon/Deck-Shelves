@@ -5,6 +5,8 @@ import { fakeLoader, quietLog } from "./fake-loader";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+  vi.resetModules();
 });
 
 const TOAST = { title: "Deck Shelves", body: "Saved", kind: "success" as const, durationMs: 3000 };
@@ -87,5 +89,40 @@ describe("the notifications", () => {
     expect(debug).toHaveBeenCalledTimes(1);
     expect(info).toHaveBeenCalledWith("Deck Shelves", "started");
     expect(error).toHaveBeenCalledWith("Deck Shelves", "failed", { reason: "x" });
+  });
+});
+
+describe("the lender of the toaster", () => {
+  const CONNECTION = "__DECKY_SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED_deckyLoaderAPIInit";
+
+  // A copy of the seam on a page whose entry, connection and library lend what a test gives them.
+  async function seam(entry: object, connection: object) {
+    vi.resetModules();
+    const connect = vi.fn(() => connection);
+    const toast = vi.fn(() => "the library's");
+    const library = vi.fn(() => ({ toast }));
+    vi.stubGlobal(CONNECTION, { connect });
+    vi.stubGlobal("DFL", Object.defineProperty({}, "toaster", { get: library }));
+    const { definePlugin, lentToast: show } = await import("../../shims/host-api");
+    definePlugin(() => undefined)(entry);
+    return { show, connect, library };
+  }
+  const lending = (answer: string) => ({ toaster: { toast: () => answer } });
+
+  it("is the entry's object where it has one, with neither of the others asked", async () => {
+    const connection = lending("the connection's");
+    const { show, connect, library } = await seam(lending("the entry's"), connection);
+    expect(show(TOAST)).toBe("the entry's");
+    expect(connect).not.toHaveBeenCalled();
+    expect(library).not.toHaveBeenCalled();
+  });
+
+  it("is the connection next, and the library only where neither has one", async () => {
+    const connected = await seam({}, lending("the connection's"));
+    expect(connected.show(TOAST)).toBe("the connection's");
+    expect(connected.library).not.toHaveBeenCalled();
+    const alone = await seam({ toaster: {} }, {});
+    expect(alone.show(TOAST)).toBe("the library's");
+    expect(alone.library).toHaveBeenCalledTimes(1);
   });
 });

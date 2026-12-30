@@ -78,3 +78,120 @@ jobs:
             } else {
               core.setFailed('Merge settings differ: ' + drifted.join(', ') + '. Run scripts/dev/ensure-repo-settings.sh.');
             }
+
+      # A scheduled run carries no repository in its event.
+      - name: Repository name
+        id: repo
+        if: ${{ !cancelled() }}
+        run: echo "name=${GITHUB_REPOSITORY#*/}" >> "$GITHUB_OUTPUT"
+
+      # The GitHub App, limited to this repository, only to read what the repository's token cannot.
+      - name: Token of the GitHub App, to read the protections
+        id: app
+        if: ${{ !cancelled() }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.ORG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.ORG_BOT_PRIVATE_KEY }}
+          repositories: ${{ steps.repo.outputs.name }}
+          permission-administration: read
+
+      # Read only: the protections are set by hand, and one that differs fails the run. They are read
+      # even when the merge settings above differ.
+      - name: Check the rulesets and the security settings
+        if: ${{ !cancelled() }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          github-token: ${{ steps.app.outputs.token }}
+          script: |
+            const { owner, repo } = context.repo;
+            const read = (route, more = {}) => github.request(`GET /repos/{owner}/{repo}${route}`, { owner, repo, ...more });
+            // Each ruleset by its name: the refs it guards and the rules it must carry.
+            const RULESETS = [
+              {
+                name: 'lock-main',
+                target: 'branch',
+                covers: 'refs/heads/main',
+                rules: ['deletion', 'non_fast_forward', 'required_status_checks'],
+              },
+              {
+                name: 'release',
+                target: 'branch',
+                covers: 'refs/heads/release/**',
+                rules: ['deletion', 'non_fast_forward', 'pull_request', 'required_status_checks'],
+              },
+              {
+                name: 'tags',
+                target: 'tag',
+                covers: 'refs/tags/v*',
+                rules: ['deletion', 'update', 'non_fast_forward'],
+              },
+            ];
+            let listed;
+            const rulesets = () =>
+              (listed ??= github.paginate('GET /repos/{owner}/{repo}/rulesets', {
+                owner,
+                repo,
+                includes_parents: false,
+                per_page: 100,
+              }));
+            const isIt = (wanted) => (found) =>
+              found.name === wanted.name && found.target === wanted.target && found.source_type === 'Repository';
+            async function rulesetDiffers(wanted) {
+              const found = (await rulesets()).find(isIt(wanted));
+              if (!found) return `there is no ${wanted.target} ruleset of this name`;
+              const { data } = await read('/rulesets/{ruleset_id}', { ruleset_id: found.id });
+              const carried = new Set(data.rules.map((rule) => rule.type));
+              return [
+                data.enforcement !== 'active' && 'it is not active',
+                !data.conditions?.ref_name?.include?.includes(wanted.covers) && `it does not cover ${wanted.covers}`,
+                ...wanted.rules.filter((type) => !carried.has(type)).map((type) => `it has no ${type} rule`),
+              ].filter(Boolean).join(', ');
+            }
+            const unless = (asWanted, differs) => (asWanted === true ? '' : differs);
+            const scanning = (found) =>
+              found?.secret_scanning?.status === 'enabled' &&
+              found?.secret_scanning_push_protection?.status === 'enabled';
+            // The alerts' route answers without a body when they are on, and that it is not found when they are off.
+            const alerts = () =>
+              read('/vulnerability-alerts').then(
+                () => '',
+                (error) => (error.status === 404 ? 'they are off' : Promise.reject(error)),
+              );
+            // Each entry reads one protection and says how it differs, or nothing.
+            const checks = [
+              ...RULESETS.map((wanted) => [`the ${wanted.name} ruleset`, () => rulesetDiffers(wanted)]),
+              ['immutable releases', async () => unless((await read('/immutable-releases')).data.enabled, 'they are off')],
+              [
+                'secret scanning with push protection',
+                async () =>
+                  unless(scanning((await read('')).data.security_and_analysis), 'it is off, or the token cannot read it'),
+              ],
+              ['vulnerability alerts', alerts],
+              [
+                'private vulnerability reporting',
+                async () => unless((await read('/private-vulnerability-reporting')).data.enabled, 'it is off'),
+              ],
+              [
+                'pull request approval by Actions',
+                async () => {
+                  const { data } = await read('/actions/permissions/workflow');
+                  return unless(data.can_approve_pull_request_reviews === false, 'it is on');
+                },
+              ],
+            ];
+            // A protection that cannot be read counts as differing.
+            const answerOf = (differs) => differs().catch((error) => `could not be read (${error.message})`);
+            const differing = [];
+            // What is as wanted is said at once; what differs is kept for the warnings at the end.
+            const note = (name, found) => {
+              if (found) differing.push(`${name}: ${found}`);
+              else core.info(`${name}: as wanted.`);
+            };
+            for (const [name, differs] of checks) note(name, await answerOf(differs));
+            for (const line of differing) core.warning(`${line}.`);
+            if (differing.length > 0) {
+              core.setFailed(
+                `Not as they should be: ${differing.length} of ${checks.length} protections; the warnings above say which.`,
+              );
+            }

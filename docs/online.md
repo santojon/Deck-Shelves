@@ -43,6 +43,15 @@ Online shelves have **Refresh cache** in the panel's shelf menu, the card menu
 and the card at the end of the row, which reads the wishlist, store and price
 data again.
 
+## Game languages
+
+The **Game language** filter can tell a game's interface, subtitles and audio
+apart only with online features on: the Steam client then asks the store which
+languages the games of a shelf with that condition list, in the background, and
+the plugin keeps the answers for two weeks. **Game languages** under **Cache
+management**, in the settings page's Advanced tools, shows how much is kept and
+clears it.
+
 ## Friends
 
 With online features on, filters and smart shelves can use what your Steam

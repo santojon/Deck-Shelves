@@ -92,7 +92,22 @@ def _taken(answer: Answer) -> Answer:
     return {"name": name_of(taken)} if taken else {"skipped": str(snapshot.get("skipped"))}
 
 
+# Why the library refuses a path, as the error the screens explain.
+_PATH_ERRORS = {"exists": "file_exists", "link": "file_is_link", "not-a-file": "not_a_file"}
+
+
+def path_error(answer: Answer) -> str | None:
+    """The error of a path the library refused; none for any other failure."""
+    if answer.get("code") != "bad-path":
+        return None
+    reason = (answer.get("params") or {}).get("reason")
+    return _PATH_ERRORS.get(str(reason), "invalid_path")
+
+
 def _refused(answer: Answer) -> Answer:
+    refused_path = path_error(answer)
+    if refused_path:
+        return {"ok": False, "error": refused_path}
     if answer.get("code") != "incomplete":
         return {"ok": False, "error": "write_failed"}
     missing = str((answer.get("params") or {}).get("datasets", "")).split(",")

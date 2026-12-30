@@ -59,6 +59,8 @@ CREDENTIALS = [
 PERSONAL = [r"/Users/[A-Za-z0-9_-]+/", r"192\.168\.[0-9]+\.[0-9]+", r"[A-Za-z0-9._%+-]+@(?:gmail|hotmail|outlook|yahoo|icloud)\.com"]
 LEAKS = re.compile("|".join(CREDENTIALS + PERSONAL).encode())
 KEY_FILES = re.compile(r"(^|/)\.env[^/]*$|\.(pem|key)$")
+# What only a development build on QA flags leaves in its bundle.
+QA_HARNESS = re.compile(rb"QA flags on|__DECK_SHELVES_QA__|LibraryAccessDenied")
 # Starts the package's backend in a process of its own, under a stand-in loader, and prints the
 # core it runs.
 # A stand-in loader: its logger, and a settings folder in the scratch folder.
@@ -78,11 +80,19 @@ def beside(zip_path: Path, suffix: str) -> Path:
     return zip_path.with_name(zip_path.name.removesuffix(".zip") + suffix)
 
 
+def harness_problems(files: dict[str, bytes]) -> list[str]:
+    """Each file of the bundle that carries the QA harness, which no package takes."""
+    marked = [n for n, data in files.items() if n.startswith("dist/") and QA_HARNESS.search(data)]
+    return [f"{n} carries the QA harness (development build)" for n in marked]
+
+
 def build_problem() -> str:
     dist = ROOT / "dist"
+    bundle = {p.relative_to(ROOT).as_posix(): p.read_bytes() for p in dist.rglob("*.js")}
     problems = {
         "dist/index.js is missing": not (dist / "index.js").is_file(),
         "dist/ is a development build": any(dist.rglob("*.map")),
+        "dist/ carries the QA harness": bool(harness_problems(bundle)),
         "py_modules/ is missing": not (ROOT / "py_modules").is_dir(),
         "defaults/ is missing": not (ROOT / "defaults").is_dir(),
         "py_modules/ holds no core backend": not (ROOT / "py_modules" / "deck_shelves_backend" / "methods.py").is_file(),
@@ -197,7 +207,7 @@ def file_problems(files: dict[str, bytes]) -> list[str]:
     if any(n.endswith(".map") for n in files):
         errors.append("the package carries sourcemaps (development build)")
     errors += [f"{n} is an executable binary" for n, data in files.items() if data.startswith(BINARIES)]
-    return errors + package_problems(files.get("package.json"))
+    return errors + harness_problems(files) + package_problems(files.get("package.json"))
 
 
 def leak_problems(files: dict[str, bytes]) -> list[str]:

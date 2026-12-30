@@ -16,6 +16,7 @@ raw `python3 …` examples below assume `python3` on PATH (on Windows use
 ## Getting started
 
 ```bash
+node scripts/ci/siblings.mjs  # the libraries package.json links, beside this folder
 pnpm install
 cp .env.example .env          # set DECK_HOST and friends, see below
 pnpm run deck:send            # development build, copied to the Deck

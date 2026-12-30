@@ -160,12 +160,48 @@ describe("the library", () => {
     expect(state([{ clientid: "0", display_status: 11 }])).toEqual([true, false]);
   });
 
-  it("without a copy listed, takes the overview's own flag, else a size on the disk", () => {
-    expect(only(game({ installed: true })).installed).toBe(true);
-    expect(only(game({ installed: false, size_on_disk: "9" })).installed).toBe(false);
-    expect(only(game({ size_on_disk: "9" })).installed).toBe(true);
-    expect(only(game()).installed).toBeUndefined();
-    expect(only(game()).installedElsewhere).toBe(false);
+  it("never takes the account's mark for this device's: without a copy listed, only a size on the disk does", () => {
+    const state = (more: Record<string, unknown>) => {
+      const app = only(game(more));
+      return [app.installed, app.installedElsewhere];
+    };
+    expect(state({ installed: true })).toEqual([false, true]);
+    expect(state({ installed: true, size_on_disk: "9" })).toEqual([true, false]);
+    expect(state({ installed: false, size_on_disk: "9" })).toEqual([false, false]);
+    expect(state({ size_on_disk: "9" })).toEqual([true, false]);
+    expect(state({})).toEqual([undefined, false]);
+  });
+
+  it("takes another device's copy as installed there by its mark, while it updates too", () => {
+    const there = { clientid: "42", installed: true, display_status: 6 };
+    expect(only(game({ installed: true, per_client_data: [there] }))).toMatchObject({
+      installed: false,
+      installedElsewhere: true,
+    });
+  });
+
+  it("takes the account's mark as another device's where its copies do not say it", () => {
+    const copies = { per_client_data: [{ clientid: "0" }], remote_per_client_data: [{ clientid: "42" }] };
+    expect(only(game({ installed: true, ...copies }))).toMatchObject({
+      installed: false,
+      installedElsewhere: true,
+    });
+  });
+
+  it("tells a shortcut of another device from one added here", () => {
+    const shortcut = (more: Record<string, unknown>) => {
+      const app = only(game({ app_type: SHORTCUT, installed: true, ...more }));
+      return [app.installed, app.installedElsewhere];
+    };
+    const there = [{ clientid: "42" }];
+    expect(shortcut({ per_client_data: there })).toEqual([false, true]);
+    expect(shortcut({ per_client_data: [], remote_per_client_data: there })).toEqual([false, true]);
+    // Added here and never played, with no state written by a tool.
+    expect(shortcut({ per_client_data: [{ clientid: "0" }] })).toEqual([true, false]);
+    expect(shortcut({})).toEqual([true, false]);
+    // A tool says it is not installed here, though the client marks every shortcut.
+    const gone = [{ clientid: "0", installed: false }];
+    expect(shortcut({ per_client_data: gone })).toEqual([false, false]);
   });
 
   it("takes a shortcut as installed by its own copy, else by its size or a play on this device", () => {
@@ -286,6 +322,36 @@ describe("the library", () => {
     expect(port.collections().map((list) => list.id)).toContain("uc-couch");
     expect(told).toHaveBeenCalled();
     stop();
+  });
+
+  it("has the collections the plugin changed at the next read, amid a burst of notices", () => {
+    const { port, fake, renewCollections } = library({ apps: [game()] });
+    const told = vi.fn();
+    port.subscribe(told);
+    fake.send("overviews");
+    const { length } = port.collections();
+    fake.collections.set("uc-couch", { id: "uc-couch", displayName: "Couch Co-op", apps: [10] });
+    expect(port.collections()).toHaveLength(length);
+    renewCollections();
+    const lists = port.collections();
+    expect(lists.map((list) => list.name)).toContain("Couch Co-op");
+    expect(port.collections()).toBe(lists);
+    told.mockClear();
+    vi.advanceTimersByTime(5000);
+    expect(told).toHaveBeenCalledWith({});
+  });
+
+  it("reads no collection again before the library is listed or once stopped", () => {
+    const early = library({ ready: false });
+    early.renewCollections();
+    expect(early.port.collections()).toEqual([]);
+
+    const { port, fake, renewCollections, stop } = library({ apps: [game()] });
+    const lists = port.collections();
+    stop();
+    fake.collections.set("uc-couch", { id: "uc-couch", apps: [10] });
+    renewCollections();
+    expect(port.collections()).toBe(lists);
   });
 
   it("stops asking a client that never lists its library", () => {

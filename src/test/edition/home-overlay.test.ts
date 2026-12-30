@@ -10,6 +10,7 @@ import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
 import { fakeLoader, quietLog } from "./fake-loader";
 import { BUTTONS, CLIENT_MENU_BUTTON, fakeNavigation, focusTarget, pad } from "./fake-navigation";
+import { until } from "./until";
 
 const HOST = "#deck-shelves-home-overlay";
 
@@ -629,9 +630,10 @@ describe("an overlay that any input closes, over a page that is not the Home", (
 
   it("is drawn once the client took the Home out of the page", async () => {
     const h = await shown();
+    const area = h.home.root();
     h.home.leave();
     await away(h);
-    await act(() => new Promise((done) => setTimeout(done, 700)));
+    await until(() => expect(area?.querySelector("[data-ds-card]")).toBeNull());
     await h.over(() => "slides", { dismissOnInput: true });
     expect(h.host()?.textContent).toBe("slides");
     expect(h.closed).not.toHaveBeenCalled();
@@ -649,9 +651,10 @@ describe("an overlay that any input closes, over a page that is not the Home", (
   it("stays drawn when the client takes the Home out of the page under it", async () => {
     const h = await shown();
     await h.over(() => "slides", { dismissOnInput: true });
+    const area = h.home.root();
     h.home.leave();
     await away(h);
-    await act(() => new Promise((done) => setTimeout(done, 700)));
+    await until(() => expect(area?.querySelector("[data-ds-card]")).toBeNull());
     expect(h.closed).not.toHaveBeenCalled();
     expect(h.host()?.textContent).toBe("slides");
   });

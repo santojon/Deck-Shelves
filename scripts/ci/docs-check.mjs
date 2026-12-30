@@ -31,7 +31,14 @@ const fromCore = createRequire(createRequire(path.join(root, "package.json")).re
 const { FILTERS, SORTS } = fromCore("@open-gaming-tools/game-criteria");
 const { EDITOR_IDS } = await import("@deck-shelves/core");
 
-checkCoverage("Filter types", Object.keys(FILTERS), "docs/filters.md");
+// The criteria can be ahead of the core: a type no screen offers yet has no docs, until the core's
+// texts name it.
+const NOT_OFFERED = ["seasonalTheme"];
+const texts = fromCore("@deck-shelves/core/i18n/en-US.json");
+const textKey = (id) => `filter_type_${id.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`)}`;
+const isOffered = (id) => !NOT_OFFERED.includes(id) || textKey(id) in texts;
+
+checkCoverage("Filter types", Object.keys(FILTERS).filter(isOffered), "docs/filters.md");
 checkCoverage("Sort keys", Object.keys(SORTS), "docs/filters.md");
 checkCoverage("Built-in sources", EDITOR_IDS.builtInSources, "docs/filters.md");
 checkCoverage(

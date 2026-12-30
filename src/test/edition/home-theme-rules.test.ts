@@ -8,6 +8,7 @@ import { bindDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
+import { stepped, until } from "./until";
 
 // Verified on the device, so each card carries its compatibility mark.
 const game = (appid: number, name: string, installed: boolean) => ({
@@ -63,8 +64,6 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 30))));
-
 async function started(settings: Record<string, unknown> = {}, library = {}) {
   const fake = fakeLoader({
     settings: { enabled: true, hideRecents: true, shelves: SHELVES, ...settings },
@@ -84,9 +83,9 @@ async function started(settings: Record<string, unknown> = {}, library = {}) {
   };
   bindDom({ createPortal });
   const plugin = startEdition(fake.loader, scope);
-  await settle();
+  await until(stepped(fake.calls, "the core mounted the Home's area"));
   const tree = await loaderTree(fake.components);
-  await settle();
+  await until(stepped(fake.calls, "the Home's area was placed", "the Home's area is ready"));
   await home.frame();
   return {
     fake,
@@ -194,9 +193,7 @@ describe("the plugin's rules for the themes that style the Home", () => {
     expect(rulesIn(home.page)[0]).toBe(":root");
 
     home.build();
-    await settle();
-    await home.frame();
-    expect(home.root()?.parentElement).toBe(home.box);
+    await until(() => expect(home.root()?.parentElement).toBe(home.box));
     expect(home.page.querySelectorAll(SHEET)).toHaveLength(1);
 
     await stop();
@@ -309,6 +306,45 @@ describe("the plugin's rules for the themes that style the Home", () => {
   });
 });
 
+describe("the rules for cards at an angle, each card in a box of its own in the row", () => {
+  const cardsOf = (shelf: string) =>
+    Array.from(
+      home.page.querySelectorAll(`[data-shelfid="${shelf}"] [data-ds-part="row-cards"] [data-ds-card]`),
+    );
+  const reached = (rule: string | undefined) => Array.from(home.page.querySelectorAll(rule ?? "none"));
+  const boxed = (card: Element) =>
+    card.parentElement?.parentElement?.getAttribute("data-ds-part") === "row-cards";
+
+  it.each(["skew", "3d"])(
+    "turn the other way only the cards to the right of the focused one, tilted by %s",
+    async (method) => {
+      const { stop } = await started();
+      const cards = cardsOf("second");
+      expect(cards.length).toBeGreaterThanOrEqual(3);
+      expect(cards.every(boxed)).toBe(true);
+      cards[1]?.classList.add("sh-focus");
+      mark(tilt(method, "opposites"));
+      const after = rulesIn(home.page).filter(
+        (selector) => selector.includes(`tilt-method="${method}"`) && selector.includes(" ~ "),
+      );
+      expect(after).toHaveLength(1);
+      expect(reached(after[0])).toEqual(cards.slice(2));
+      await stop();
+    },
+  );
+
+  it("move in from the edge only the first card of each row", async () => {
+    const { stop } = await started();
+    mark(tilt("skew", "opposites"));
+    const offset = rulesIn(home.page).filter((selector) => selector.includes(":first-child"));
+    expect(offset).toHaveLength(1);
+    const first = ["first", "second"].map((shelf) => cardsOf(shelf)[0]);
+    expect(first.every(Boolean)).toBe(true);
+    expect(reached(offset[0])).toEqual(first);
+    await stop();
+  });
+});
+
 describe("the theme marks the plugin puts on the Home", () => {
   it("go on the page's root too for the client's focus ring, and stay there until the plugin stops", async () => {
     home.page.documentElement.style.setProperty("--round-radius-size", "8px");
@@ -325,8 +361,9 @@ describe("the theme marks the plugin puts on the Home", () => {
     expect(home.root()?.getAttribute("data-ds-round")).toBe("1");
 
     // The ring is on every page of the client: its marks stay while the Home is away.
+    const area = home.root();
     home.leave();
-    await settle();
+    await until(() => expect(area?.hasAttribute("data-ds-round")).toBe(false));
     expect(page.getAttribute("data-ds-round-ring")).toBe("round");
 
     await stop();

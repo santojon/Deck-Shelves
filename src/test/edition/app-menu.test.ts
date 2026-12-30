@@ -2,6 +2,7 @@
 import type { AppMenuContext, AppMenuEntry } from "@deck-shelves/core";
 import type { CoreStart } from "@deck-shelves/core/integrations";
 import type { ClientPlaces, ClientPlacesReport, GameMenu } from "@open-gaming-tools/steam";
+import { MENU_INITIAL_ITEM as initialItem } from "@open-gaming-tools/steam/engine";
 import { describe, expect, it, vi } from "vitest";
 import { appMenuPort } from "../../ports/app-menu";
 import { isGameMenuList } from "../../ports/app-menu/check";
@@ -104,6 +105,14 @@ function portOver(options: Given = {}) {
   return { world, library, shown, read, found, bound, asked, provider, port: bound.port };
 }
 
+const SNOOZE: readonly AppMenuEntry[] = [
+  { id: "ds-day", label: "For a day", onSelect() {} },
+  { id: "ds-week", label: "For a week", initial: true, disabled: false, onSelect() {} },
+  { id: "ds-month", label: "For a month", onSelect() {} },
+];
+
+const ownIn = (list: readonly El[], key: string) => list.find((item) => item?.key === key);
+
 const props = (menu: El) => menu.props as { overview: { appid: number }; ownerWindow: unknown };
 
 describe("the App menu port", () => {
@@ -112,6 +121,22 @@ describe("the App menu port", () => {
     port.entries?.(provider);
     expect(keysOf(mountMenu(world).list())).toEqual(PLACED);
     expect(asked).toEqual([{ appId: 10 }]);
+  });
+
+  it("starts a submenu's focus on its initial entry, and leaves the first level as it is", () => {
+    const { port, world } = portOver();
+    port.entries?.(() => [
+      { id: "ds-snooze", label: "Not now", initial: true, children: SNOOZE },
+      { id: "ds-card-hide", label: "Hide", initial: true, onSelect() {} },
+    ]);
+    const list = mountMenu(world).list() as El[];
+    const [snooze, hide] = ["ds-snooze", "ds-card-hide"].map((key) => ownIn(list, key));
+    const children = snooze?.props.children as El[];
+    const starts = children.map((child) => child.props.preferredFocus);
+    expect(starts).toEqual([undefined, true, undefined]);
+    expect(children[1]?.props).toMatchObject({ disabled: false });
+    expect(snooze?.props).not.toHaveProperty("preferredFocus");
+    expect(hide?.props).not.toHaveProperty("preferredFocus");
   });
 
   it("finds the class among the variables of the client's modules", () => {
@@ -168,15 +193,24 @@ describe("the App menu port", () => {
   it("takes the parts the places reader found over the library's", () => {
     const { port, provider, world, found } = portOver();
     port.entries?.(provider);
-    found({ menu: world.GameMenu, entry: MenuItem, submenu: MenuGroup, topLevelOf: () => null });
+    found({
+      menu: world.GameMenu,
+      entry: MenuItem,
+      submenu: MenuGroup,
+      topLevelOf: () => null,
+      initialItem,
+    });
     expect(keysOf(mountMenu(world).list())).toEqual(PLACED.filter((key) => key === null));
     found({
       menu: world.GameMenu,
       entry: MenuItem,
       submenu: MenuGroup,
+      initialItem,
       topLevelOf: (output) => {
         const parts = { entry: MenuItem, submenu: MenuGroup };
-        return isGameMenuList(output, {}, parts) ? { list: output as unknown[], appId: 10 } : null;
+        if (!isGameMenuList(output, {}, parts)) return null;
+        const list = output as unknown[];
+        return { list, appId: 10, own: 0, others: list.length };
       },
     });
     expect(keysOf(mountMenu(world).list())).toEqual(PLACED);
@@ -190,6 +224,7 @@ describe("the App menu port", () => {
       entry: MenuItem,
       submenu: MenuGroup,
       topLevelOf: () => null,
+      initialItem,
     };
     found(menu);
     found(menu);
@@ -203,7 +238,13 @@ describe("the App menu port", () => {
     mountMenu(world);
     await Promise.resolve();
     expect(read).toHaveBeenCalledTimes(1);
-    found({ menu: world.GameMenu, entry: MenuItem, submenu: MenuGroup, topLevelOf: () => null });
+    found({
+      menu: world.GameMenu,
+      entry: MenuItem,
+      submenu: MenuGroup,
+      topLevelOf: () => null,
+      initialItem,
+    });
     mountMenu(world);
     await Promise.resolve();
     expect(read).toHaveBeenCalledTimes(1);

@@ -445,6 +445,31 @@ describe("the client's blocks the core hides", () => {
     expect(home.recents.style.display).toBe("none");
   });
 
+  it("are never another plugin's section before the area, in the large-art layout either", async () => {
+    const home = fakeHome({ label: "grid" });
+    home.grid.removeAttribute("role");
+    const b = await shown({ home });
+    const section = home.page.createElement("div");
+    section.setAttribute("data-home-section", "after-recents");
+    b.home.root()?.before(section);
+    home.box.classList.add("BigArtMode");
+    b.port.hideNative?.("recents");
+    expect(section.style.display).toBe("");
+    expect(home.recents.style.display).toBe("none");
+  });
+
+  it("are never another plugin's section that holds tabs of its own", async () => {
+    const b = await shown();
+    const section = b.home.page.createElement("div");
+    section.setAttribute("data-home-section", "end");
+    section.append(b.home.page.createElement("div"));
+    section.firstElementChild?.setAttribute("role", "tablist");
+    b.home.box.append(section);
+    b.port.hideNative?.("tabs");
+    expect(section.style.display).toBe("");
+    expect(b.home.tabs.style.display).toBe("none");
+  });
+
   it("stay hidden when the hidden row stops carrying the client's name for it", async () => {
     const b = await shown();
     b.port.hideNative?.("recents");

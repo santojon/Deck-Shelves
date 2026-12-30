@@ -155,6 +155,16 @@ describe("the client's router moves", () => {
     expect(lent.Navigate).not.toHaveBeenCalled();
   });
 
+  it("read the loader's navigation only when a move is left unanswered", () => {
+    const read = vi.fn(() => ({ Navigate: vi.fn() }));
+    const library = Object.defineProperty({}, "Navigation", { get: read });
+    const moves = { Navigate: vi.fn() };
+    pageMovesOf(clientRouting(moves), library, quietLog).open("/library");
+    expect(read).not.toHaveBeenCalled();
+    pageMovesOf(clientRouting(), library, quietLog).open("/library");
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
   it("tell the window's reason, with no throw, where neither offers a move", () => {
     const warn = vi.fn();
     const navigation = pageMovesOf(clientRouting(), undefined, { ...quietLog, warn });

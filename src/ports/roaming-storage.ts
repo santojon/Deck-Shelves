@@ -31,7 +31,7 @@ async function readOf(reader: RoamingStorage, get: Get, key: string): Promise<st
 }
 
 /** The port, or none on a client without that storage. `store` is the client's own, which alone
- *  writes and says why a read gave nothing. */
+ *  writes, removes and says why a read gave nothing. */
 export function roamingStoragePort(
   reader: RoamingStorage,
   store: unknown,
@@ -39,8 +39,10 @@ export function roamingStoragePort(
   const get = methodOf(store, "GetString");
   const set = methodOf(store, "SetString");
   if (!reader.report().read || !get || !set) return undefined;
+  const remove = methodOf(store, "DeleteKey");
   return {
     read: (key) => readOf(reader, get, key),
     write: async (key, value) => void (await set(key, value)),
+    ...(remove ? { remove: async (key: string) => void (await remove(key)) } : {}),
   };
 }

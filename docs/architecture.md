@@ -83,7 +83,8 @@ src/
 │   ├── index.ts        the composition and the ports version the bindings are written for
 │   ├── loader.ts       the loader as the bindings see it: UI library, toaster, router hook, call
 │   ├── shape.ts        guards for values of unknown shape, and guarded calls
-│   ├── library/        apps, collections, art, descriptions, friends, folders, screenshots
+│   ├── library/        apps, collections, art, descriptions, friends, folders, screenshots,
+│   │                   languages
 │   ├── home/           the area and the block above the recents, the client's blocks it hides,
 │   │                   the cards' look, themes
 │   ├── recents/        the first shelf in the client's recents row
@@ -138,17 +139,18 @@ diagnostics.
 | Port | What the plugin binds it to |
 |---|---|
 | Lifecycle | a new id per activation, a new session per client start |
-| Environment | the loader's name, the system from the user agent, the client's language, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
+| Environment | the loader's name, the system from the user agent, the renderer's language and the language of the client's interface, clock, timers, randomness, SHA-256, the device's readings, the costly ones only for the fields the core says it reads |
 | UI | the client's React, its mounted components (rows, buttons, fields, dropdowns and sections included) and its look; the loader's library for the menu, the modal stack, and the components, focus and button codes the client lacks |
 | Quick Access | the plugin's panel in the loader's list, and the plugin's own tab when that option is on |
 | Pages | pages under `/deck-shelves/` through the loader's router hook |
 | Notifications | the loader's toasts, with the toast's own picture or the plugin's logo |
 | Backend | the loader's call to the Python backend, held until the backend runs the same core as the bundle |
 | Storage | the renderer's storage, under a prefix of its own |
-| Library | the client's apps, collections, art, descriptions, friends, screenshots and recent games, and the library folders and shortcut tags from the backend |
+| Library | the client's apps, collections, art, descriptions, friends, screenshots and recent games, the languages each game comes in (the store's lists only when the core asks for them), and the library folders and shortcut tags from the backend |
 | Account | the signed-in Steam account |
 | App events | games starting and stopping, suspend and resume |
 | Roaming storage | the account's own storage in the client, which carries sync |
+| Steam collections | the client's own changes to the user's collections, each made on the user's press |
 | Earlier records | read-only access to what the 3.4 line kept in the renderer |
 | Home | the area after the client's recents row, the client's blocks it hides, the look of the client's cards, the layer over the Home |
 | Navigation | the client's controller navigation: a row, a card, the recents row, the side menus |
@@ -158,6 +160,7 @@ diagnostics.
 | Tab sections | the core's sections in the client's own Quick Access tabs, placed by `@open-gaming-tools/steam` |
 | Input | the controller's presses and the keys on the controller interface, and the on-screen keyboard |
 | Client settings | the client's idle timeouts, for the screensaver |
+| Appearance | whether a theme is on in the client's main window and whether the user asked for less motion, each unknown where the client does not tell |
 | File picker | the loader's file and folder picker, where the core's own lists no folders |
 | Host page | the system browser, and the plugin's update page |
 | Network | the core's requests, sent by the backend to the hosts the core allows |
@@ -249,9 +252,11 @@ shelf's games in the client's own recents row instead.
 
 ## The backend
 
-`main.py` is the plugin class the loader runs. Every method of the core's
-settings backend (`deck_shelves_backend`) is a method of the plugin under the
-same name; the plugin's own methods come from `src/backend/edition_methods.py`.
+`main.py` is the plugin class the loader runs. Every method the core's
+settings backend (`deck_shelves_backend`) lists for the renderer is a method of
+the plugin under the same name; the plugin's own methods come from
+`src/backend/edition_methods.py`, each listed there with its kind: one that
+reads, writes the log, reads another plugin's file or asks a server.
 The repository keeps the core's backend in `src/backend/deck_shelves_backend/`,
 and the data library's it runs on beside it in `src/backend/shelveslabs_data/`:
 copies of the ones in the installed packages that `pnpm run core-backend` makes

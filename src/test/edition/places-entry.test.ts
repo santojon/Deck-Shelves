@@ -9,11 +9,15 @@ import { startEdition } from "../../edition";
 import { editionScreens } from "../../places";
 import { bindings } from "../../ports";
 import { fakeLoader, quietLog } from "./fake-loader";
+import { stepped, until } from "./until";
 
 const SETTINGS = { enabled: true, ownQamTabEnabled: true };
 const OWN_TAB = "Own Quick Access tab";
 
-const settle = () => act(async () => void (await new Promise((done) => setTimeout(done, 20))));
+type Fake = ReturnType<typeof fakeLoader>;
+
+/** The plugin left the loader: its pages are out of it. */
+const left = (fake: Fake) => until(() => expect(fake.routes.size).toBe(0));
 
 beforeEach(() => {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
@@ -38,8 +42,8 @@ async function drawn(content: ReactElement) {
   const container = document.body.appendChild(document.createElement("div"));
   const root = createRoot(container);
   await act(async () => root.render(content));
-  await settle();
-  return { container, root };
+  const shows = (text: string) => until(() => expect(container.textContent).toContain(text));
+  return { container, root, shows };
 }
 
 describe("the edition's places in the core's screens", () => {
@@ -120,34 +124,37 @@ describe("the edition's places in the core's screens", () => {
     });
     const plugin = startEdition(fake.loader, {});
     const edition = await drawn(plugin.content);
-    expect(edition.container.textContent).toContain(`Deck Shelves · Version ${stamped}`);
+    await edition.shows(`Deck Shelves · Version ${stamped}`);
     expect(fake.calls.filter((call) => call.method === "plugin_version")).toHaveLength(1);
     await act(async () => edition.root.unmount());
     plugin.onDismount();
-    await settle();
+    await left(fake);
 
-    const silent = startEdition(fakeLoader({ settings: SETTINGS }).loader, {});
+    const quiet = fakeLoader({ settings: SETTINGS });
+    const silent = startEdition(quiet.loader, {});
     const bundled = await drawn(silent.content);
+    await until(stepped(quiet.calls, "the plugin's entry ran"));
     expect(bundled.container.textContent).toContain(`Deck Shelves · Version ${version}`);
     await act(async () => bundled.root.unmount());
     silent.onDismount();
-    await settle();
+    await left(quiet);
   });
 
   it("put the own tab's row in the panel's Experimental section, which the core alone leaves out", async () => {
     // The section shows at the advanced interface level.
     const settings = { ...SETTINGS, advancedModeEnabled: true };
-    const plugin = startEdition(fakeLoader({ settings }).loader, {});
+    const fake = fakeLoader({ settings });
+    const plugin = startEdition(fake.loader, {});
     const edition = await drawn(plugin.content);
-    expect(edition.container.textContent).toContain(OWN_TAB);
+    await edition.shows(OWN_TAB);
     await act(async () => edition.root.unmount());
     plugin.onDismount();
-    await settle();
+    await left(fake);
 
     const bound = bindings(fakeLoader({ settings }).loader, quietLog, {});
     const core = startCore(bound.ports, { host: {}, pluginVersion: "3.5.0", screens: screens({}) });
     const alone = await drawn(bound.panel.content);
-    expect(alone.container.textContent).toContain("Experimental");
+    await alone.shows("Experimental");
     expect(alone.container.textContent).not.toContain(OWN_TAB);
     await act(async () => alone.root.unmount());
     await core.teardown();

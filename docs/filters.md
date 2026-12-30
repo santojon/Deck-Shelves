@@ -50,7 +50,7 @@ to the whole library because one of its parts is missing.
 
 | Type | Description | Parameters |
 |------|-------------|------------|
-| `installed` | Games currently installed | — |
+| `installed` | Games installed on this device; `remotePlayLocation` finds the ones on another | — |
 | `favorites` | Games in your favorites | — |
 | `nonSteam` | Non-Steam shortcuts (Epic, GOG, etc.) | — |
 | `hidden` | Hidden games | `mode`: `"only"` or `"exclude"` |
@@ -128,6 +128,22 @@ share, say, or two specific SD cards but not a third.
 
 The achievement conditions read the client's own achievement list for the Steam
 games you have played; a game never played counts as having no progress.
+
+### Languages
+
+| Type | Description | Parameters |
+|------|-------------|------------|
+| `gameLanguage` | Comes in a language, Steam's own by default: with the interface, the subtitles or the audio in it, at least one of the ones turned on or all of them | `language`: `"current"` (the language Steam is in) or a language tag such as `"pt-BR"`, `interface`, `subtitles`, `audio`: `true` for each one asked for, `match`: `"any"` \| `"all"` (default `"any"`) |
+
+The Steam client knows the languages a game of your library comes in, without
+telling the interface, the subtitles and the audio apart. That answers the
+condition with all three turned on and "At least one", offline. Which of the
+three a game has comes from Steam's store: with Online features on, the plugin
+has the client ask the store about the games the condition cannot decide for,
+in the background, and keeps the answers for two weeks. A game nothing is known
+about is left out, by the negated condition too, and the editor says how many
+games are still being checked. "Same language as Steam" follows the client's
+language when it changes.
 
 ### Tags
 
@@ -291,6 +307,7 @@ dynamic collections together or from one of the plugin's own game lists. Pick
 | `history_source` | Play history, newest launch first (the last 100) |
 | `session_queue_source` | The session queue in queue order, kept until Steam restarts |
 | `temporary_queue_source` | The temporary queue in queue order; a game leaves it when you launch it |
+| `recommended` | What the recommendation plugins suggest, highest score first, without the games you put off with **Not now** |
 
 Once a shelf, smart shelf, saved filter or profile uses one of them, every game
 menu gains a **Lists** submenu that toggles the game in **Pinned games**, the

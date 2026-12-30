@@ -171,6 +171,20 @@ The three local templates first ask where the games come from:
 
 ---
 
+## Your language
+
+Templates on the language Steam is in, each with one `gameLanguage` condition.
+
+| Template | Id | Source |
+|---|---|---|
+| In my language | `my_language` | Filter — `gameLanguage` with the interface, the subtitles or the audio in Steam's language |
+| Dubbed in my language | `my_language_audio` | Filter — `gameLanguage` with the audio in Steam's language |
+| With subtitles in my language | `my_language_subtitles` | Filter — `gameLanguage` with the subtitles in Steam's language |
+
+*In my language* works offline, from what the Steam client knows of your library. The other two appear in the picker only while online features are enabled: which games are dubbed or subtitled comes from Steam's store.
+
+---
+
 ## Online templates
 
 These appear in the picker only while online features are enabled, and resolve

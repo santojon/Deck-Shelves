@@ -130,6 +130,9 @@
     },
     "cardActionShortcutsEnabled": { "category": "button_bindings", "default": true },
     "integrationsEnabled": { "category": "integrations", "default": {}, "maxLength": 64 },
+    "recommendationWhyOnCard": { "category": "integrations", "default": true },
+    "recommendationWhyInMenu": { "category": "integrations", "default": true },
+    "recommendationWhyInHero": { "category": "integrations", "default": false },
     "featureToggles": { "category": "integrations", "default": {}, "maxLength": 64 },
     "globalMatchNativeSize": { "category": "visual_global", "default": false },
     "globalHighlightFirst": { "category": "visual_global", "default": false },
@@ -167,6 +170,7 @@
     "globalLogoSize": { "category": "visual_global", "min": 50, "max": 200 },
     "globalLogoTopOffset": { "category": "visual_global", "min": -50, "max": 100 },
     "globalFullPageShelf": { "category": "visual_global" },
+    "globalSingleHero": { "category": "visual_global" },
     "globalIconVerticalAlign": {
       "category": "visual_global",
       "values": ["top", "center", "bottom"]
@@ -235,6 +239,7 @@
     "lastSetupApply": { "category": "behavior", "maxLength": 64, "maxItems": 64 },
     "cloudSyncEnabled": { "category": "behavior", "classes": ["localOnly"], "default": false },
     "cloudSyncLastSyncedAt": { "category": "behavior", "classes": ["localOnly"] },
+    "cloudSyncKeepLatestOnly": { "classes": ["deviceLocal", "localOnly", "notExported"] },
     "historyEnabled": { "category": "data", "classes": ["localOnly"] },
     "rewindSeasonalEntry": { "category": "data" },
     "rewindReducedMotion": { "category": "data" },
@@ -344,6 +349,7 @@
     "enabled": { "default": true },
     "hidden": { "default": false },
     "limit": { "default": 20, "min": 1, "max": 100 },
+    "unlimited": {},
     "randomHoldHours": { "min": 0, "max": 168 },
     "matchNativeSize": { "default": false },
     "highlightFirst": { "default": false },
@@ -370,6 +376,7 @@
     "enabled": { "default": true },
     "hidden": { "default": false },
     "limit": { "min": 1, "max": 100 },
+    "unlimited": {},
     "randomHoldHours": { "min": 0, "max": 168 },
     "refreshIntervalMinutes": { "min": 1, "max": 43200 },
     "compositeModes": { "maxLength": 64, "maxItems": 5 }
@@ -406,6 +413,13 @@
     "descriptionLength": 200,
     "unknownFields": { "maxKeys": 64, "maxKeyLength": 64, "maxBytes": 65536 },
     "visibility": { "maxRules": 20, "kindLength": 40, "maxListItems": 32 },
+    "sourceParams": {
+      "maxParams": 16,
+      "nameLength": 40,
+      "textLength": 256,
+      "maxTexts": 32,
+      "itemLength": 64
+    },
     "gameTags": { "tagLength": 40, "perGame": 20, "total": 1000 },
     "tombstoneDays": 60
   }
