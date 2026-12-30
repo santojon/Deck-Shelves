@@ -5,10 +5,12 @@ import {
   runPortKit,
   unavailable,
 } from "@deck-shelves/core/integrations";
+import { APP_ART_ORIGINS } from "@open-gaming-tools/steam";
 import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { describe, expect, it, vi } from "vitest";
 import { bindings, PORTS_VERSION } from "../../ports";
+import { artPorts } from "../../ports/library/art";
 import { bindDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { fakeHome, TEXTS } from "./fake-home";
@@ -82,6 +84,7 @@ describe("the edition's bindings", () => {
         "home subscription stops",
         "home card appearance subscription stops",
         "home recents row lists app ids",
+        "art cache gives origins alone or a whole cache",
         "library art lists each kind's addresses",
         "library folders are named",
         "library feature names are texts",
@@ -123,12 +126,18 @@ describe("the edition's bindings", () => {
     expect(results.filter((result) => !result.ok)).toEqual([]);
   });
 
-  it("hand the core the device's copies of the store's art", () => {
+  it("hand the core the store's origins for the copies of its art, and their own beside", () => {
     const { loader } = fakeLoader({ answer: backend, library });
     const bound = bindings(loader, quietLog, client());
+    expect(bound.ports.artCache).toMatchObject({ origins: APP_ART_ORIGINS.store });
+    expect(Object.keys(bound.ports.artCache ?? {})).toEqual(["origins", "platform"]);
     expect(bound.ports.images).toBeDefined();
     expect(bound.ports.images?.peek("https://shared.steamstatic.com/store_item_assets/steam/apps/10/header.jpg")).toBeUndefined();
     bound.stop();
+  });
+
+  it("hand a test build no copies of the store's art", () => {
+    expect(artPorts(window, true)).toEqual({});
   });
 
   it("leave the reserves of the loader's library unread as they are made", () => {

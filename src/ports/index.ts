@@ -31,7 +31,7 @@ import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
 import { type InstanceRecord, instanceRecord } from "./instances";
 import { libraryPort } from "./library";
-import { storeImages } from "./library/art";
+import { artPorts } from "./library/art";
 import { lifecyclePort } from "./lifecycle";
 import type { Loader } from "./loader";
 import { navigationPort, pageMovesOf } from "./navigation";
@@ -124,9 +124,8 @@ export function bindings(
     running: () => lifecycle.running(),
     log,
   });
-  // The device's copies of the store's art, which a card draws at once after a start; a test build
-  // keeps none.
-  const images = __QA_ON__ ? undefined : storeImages();
+  // The device's copies of the store's art, which a card draws at once after a start.
+  const art = artPorts(window, __QA_ON__);
   const library = libraryPort(
     {
       client,
@@ -231,7 +230,7 @@ export function bindings(
     notifications,
     backend,
     storage: storagePort(),
-    ...(images ? { images } : {}),
+    ...art,
     library: library.port,
     account,
     appEvents: appEvents.port,
