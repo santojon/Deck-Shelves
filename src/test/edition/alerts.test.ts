@@ -46,9 +46,9 @@ type Account = {
 const account = () =>
   Object.values(JSON.parse(localStorage.getItem(RECORDS) ?? "{}"))[0] as Account | undefined;
 
-async function settle(ms: number, step = 1_000) {
-  for (let left = ms; left > 0; left -= step) {
-    await act(async () => void (await vi.advanceTimersByTimeAsync(step)));
+async function settle(ms: number, clockAdvance = 1_000) {
+  for (let left = ms; left > 0; left -= clockAdvance) {
+    await act(async () => void (await vi.advanceTimersByTimeAsync(clockAdvance)));
     await crypto.subtle.digest("SHA-256", new Uint8Array(0));
   }
 }

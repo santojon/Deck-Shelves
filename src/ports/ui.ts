@@ -111,7 +111,7 @@ export function libraryComponents(library: unknown): HostUiPort {
 }
 
 /** The client's table of the pad's buttons, filled with the loader's code for each button it leaves
- *  out: on some builds the client's names only the ones it is sure of. */
+ *  out: on some builds the client names only the ones it is sure of. */
 export function filledCodes(client: () => unknown, library: unknown): ComponentSource {
   const lent = taken(library, "GamepadButton");
   let from: unknown;
