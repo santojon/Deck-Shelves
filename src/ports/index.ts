@@ -8,6 +8,7 @@ import {
   createClientPlaces,
   createClientUi,
 } from "@open-gaming-tools/steam";
+import { MENU_INITIAL_ITEM } from "@open-gaming-tools/steam/engine";
 import { type HostUiPort, isShRoot } from "@shelveslabs/ui";
 import React from "react";
 import { clientOf } from "../client/client";
@@ -91,10 +92,13 @@ export function bindings(
   const panel = quickAccess(column.Beside);
   const mounted = createClientUi({ react: React, pluginRoot: isShRoot });
   const lentComponents = libraryComponents(lent.library);
-  // The first source that has a member gives it: the edition's own focus move and menu call (a
-  // list asked from the column opens in the panel), what the client has mounted, then the loader's
-  // library where the client has none mounted, and the client's menu and modal stack.
-  const own: HostUiPort = { focus: { moveTo }, choice: { openMenu: column.openMenu } };
+  // The first source that has a member gives it: the edition's own focus move, menu call (a list
+  // asked from the column opens in the panel) and initial item, what the client has mounted, then
+  // the loader's library where the client has none mounted, and the client's menu and modal stack.
+  const own: HostUiPort = {
+    focus: { moveTo },
+    choice: { openMenu: column.openMenu, initialItem: MENU_INITIAL_ITEM },
+  };
   const sources: ComponentSource[] = [
     { current: () => own },
     filledCodes(() => mounted.map.focus?.buttonCodes, lent.library),

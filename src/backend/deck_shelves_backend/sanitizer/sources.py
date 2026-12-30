@@ -9,7 +9,7 @@ from .sorting import read_reverse, read_sort_keys
 from .source_params import read_params
 from .table import LIMITS
 from .trees import Trees
-from .values import is_app_id, read_flag, read_one_of, whole
+from .values import is_app_id, put, read_flag, read_one_of, whole
 
 COMBINES = ["union", "intersection"]
 STORE_FLAGS = ("excludeOwned", "excludeOwnedNonSteam", "hideOwnedNonSteamCloud")
@@ -54,12 +54,8 @@ def _read_child(value: Any, trees: Trees, depth: int) -> dict[str, Any] | None:
     source = read_source(value, trees, depth)
     if source is None or source is value:
         return source
-    sort = read_sort_keys(value.get("sort"))
-    if sort is not None:
-        source["sort"] = sort
-    reverse = read_reverse(value.get("sortReverse"))
-    if reverse is not None:
-        source["sortReverse"] = reverse
+    put(source, "sort", read_sort_keys(value.get("sort")))
+    put(source, "sortReverse", read_reverse(value.get("sortReverse")))
     if _is_limit(value.get("limit")):
         source["limit"] = value["limit"]
     placed = value.get("manualOrder")

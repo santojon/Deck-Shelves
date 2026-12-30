@@ -24,6 +24,7 @@ const MEMBERS = {
     "ActionMenuBranch",
     "ActionMenuLine",
     "PickerRow",
+    "initialItem",
   ],
   dialogs: ["open"],
   controls: ["ActionButton", "LabeledRow", "ToggleRow", "SliderRow", "TextInput"],

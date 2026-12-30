@@ -75,6 +75,7 @@ describe("the edition's bindings", () => {
     expect(results.map((result) => result.check)).toEqual(
       expect.arrayContaining([
         "roaming storage keeps a text",
+        "roaming storage reads a missing key as nothing",
         "earlier records cannot write",
         "steam collections report what they offer",
         "account keeps its id across two starts",
@@ -170,6 +171,13 @@ describe("the edition's bindings", () => {
     const bound = bindings(fakeLoader({ library }).loader, quietLog, client());
     const components = bound.ports.ui?.components as { clientLook?: { read(): unknown } };
     expect(components.clientLook?.read()).toEqual({});
+    bound.stop();
+  });
+
+  it("start the client's menus the UI library draws on the props the client takes for it", () => {
+    const bound = bindings(fakeLoader({ library }).loader, quietLog, client());
+    const components = bound.ports.ui?.components as { choice?: { initialItem?: unknown } };
+    expect(components.choice?.initialItem).toEqual({ preferredFocus: true });
     bound.stop();
   });
 

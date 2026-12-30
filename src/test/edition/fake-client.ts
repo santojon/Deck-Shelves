@@ -160,6 +160,7 @@ export function fakeClient(options: FakeClientOptions = {}) {
       RoamingStorage: {
         GetString: async (key: string) => roaming.get(key) ?? "",
         SetString: async (key: string, value: string) => void roaming.set(key, value),
+        DeleteKey: async (key: string) => void roaming.delete(key),
       },
     },
   };

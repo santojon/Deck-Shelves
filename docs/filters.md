@@ -307,6 +307,7 @@ dynamic collections together or from one of the plugin's own game lists. Pick
 | `history_source` | Play history, newest launch first (the last 100) |
 | `session_queue_source` | The session queue in queue order, kept until Steam restarts |
 | `temporary_queue_source` | The temporary queue in queue order; a game leaves it when you launch it |
+| `recommended` | What the recommendation plugins suggest, highest score first, without the games you put off with **Not now** |
 
 Once a shelf, smart shelf, saved filter or profile uses one of them, every game
 menu gains a **Lists** submenu that toggles the game in **Pinned games**, the

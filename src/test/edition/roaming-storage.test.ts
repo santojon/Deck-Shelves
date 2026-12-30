@@ -51,6 +51,20 @@ describe("the roaming storage", () => {
     await expect(odd?.read("odd")).rejects.toThrow("not read");
   });
 
+  it("removes a key, so the core can clean the account's earlier copies", async () => {
+    const fake = fakeClient();
+    const roaming = over(fake.scope.SteamClient.RoamingStorage);
+    await roaming?.write("deck-shelves-sync", "{}");
+    await roaming?.remove?.("deck-shelves-sync");
+    expect(fake.roaming.has("deck-shelves-sync")).toBe(false);
+  });
+
+  it("leaves the removal out on a client whose storage has none", () => {
+    const roaming = over({ GetString: async () => "", SetString: async () => {} });
+    expect(roaming).toBeDefined();
+    expect(roaming?.remove).toBeUndefined();
+  });
+
   it("is absent on a client without that storage", () => {
     expect(over(undefined)).toBeUndefined();
     expect(over({ GetString: async () => "" })).toBeUndefined();
