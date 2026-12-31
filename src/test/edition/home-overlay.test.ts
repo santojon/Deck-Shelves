@@ -10,6 +10,7 @@ import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
 import { fakeLoader, quietLog } from "./fake-loader";
 import { BUTTONS, CLIENT_MENU_BUTTON, fakeNavigation, focusTarget, pad } from "./fake-navigation";
+import { fakeWaits } from "./own-timers";
 import { until } from "./until";
 
 const HOST = "#deck-shelves-home-overlay";
@@ -287,7 +288,7 @@ describe("where the focus goes when the overlay closes", () => {
   });
 
   it("is not asked of the Home while the overlay holds it", async () => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fakeWaits();
     const h = await shown();
     await h.field();
     h.focus.ask({ row: "first", appId: 10 });
@@ -297,7 +298,7 @@ describe("where the focus goes when the overlay closes", () => {
 });
 
 describe("the focus the core asks for while something else has the input", () => {
-  const waits = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  const waits = fakeWaits;
   const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
   it("waits while a side menu of the client's is open, and lands once it closes", async () => {
@@ -739,7 +740,7 @@ describe("an overlay the Home leaves under", () => {
     ["takes its Home out of the page", (home: FakeHome) => home.leave()],
     ["moves to another page", (home: FakeHome) => home.go("/library/app/10")],
   ])("lets the core remove its area as it hears of the close, when the client %s", async (_, away) => {
-    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    fakeWaits();
     const h = await shown();
     await h.field({ closed: () => h.handle.remove() });
     connected();

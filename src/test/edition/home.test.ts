@@ -8,6 +8,7 @@ import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
 import { fakeGuard } from "./fake-guard";
 import { fakeLoader, quietLog } from "./fake-loader";
+import { fakeWaits } from "./own-timers";
 
 const ROOT_ID = "deck-shelves-home-root";
 const content = () => createElement("div", { className: "deck-shelves-root" }, "shelves");
@@ -30,8 +31,6 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-// The plugin's own waits, and nothing of what React schedules for itself.
-const fakeWaits = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 interface Given {
@@ -327,6 +326,39 @@ describe("the area off the Home", () => {
     await b.home.frame();
     expect(drawnIn(b.home)).toBe("shelves");
     expect(b.mounts.count).toBe(2);
+  });
+
+  it("is let go at once when the system sleeps while the Home is away", async () => {
+    fakeWaits();
+    const power = fakeGuard();
+    const b = await drawnRows(power.guard);
+    const root = b.home.root() as HTMLElement;
+    b.home.leave();
+    await b.home.frame();
+    await wait(1_000);
+    expect(root.textContent).toBe("shelves");
+    await act(async () => power.sleep(true));
+    expect(root.textContent).toBe("");
+    power.sleep(false);
+    b.home.build();
+    await b.home.frame();
+    expect(drawnIn(b.home)).toBe("shelves");
+    expect(b.mounts.count).toBe(2);
+  });
+
+  it("is let go when a game starts within the moment the Home is away", async () => {
+    fakeWaits();
+    const games = fakeGuard();
+    const b = await drawnRows(games.guard);
+    const root = b.home.root() as HTMLElement;
+    b.home.leave();
+    await b.home.frame();
+    await wait(300);
+    expect(root.textContent).toBe("shelves");
+    await act(async () => games.run(true));
+    expect(root.textContent).toBe("");
+    await wait(300);
+    expect(root.textContent).toBe("");
   });
 
   it("is let go after a moment when the Home goes with a game open", async () => {
