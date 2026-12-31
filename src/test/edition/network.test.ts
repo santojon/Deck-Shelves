@@ -236,26 +236,33 @@ describe("the wishlist through the client's session", () => {
 });
 
 describe("the store country", () => {
+  const signedIn = (fields: object = {}) => ({
+    GetCurrentUser: () => ({ strSteamID: ACCOUNT, ...fields }),
+  });
+
   it("comes from the session's cookie first", async () => {
-    const scope = { document: { cookie: "a=1; steamCountry=BR%7Cabc; b=2" } };
-    const { port } = bound(() => undefined, {
-      scope,
-      state: { GetCurrentUser: () => ({ strSteamID: ACCOUNT, strCountryCode: "US" }) },
-    });
-    expect(await port.country?.()).toBe("br");
+    const scope = { document: { cookie: "a=1; steamCountry=DE%7Cabc; b=2" } };
+    const { port } = bound(() => undefined, { scope, state: signedIn({ strCountryCode: "NZ" }) });
+    expect(await port.country?.()).toBe("de");
   });
 
-  it("then from the signed-in user, then from the client's own", () => {
-    const user = (fields: object) => ({
-      GetCurrentUser: () => ({ strSteamID: ACCOUNT, ...fields }),
-    });
-    expect(countryOf({}, accountIn({}, user({ strCountryCode: "DE" })))).toBe("de");
-    expect(countryOf({}, accountIn({}, user({ strCountry: "fr" })))).toBe("fr");
+  it("is the account's as the client places it, whichever place answers", async () => {
+    expect(await countryOf({}, accountIn({}, signedIn({ strCountry: "fr" })))).toBe("fr");
     const own = { g_strCountryCode: "JP" };
-    expect(countryOf(own, accountIn(own, user({})))).toBe("jp");
+    expect(await countryOf(own, accountIn(own, signedIn()))).toBe("jp");
+    const connection = { SteamClient: { User: { GetIPCountry: async () => "NZ" } } };
+    expect(await countryOf(connection, accountIn(connection, signedIn()))).toBe("nz");
   });
 
-  it("is none for a value that is not two letters, or a read the client refuses", () => {
+  it("then comes from the signed-in account, without a cookie", async () => {
+    const scope = { document: { cookie: "a=1" } };
+    expect(await countryOf(scope, accountIn(scope, signedIn({ strCountryCode: "NZ" })))).toBe("nz");
+    expect(await countryOf(scope, accountIn(scope))).toBeUndefined();
+    const refusing = { ...accountIn({}), country: () => Promise.reject(new Error("no country")) };
+    expect(await countryOf(scope, refusing)).toBeUndefined();
+  });
+
+  it("is none for a value that is not two letters, or a read the client refuses", async () => {
     const refusing = {
       get document(): unknown {
         throw new Error("no cookies here");
@@ -266,10 +273,10 @@ describe("the store country", () => {
         throw new Error("not signed in");
       },
     };
-    expect(countryOf(refusing, accountIn({}, throwing))).toBeUndefined();
-    const long = { document: { cookie: "steamCountry=BRA" } };
-    expect(countryOf(long, accountIn(long))).toBeUndefined();
+    expect(await countryOf(refusing, accountIn({}, throwing))).toBeUndefined();
+    const long = { document: { cookie: "steamCountry=NZL" } };
+    expect(await countryOf(long, accountIn(long, signedIn()))).toBeUndefined();
     const digits = { g_strCountryCode: "12" };
-    expect(countryOf(digits, accountIn(digits))).toBeUndefined();
+    expect(await countryOf(digits, accountIn(digits, signedIn()))).toBeUndefined();
   });
 });
