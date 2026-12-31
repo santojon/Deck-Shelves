@@ -139,6 +139,32 @@ describe("the App menu port", () => {
     expect(hide?.props).not.toHaveProperty("preferredFocus");
   });
 
+  it("nests a shelf's submenus inside its own submenu, each level in the client's submenu", () => {
+    const { port, world } = portOver();
+    port.entries?.(() => [
+      {
+        id: "ds-shelf-root",
+        label: "Shelf",
+        children: [
+          { id: "ds-mgmt", label: "Management", children: [{ id: "ds-edit", label: "Edit" }] },
+          { id: "ds-display", label: "Display", children: [{ id: "ds-d-title", label: "Title" }] },
+        ],
+      },
+    ]);
+    const root = ownIn(mountMenu(world).list() as El[], "ds-shelf-root");
+    const groups = root?.props.children as El[];
+    expect(root?.type).toBe(MenuGroup);
+    expect(groups.map((group) => [group?.key, group?.type])).toEqual([
+      ["ds-mgmt", MenuGroup],
+      ["ds-display", MenuGroup],
+    ]);
+    const leaves = groups.map((group) => group?.props.children as El);
+    expect(leaves.map((leaf) => [leaf?.key, leaf?.type])).toEqual([
+      ["ds-edit", MenuItem],
+      ["ds-d-title", MenuItem],
+    ]);
+  });
+
   it("finds the class among the variables of the client's modules", () => {
     const { port, provider, world } = portOver({ where: "variables" });
     port.entries?.(provider);
