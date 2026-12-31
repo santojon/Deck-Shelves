@@ -1,4 +1,5 @@
-// A stand-in for the power guard that a test holds and lets go, polling on the test's timers.
+// A stand-in for the power guard that a test holds and lets go, by a game or the system's sleep,
+// polling on the test's timers.
 import type { PowerGuard } from "../../ports/power";
 
 interface Poll {
@@ -10,14 +11,19 @@ interface Poll {
 export function fakeGuard() {
   const told = new Set<() => void>();
   const polls = new Set<Poll>();
-  const state = { running: false };
+  const state = { running: false, asleep: false };
+  const clear = () => !state.running && !state.asleep;
   const arm = (p: Poll) => {
     clearInterval(p.timer);
-    p.timer = state.running ? undefined : setInterval(p.run, p.ms);
+    p.timer = clear() ? setInterval(p.run, p.ms) : undefined;
+  };
+  const tell = () => {
+    for (const p of polls) arm(p);
+    for (const listener of [...told]) listener();
   };
   const guard: PowerGuard = {
     gameRunning: () => state.running,
-    clear: () => !state.running,
+    clear,
     subscribe(listener) {
       told.add(listener);
       return () => told.delete(listener);
@@ -40,8 +46,12 @@ export function fakeGuard() {
     /** A game starts, or stops. */
     run(on: boolean) {
       state.running = on;
-      for (const p of polls) arm(p);
-      for (const listener of [...told]) listener();
+      tell();
+    },
+    /** The system goes to sleep, or wakes. */
+    sleep(on: boolean) {
+      state.asleep = on;
+      tell();
     },
   };
 }

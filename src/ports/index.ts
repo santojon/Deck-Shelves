@@ -159,6 +159,7 @@ export function bindings(
       codes,
       scope,
       gameRunning: guard.gameRunning,
+      guard,
       step,
       storage: deviceStorage(),
     },

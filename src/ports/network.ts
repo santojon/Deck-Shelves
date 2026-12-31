@@ -1,6 +1,6 @@
 // The core's requests to the store go through the backend's `request`, which checks the hosts, the
 // time-out and the TLS itself; the wishlist through the store's record of the client's session,
-// else the backend's own reading; the store country from what the client already holds.
+// else the backend's own reading; the store country from the session's cookie, else the account.
 import {
   BackendError,
   type BackendPort,
@@ -81,14 +81,17 @@ const twoLetters = (value: unknown): string | undefined => {
   return text !== undefined && COUNTRY.test(text) ? text.toLowerCase() : undefined;
 };
 
-/** The store country: the session's cookie, then the signed-in user, then the client's own. */
-export function countryOf(scope: unknown, account: AccountStore): string | undefined {
+const cookieCountry = (scope: unknown) => {
   const cookie = textOf(tried(() => memberOf(memberOf(scope, "document"), "cookie")));
-  return (
-    twoLetters(cookie?.match(COOKIE_COUNTRY)?.[1]) ??
-    twoLetters(account.user()?.countryCode) ??
-    twoLetters(account.clientCountryCode())
-  );
+  return twoLetters(cookie?.match(COOKIE_COUNTRY)?.[1]);
+};
+
+/** The store country: the session's cookie, then the signed-in account's. */
+export async function countryOf(
+  scope: unknown,
+  account: AccountStore,
+): Promise<string | undefined> {
+  return cookieCountry(scope) ?? twoLetters(await account.country().catch(() => undefined));
 }
 
 export interface NetworkReach {
@@ -97,7 +100,7 @@ export interface NetworkReach {
   readonly account: () => string | undefined;
   /** The client's global object: its fetch carries the session's cookies, its document the country's. */
   readonly scope: unknown;
-  /** The signed-in user and the client's own country. */
+  /** The signed-in account and its country. */
   readonly clientAccount: AccountStore;
   readonly log?: Logger;
 }
@@ -122,6 +125,6 @@ export function networkPort(reach: NetworkReach): NetworkPort {
       reach.log?.info("the wishlist is read by the backend", { reason: own.reason });
       return backendWishlist(reach);
     },
-    country: async () => countryOf(reach.scope, reach.clientAccount),
+    country: () => countryOf(reach.scope, reach.clientAccount),
   };
 }

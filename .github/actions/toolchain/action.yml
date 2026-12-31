@@ -23,7 +23,7 @@ runs:
     # Fixed versions, moved by hand like the lockfile: the same lint and tests on every run.
     - name: Install Python tools
       shell: bash
-      run: python3 -m pip install ruff==0.15.16 pytest==9.0.2
+      run: python3 -m pip install ruff==0.17.8 pytest==9.0.2
 
     # The update tests run the 3.4.2 backend as its tag holds it; a full clone has the tag already.
     - name: Fetch the 3.4.2 tag

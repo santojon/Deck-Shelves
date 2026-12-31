@@ -6,6 +6,7 @@ import type { MainWindow } from "@open-gaming-tools/steam";
 import type { Client } from "../../client/client";
 import { listeners } from "../../client/notices";
 import { atHome, menuOpen, pageOf } from "../../client/windows";
+import type { PowerGuard } from "../power";
 import { guarded } from "../shape";
 import { type CardLook, cardAppearance } from "./appearance";
 import { drawer } from "./area";
@@ -33,6 +34,9 @@ export interface HomeSources {
   readonly scope: unknown;
   /** Whether a game runs now. */
   readonly gameRunning: () => boolean;
+  /** Whether the edition may keep working now, and its changes: an area the Home left stays
+   *  drawn while it may. */
+  readonly guard?: Pick<PowerGuard, "clear" | "subscribe">;
   /** Tells a step of the start: the area's first place in a mount, or a Home without one. */
   readonly step?: (name: string) => void;
   /** Where the client's card measures stay from one start to the next. */
@@ -89,7 +93,9 @@ interface Area {
 }
 
 const ROOT_ID = "deck-shelves-home-root";
-// The client takes a few frames to build its Home again; the area's cards stay for that long.
+// The client takes a few frames to build its Home again; what the area puts above and over it
+// stays for that long. The area's rows stay drawn while no game is open and the system is awake,
+// so a Home the user comes back to shows them as they were, without drawing them anew.
 const KEPT_MS = 600;
 // A client that is still starting has no window yet: it is looked for again for about a minute,
 // each wait twice the one before.
@@ -271,7 +277,7 @@ function lost(a: Area): void {
   a.port.marks.off();
   a.port.blocks.release(a.root);
   a.kept = setTimeout(() => {
-    a.draws.into(undefined);
+    if (!a.port.from.guard?.clear()) a.draws.into(undefined);
     a.port.top?.leave();
     a.port.above?.leave();
   }, KEPT_MS);
@@ -481,6 +487,10 @@ export function homePort(from: HomeSources, log: Logger) {
   const again = () => {
     if (area) check(area);
   };
+  // A game starts, or the system goes to sleep, while the area is off the Home: it is let go.
+  const held = from.guard?.subscribe(() => {
+    if (area && !area.placed && !from.guard?.clear()) area.draws.into(undefined);
+  });
 
   const port: HomePort = {
     mount(content, failed) {
@@ -555,6 +565,7 @@ export function homePort(from: HomeSources, log: Logger) {
     /** Hears the Home built again, as the port's own subscription does. */
     rebuilt: (listener: () => void) => rebuilt.add(listener),
     stop() {
+      held?.();
       overlays.stop();
       focus.stop();
       cards.stop();

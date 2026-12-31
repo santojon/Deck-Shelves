@@ -43,7 +43,9 @@ export function clientCard(page: Document, box: Box): HTMLElement {
 }
 
 export function fakeHome(options: { label?: string; path?: string } = {}) {
-  const frame = document.body.appendChild(document.createElement("iframe"));
+  // A frame with no size of its own is 300 by 150: the client's window gets the test page's size.
+  const frame = Object.assign(document.createElement("iframe"), { width: "1024", height: "768" });
+  document.body.append(frame);
   const view = frame.contentWindow as Window;
   const page = view.document;
   const make = (tag: string, ...children: Node[]) => {

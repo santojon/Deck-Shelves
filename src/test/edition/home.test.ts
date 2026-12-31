@@ -1,12 +1,14 @@
 // @vitest-environment jsdom
-import { act, createElement } from "react";
+import { act, createElement, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { homePort } from "../../ports/home";
 import { bindDom, type ClientDom } from "./client-dom";
 import { fakeClient } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, readOf, sized, TEXTS } from "./fake-home";
+import { fakeGuard } from "./fake-guard";
 import { fakeLoader, quietLog } from "./fake-loader";
+import { fakeWaits } from "./own-timers";
 
 const ROOT_ID = "deck-shelves-home-root";
 const content = () => createElement("div", { className: "deck-shelves-root" }, "shelves");
@@ -29,8 +31,6 @@ afterEach(async () => {
   document.body.replaceChildren();
 });
 
-// The plugin's own waits, and nothing of what React schedules for itself.
-const fakeWaits = () => vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
 const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
 
 interface Given {
@@ -43,6 +43,8 @@ interface Given {
   scope?: Record<string, unknown>;
   /** Hears the start's steps. */
   step?: (name: string) => void;
+  /** Whether the edition may keep working; none when left out. */
+  guard?: ReturnType<typeof fakeGuard>["guard"];
 }
 
 function bound(given: Given = {}) {
@@ -56,7 +58,17 @@ function bound(given: Given = {}) {
   };
   bindDom(given.dom);
   const routerHook = "routerHook" in given ? given.routerHook : loader.loader.routerHook;
-  const made = homePort({ ...readOf(scope), routerHook, library: {}, codes: () => undefined, step: given.step }, quietLog);
+  const made = homePort(
+    {
+      ...readOf(scope),
+      routerHook,
+      library: {},
+      codes: () => undefined,
+      step: given.step,
+      guard: given.guard,
+    },
+    quietLog,
+  );
   stops.push(() => act(async () => made.stop()));
   return { ...made, home, loader, scope };
 }
@@ -255,6 +267,121 @@ describe("the Home the client builds again", () => {
     await b.home.frame();
     await wait(600);
     expect(b.home.root()?.firstElementChild).toBe(card);
+  });
+});
+
+describe("the area off the Home", () => {
+  // The rows the core draws, counted each time React mounts them.
+  function counted() {
+    const mounts = { count: 0 };
+    function Rows() {
+      useEffect(() => {
+        mounts.count += 1;
+      }, []);
+      return createElement("div", { className: "deck-shelves-root" }, "shelves");
+    }
+    return { mounts, content: () => createElement(Rows) };
+  }
+
+  async function drawnRows(guard: ReturnType<typeof fakeGuard>["guard"]) {
+    const rows = counted();
+    const b = bound({ guard });
+    const handle = b.port.mount(rows.content, vi.fn());
+    const tree = await loaderTree(b.loader.components);
+    stops.push(tree.leave);
+    await act(async () => handle.ready());
+    return { ...b, mounts: rows.mounts };
+  }
+
+  it("stays drawn while no game is open, and comes back to a new Home as it was", async () => {
+    fakeWaits();
+    const b = await drawnRows(fakeGuard().guard);
+    const rows = b.home.root()?.firstElementChild;
+    b.home.go("/library");
+    b.home.leave();
+    await b.home.frame();
+    await wait(10_000);
+    expect(rows?.textContent).toBe("shelves");
+    b.home.build();
+    b.home.go("/library/home");
+    await b.home.frame();
+    expect(b.home.root()?.previousElementSibling).toBe(b.home.recents);
+    expect(b.home.root()?.firstElementChild).toBe(rows);
+    expect(b.mounts.count).toBe(1);
+  });
+
+  it("is let go when a game starts while the Home is away", async () => {
+    fakeWaits();
+    const games = fakeGuard();
+    const b = await drawnRows(games.guard);
+    const root = b.home.root() as HTMLElement;
+    b.home.leave();
+    await b.home.frame();
+    await wait(1_000);
+    expect(root.textContent).toBe("shelves");
+    await act(async () => games.run(true));
+    expect(root.textContent).toBe("");
+    games.run(false);
+    b.home.build();
+    await b.home.frame();
+    expect(drawnIn(b.home)).toBe("shelves");
+    expect(b.mounts.count).toBe(2);
+  });
+
+  it("is let go at once when the system sleeps while the Home is away", async () => {
+    fakeWaits();
+    const power = fakeGuard();
+    const b = await drawnRows(power.guard);
+    const root = b.home.root() as HTMLElement;
+    b.home.leave();
+    await b.home.frame();
+    await wait(1_000);
+    expect(root.textContent).toBe("shelves");
+    await act(async () => power.sleep(true));
+    expect(root.textContent).toBe("");
+    power.sleep(false);
+    b.home.build();
+    await b.home.frame();
+    expect(drawnIn(b.home)).toBe("shelves");
+    expect(b.mounts.count).toBe(2);
+  });
+
+  it("is let go when a game starts within the moment the Home is away", async () => {
+    fakeWaits();
+    const games = fakeGuard();
+    const b = await drawnRows(games.guard);
+    const root = b.home.root() as HTMLElement;
+    b.home.leave();
+    await b.home.frame();
+    await wait(300);
+    expect(root.textContent).toBe("shelves");
+    await act(async () => games.run(true));
+    expect(root.textContent).toBe("");
+    await wait(300);
+    expect(root.textContent).toBe("");
+  });
+
+  it("is let go after a moment when the Home goes with a game open", async () => {
+    fakeWaits();
+    const games = fakeGuard();
+    const b = await drawnRows(games.guard);
+    const root = b.home.root() as HTMLElement;
+    games.run(true);
+    b.home.leave();
+    await b.home.frame();
+    await wait(599);
+    expect(root.textContent).toBe("shelves");
+    await wait(1);
+    expect(root.textContent).toBe("");
+  });
+
+  it("stays drawn when a game starts with the area on the Home", async () => {
+    fakeWaits();
+    const games = fakeGuard();
+    const b = await drawnRows(games.guard);
+    await act(async () => games.run(true));
+    expect(drawnIn(b.home)).toBe("shelves");
+    expect(b.mounts.count).toBe(1);
   });
 });
 
