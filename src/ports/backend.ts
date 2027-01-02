@@ -6,6 +6,7 @@ import {
   type Logger,
 } from "@deck-shelves/core";
 import type { Loader } from "./loader";
+import { memberOf } from "./shape";
 
 // Past the longest wait the core gives a call itself, so only a call nobody else times ends here.
 export const CEILING_MS = 60_000;
@@ -31,6 +32,19 @@ export function backendPort(call: Loader["call"]): BackendPort {
   };
   // No `on`: the loader's backend sends this plugin no event.
   return { call: (method, args) => within(CEILING_MS, call(method, args).catch(failing)) };
+}
+
+/** The backend's calls, with `forget` told once it erased the plugin's data: the cards' measures
+ *  kept in the renderer's storage go too. */
+export function erasing(port: BackendPort, forget: () => void): BackendPort {
+  return {
+    ...port,
+    async call(method, args) {
+      const answer = await port.call(method, args);
+      if (method === "erase_all_data" && memberOf(answer, "ok") === true) forget();
+      return answer;
+    },
+  };
 }
 
 /** The core in the bundle, and the one the backend said it runs: `null` when it could not say. */

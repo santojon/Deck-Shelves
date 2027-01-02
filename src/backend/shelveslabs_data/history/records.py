@@ -5,7 +5,7 @@ from typing import Any
 
 from ..answers import Refused
 from ..text import compact
-from .periods import is_period, level_of
+from .periods import Range, is_period, level_of, period_range
 
 Record = dict[str, Any]
 EMPTY: dict[str, list[Any]] = {"records": [], "coverage": [], "tombstones": []}
@@ -111,6 +111,13 @@ def holds(consolidated: Record, record: Record) -> bool:
         return False
     folded = consolidated.get("folded")
     return folded is None or unit_in(consolidated["period"], record["period"]) in folded
+
+
+def counted_in(record: Record) -> list[Range]:
+    """The days a record counts: of a consolidated one, those of the days or months it names."""
+    folded = record.get("folded")
+    named = bool(folded) and isinstance(folded, list) and all(is_period(unit) for unit in folded)
+    return [period_range(unit) for unit in (folded if named else [record["period"]])]
 
 
 def unheld(records: list[Record]) -> list[Record]:

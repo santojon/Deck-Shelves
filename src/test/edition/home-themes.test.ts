@@ -56,6 +56,11 @@ function read(css: string[] = [], variables: Record<string, string> = {}, librar
   return marksOf(root);
 }
 
+/** A library that knows one table of the client's classes. */
+const tableOf = (table: Record<string, string>) => ({
+  findClassModule: (has: (t: unknown) => boolean) => (has(table) ? table : undefined),
+});
+
 const settle = () => new Promise((done) => setTimeout(done, 0));
 
 describe("the marks of the themes that style the Home", () => {
@@ -96,6 +101,52 @@ describe("the marks of the themes that style the Home", () => {
       "data-ds-theme-tilt-method": method,
       "data-ds-theme-tilt-direction": direction,
     });
+  });
+
+  it("tell a theme that takes the fade off the large art behind the recents row", () => {
+    const mark = { "data-ds-theme-no-hero-gradient": "true" };
+    const box = ".gamepadhomerecentgames_RecentGamesBackgroundContainer_3x";
+    expect(read([`${box} { mask-image: none !important; }`])).toEqual(mark);
+    expect(read([`${box} { -webkit-mask-image: none; }`])).toEqual(mark);
+    expect(read([`${box} { mask-image: linear-gradient(#000, transparent); }`])).toEqual({});
+    // The art lit up, its fade kept.
+    const lit = `${box} { filter: brightness(100%); mask-image: linear-gradient(#000, transparent); }`;
+    expect(read([lit])).toEqual({});
+
+    // By the name the running client gives the box.
+    const library = tableOf({
+      RecentGamesBackgroundContainer: "h4r",
+      RecentGamesBackgroundImages: "h5i",
+    });
+    expect(read([".h5i { mask-image: none; }"], {}, library)).toEqual(mark);
+    expect(read([".h5i { mask-image: none; }"])).toEqual({});
+  });
+
+  it("tell a theme that draws the recents row or its large art as tall as the window", () => {
+    const mark = { "data-ds-theme-hero-fullscreen": "true" };
+    const row = ".gamepadhomerecentgames_RecentGamesInnerContainer_3x";
+    expect(read([`${row} { height: 100vh !important; }`])).toEqual(mark);
+    expect(read([".gamepadhomerecentgames_RecentGamesBackgroundImages_4y { height: 100vh; }"])).toEqual(mark);
+    expect(read([`${row} { height: 50vh; }`])).toEqual({});
+    expect(read([`${row} { min-height: 100vh; max-height: 100vh; }`])).toEqual({});
+
+    const library = tableOf({
+      RecentGamesInnerContainer: "r3c",
+      RecentGamesBackgroundContainer: "h4r",
+      RecentGamesBackgroundImages: "h5i",
+    });
+    expect(read([".r3c { height: 100vh; }"], {}, library)).toEqual(mark);
+    expect(read([".r3c { height: 100vh; }"])).toEqual({});
+  });
+
+  it("tell a theme that hides the names over the recents' cards", () => {
+    const mark = { "data-ds-theme-no-home-text": "true" };
+    const label = ".basicgamecarousel_CarouselGameLabel_2z";
+    expect(read([`${label} { visibility: hidden !important; }`])).toEqual(mark);
+    expect(read([`${label} { color: red; }`])).toEqual({});
+    expect(read([`${label} { backface-visibility: hidden; }`])).toEqual({});
+    client.row = { CarouselGameLabel: "l4b" };
+    expect(read([".l4b { visibility: hidden; }"])).toEqual(mark);
   });
 
   it("tell a theme that grays the games that are not installed", () => {

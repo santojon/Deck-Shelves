@@ -177,12 +177,18 @@ build. While any flag is active the plugin runs over the real client and the
 real library but never writes: settings, history, alerts, backups and the
 plugin's records stay in memory, the client's cloud storage and idle times
 are left alone, and every backend method that changes something is refused.
+So is every change to your Steam collections, which the plugin still lists,
+and the quick action of a card resumes or pauses no download. Playing a game
+from a card, or what you do on the client's own screens, still counts.
 The plugin's log still gets its lines. Send a normal build afterwards,
 otherwise the fixture stays on screen and looks like lost shelves.
 
 A build with any flag also leaves `__DECK_SHELVES_QA__` on the client's global
 object, for a tool that measures it: `measures()` answers the core's own
-timings and counts, the ones the Diagnostics page shows.
+timings and counts, the ones the Diagnostics page shows, and `streams()` how many
+sources the widgets hold open now, with the widgets they are of. At most four
+take turns; the clock and the countdown, which only tell the time, are beside
+them.
 
 Under `DS_QA_LIBRARY_ACCESS`, `libraryAccess()` there answers what the plugin
 read off the loader's UI library since it loaded: the mode, the totals
@@ -216,6 +222,7 @@ plugins read it as before.
 | `DS_QA_SAVED_FILTERS_FIXTURE` | Saved filters, so the Saved Filters section shows |
 | `DS_QA_STRESS_FIXTURE` | 30 regular and 17 smart shelves at the 50-card limit, with varied sources and sorts |
 | `DS_QA_LONG_ROW` | One more shelf, "Long row", with as many invented games as the number given, from 10 to 5,000, or 50 with any other value. Each is a copy of one of the library's games under another id and name, so its card draws that game's art; the copies also count for the filters of the other shelves, so add `DS_QA_FRESH_INSTALL` to have the row alone on the Home |
+| `DS_QA_WIDGETS` | A Home with one shelf of installed games and the widgets of the sets named, with commas between them: `types` (one of each of the plugin's own, and the numbers beside the shelf's title), `sizes` (one at each size), `stacks`, `squares` (each type at 2x2), `large-text` (three types at each low size, in a larger letter), `decoration` (one with text and a space at each size) and `mixed` (widgets, a decoration and a stack between the shelf's games). `none` is the same Home without widgets, to measure a set against. Your shelves and widgets come back with a normal build. Add `DS_QA_SAMPLE_YEAR` for the widgets that read the history. A name that is none of these stops the plugin's start |
 | `DS_QA_ALERTS_FIXTURE` | Alerts in every state on sample shelves and filters, checked against the real library |
 | `DS_QA_SAMPLE_YEAR` | An invented year of history, for Statistics |
 | `DS_QA_REWIND_DAY` | The invented year and the clock moved to a day: this year's Rewind release day, or the `YYYY-MM-DD` given |

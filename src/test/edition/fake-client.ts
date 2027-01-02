@@ -143,6 +143,7 @@ export function fakeClient(options: FakeClientOptions = {}) {
       Downloads: {
         ResumeAppUpdate: records("ResumeAppUpdate"),
         EnableAllDownloads: records("EnableAllDownloads"),
+        RegisterForDownloadItems: register("downloads"),
       },
       GameSessions: { RegisterForAppLifetimeNotifications: register("lifetime") },
       Screenshots: {

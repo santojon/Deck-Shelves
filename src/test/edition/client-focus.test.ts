@@ -290,4 +290,42 @@ describe("the client's stop above an element", () => {
     expect(stopAbove(c.card, () => false)).toBeUndefined();
     expect(stopAbove(element(), () => true)).toBeUndefined();
   });
+
+  // The client provides a column's node around its element, and orders it only when asked to.
+  function unordered(layout: number, sort = (children: unknown[]) => void children.reverse()) {
+    const c = column();
+    const box = element();
+    const children = [nodeOf(c.card), { m_element: c.header }];
+    const node = {
+      m_element: box,
+      m_rgChildren: children,
+      BTakeFocus: () => true,
+      GetLayout: () => layout,
+      EnsureChildrenSorted: () => sort(children),
+    };
+    const type = { $$typeof: Symbol.for("react.context") };
+    const provider = { type, memoizedProps: { value: node }, return: null };
+    Reflect.set(box, "__reactFiber$a1", { stateNode: box, return: provider });
+    Object.assign(children[0] as object, { m_Parent: node });
+    return { ...c, children };
+  }
+
+  it("is read in the page's order, which the client is asked for first", () => {
+    const c = unordered(1);
+    expect(stopAbove(c.card, () => true)).toBe(c.header);
+  });
+
+  it("is read as the children lie when the client's ordering throws", () => {
+    const c = unordered(1, () => {
+      throw new Error("not now");
+    });
+    expect(stopAbove(c.card, () => true)).toBeUndefined();
+  });
+
+  it("asks for no order of what lies side by side", () => {
+    const c = unordered(2);
+    const before = [...c.children];
+    expect(stopAbove(c.card, () => true)).toBeUndefined();
+    expect(c.children).toEqual(before);
+  });
 });

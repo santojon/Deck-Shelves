@@ -79,6 +79,19 @@ function navigated(h: ReturnType<typeof home>): void {
   holding(document.body, [nodeFor(h.field), content]);
 }
 
+// The row's first place holding a widget over the card, both stops unless told otherwise.
+function stacked(h: ReturnType<typeof home>, known = true): HTMLElement {
+  const row = h.card.parentElement as HTMLElement;
+  const cell = element(row, 420, 160);
+  cell.className = "ds-widget-cell";
+  const over = element(cell, 420, 76, ["data-ds-card"]);
+  cell.append(h.card);
+  if (known) h.navigation.node(over);
+  return over;
+}
+
+const drawsNothing = (h: ReturnType<typeof home>) => sized(h.block, { width: 800, height: 0 });
+
 describe("the way to the block at the top of the Home", () => {
   it("goes down from the header's field to the block, and back up", () => {
     const h = home();
@@ -150,6 +163,32 @@ describe("the way to the block at the top of the Home", () => {
     const up = h.press(h.card, BUTTONS.DIR_UP);
     expect(up.defaultPrevented).toBe(false);
     expect(h.navigation.taken).toEqual([]);
+  });
+
+  it("leaves up in a stack to the widget over it, whether the block shows or not", () => {
+    const h = home({ recents: false });
+    stacked(h);
+    navigated(h);
+    const under = h.press(h.card, BUTTONS.DIR_UP);
+    drawsNothing(h);
+    const alone = h.press(h.card, BUTTONS.DIR_UP);
+    expect([under.defaultPrevented, alone.defaultPrevented]).toEqual([false, false]);
+    expect(h.navigation.taken).toEqual([]);
+  });
+
+  it("goes up from the top of a stack to the block, and down from it as from any card", () => {
+    const h = home({ recents: false });
+    const over = stacked(h);
+    h.press(over, BUTTONS.DIR_UP);
+    h.press(h.button, BUTTONS.DIR_DOWN);
+    expect(h.navigation.taken).toEqual([h.button, over]);
+  });
+
+  it("goes up past what the focus does not stop at in a stack", () => {
+    const h = home({ recents: false });
+    stacked(h, false);
+    h.press(h.card, BUTTONS.DIR_UP);
+    expect(h.navigation.taken).toEqual([h.button]);
   });
 
   it("does nothing while the block draws nothing, the Home is not free or it stopped", () => {

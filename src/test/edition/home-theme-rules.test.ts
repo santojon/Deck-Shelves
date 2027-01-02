@@ -38,6 +38,7 @@ const SHELVES = [
     enabled: true,
     source: { type: "tab", tab: "all" },
     sort: "alphabetical",
+    heroEnabled: true,
   },
 ];
 
@@ -143,7 +144,22 @@ const THEMES: readonly (readonly [string, string, readonly Record<string, string
       tilt("3d", "opposites"),
     ],
   ],
-  ["the client's large-art layout", "data-ds-theme-big-art", [{ "data-ds-theme-big-art": "true" }]],
+  ["the client's large-art layout", 'data-ds-theme-big-art="true"] ', [{ "data-ds-theme-big-art": "true" }]],
+  [
+    "the large art without its fade",
+    "data-ds-theme-no-hero-gradient",
+    [{ "data-ds-theme-no-hero-gradient": "true" }],
+  ],
+  [
+    "the recents row as tall as the window",
+    "data-ds-theme-hero-fullscreen",
+    [{ "data-ds-theme-hero-fullscreen": "true" }],
+  ],
+  [
+    "the names over the recents' cards hidden",
+    "data-ds-theme-no-home-text",
+    [{ "data-ds-theme-no-home-text": "true" }],
+  ],
   [
     "the games that are not installed in grey",
     "data-ds-theme-gray-uninstalled",
@@ -162,7 +178,7 @@ const LIBRARY = { focusRingClasses: { FocusRing: FOCUS_RING } };
 /** The plugin's Home with every part a rule reaches: a card with the focus, a card without art and
  *  the client's focus ring in the page. */
 async function everyPart() {
-  const plugin = await started({}, LIBRARY);
+  const plugin = await started({ forceThemeCss: true }, LIBRARY);
   await artless(20);
   home.root()?.querySelector('[data-appid="30"]')?.classList.add("sh-focus");
   home.page.body.append(Object.assign(home.page.createElement("div"), { className: FOCUS_RING }));
@@ -185,6 +201,13 @@ function unmark(marks: Record<string, string>) {
 }
 
 const finds = (selector: string) => home.page.querySelectorAll(selector).length > 0;
+
+const rowOf = (id: string) => home.page.querySelector(`[data-shelfid="${id}"]`) as Element;
+const partOf = (id: string, part: string) =>
+  rowOf(id).querySelector(`[data-ds-part="${part}"]`) as Element;
+const rise = (id: string) => styleOf(partOf(id, "hero"), "--ds-hero-rise");
+const masked = (id: string) => styleOf(partOf(id, "hero"), "mask-image");
+const styleOf = (el: Element, property: string) => getComputedStyle(el).getPropertyValue(property);
 
 describe("the plugin's rules for the themes that style the Home", () => {
   it("go in the Home's page once, stay while the Home is built again, and leave with the plugin", async () => {
@@ -274,6 +297,96 @@ describe("the plugin's rules for the themes that style the Home", () => {
     expect(box?.style.getPropertyValue("flex-direction")).toBe("column");
     expect(box?.style.getPropertyValue("justify-content")).toBe("flex-end");
     expect(box?.style.getPropertyValue("padding-top")).toBe("0px");
+    await stop();
+  });
+
+  it("without the large art's fade keep each shelf's art out of the one above", async () => {
+    const { stop } = await started();
+    expect([rise("first"), rise("second")]).toEqual(["56px", "170px"]);
+    expect([masked("first"), masked("second")]).not.toContain("none");
+
+    mark({ "data-ds-theme-no-hero-gradient": "true" });
+    expect([rise("first"), rise("second")]).toEqual(["56px", "12px"]);
+    expect([masked("first"), masked("second")]).toEqual(["none", "none"]);
+    await stop();
+  });
+
+  it("without it leave the one art behind the whole Home whole to its foot", async () => {
+    const { stop } = await started({ globalSingleHero: true });
+    const art = home.page.querySelector('[data-ds-part="single-hero"]') as Element;
+    expect(styleOf(art, "mask-image")).not.toBe("none");
+    mark({ "data-ds-theme-no-hero-gradient": "true" });
+    expect(styleOf(art, "mask-image")).toBe("none");
+    await stop();
+  });
+
+  it("in the client's large-art layout start the next row, and its art, where the large art ends", async () => {
+    const { stop } = await started();
+    mark({ "data-ds-theme-big-art": "true" });
+    const size = (el: Element, property: string) => Number.parseFloat(styleOf(el, property));
+    const row = rowOf("first");
+    const art = partOf("first", "hero");
+    const foot = size(row, "height") + size(row, "border-bottom-width");
+    expect(size(art, "top") + size(art, "height")).toBe(foot);
+    expect(rise("second")).toBe("12px");
+    expect(styleOf(rowOf("second"), "--ds-hero-top-mask")).toBe("linear-gradient(#000, #000)");
+    await stop();
+  });
+
+  const FULLSCREEN = { "data-ds-theme-hero-fullscreen": "true" };
+
+  it("with the recents row as tall as the window put the plugin's from the window's top to its foot", async () => {
+    const { stop } = await started();
+    mark(FULLSCREEN);
+    const tall = `${home.page.defaultView?.innerHeight}px`;
+    expect(styleOf(rowOf("first"), "height")).toBe(tall);
+    expect(styleOf(rowOf("first"), "padding-top")).toBe("0px");
+    expect(styleOf(rowOf("first"), "margin-top")).toBe("-56px");
+    expect(styleOf(partOf("first", "hero"), "height")).toBe(tall);
+    expect(styleOf(partOf("first", "hero"), "top")).toBe("0px");
+    expect(rise("second")).toBe("12px");
+    // Not forced, the rows keep their gap and the art its fade.
+    expect(styleOf(rowOf("first"), "margin-bottom")).toBe("12px");
+    expect(masked("first")).not.toBe("none");
+    await stop();
+  });
+
+  it("with it and the themes forced leave no gap under a row, nor a fade on its art", async () => {
+    const { stop } = await started({ forceThemeCss: true });
+    mark(FULLSCREEN);
+    expect(styleOf(rowOf("first"), "margin-bottom")).toBe("0px");
+    expect(rise("second")).toBe("0px");
+    expect(masked("first")).toBe("none");
+    expect(masked("second")).not.toBe("none");
+    await stop();
+  });
+
+  it("with it in the client's large-art layout keep that layout's measures", async () => {
+    const { stop } = await started();
+    const sizes = () =>
+      [rowOf("first"), partOf("first", "hero")].flatMap((el) =>
+        ["height", "top", "margin-top"].map((property) => styleOf(el, property)),
+      );
+    const large = { "data-ds-theme-big-art": "true" };
+    mark(large);
+    const alone = sizes();
+    mark(FULLSCREEN);
+    expect(sizes()).toEqual(alone);
+    unmark(large);
+    expect(sizes()).not.toEqual(alone);
+    await stop();
+  });
+
+  it("with no names on the recents row hide the plugin's there, and no other's", async () => {
+    const hidden = (id: string) => ["card-label", "hero-label"].map((part) => {
+      const label = rowOf(id).querySelector(`[data-ds-part="${part}"]`);
+      return label ? styleOf(label, "visibility") : undefined;
+    });
+    const { stop } = await started();
+    expect(hidden("first")).not.toContain("hidden");
+    mark({ "data-ds-theme-no-home-text": "true" });
+    expect(hidden("first")).toEqual(["hidden", "hidden"]);
+    expect(hidden("second")).not.toContain("hidden");
     await stop();
   });
 

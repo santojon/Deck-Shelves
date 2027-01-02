@@ -3,7 +3,7 @@
 // now) and the page's variables, with the client's colours beside.
 import type { Logger } from "@deck-shelves/core";
 import { guarded, memberOf } from "../shape";
-import { clientClass, named } from "./classes";
+import { classTable, clientClass, named } from "./classes";
 import { paint, unpaint } from "./colors";
 import { themeSheet } from "./theme-rules";
 
@@ -15,6 +15,12 @@ interface ClassNames {
   readonly textBox: readonly string[];
   /** The client's dialog button, which every theme that restyles the client names. */
   readonly button: string | undefined;
+  /** The boxes of the large art behind the client's recents row. */
+  readonly heroArt: readonly string[];
+  /** The box of the client's recents row, its large art included. */
+  readonly recents: readonly string[];
+  /** The name over a card of the client's rows. */
+  readonly gameLabel: readonly string[];
 }
 
 /** What a theme is told apart by. */
@@ -29,6 +35,9 @@ interface Seen {
 
 const SHEETS = "style.css-loader-style";
 
+// The members of the client's module for the large art behind its recents row.
+const HERO_ART = ["RecentGamesBackgroundContainer", "RecentGamesBackgroundImages"] as const;
+
 // A theme's source names a class as its module and member; the sheet in the page has that name, or
 // the one the running client gives the class.
 function classNames(page: Document, library: unknown): ClassNames {
@@ -39,6 +48,23 @@ function classNames(page: Document, library: unknown): ClassNames {
   return {
     textBox: both("basicgamecarousel_TextBoxCarouselContents", "TextBoxCarouselContents"),
     button: named(memberOf(library, "gamepadDialogClasses"), "Button"),
+    ...recentsNames(library),
+    gameLabel: both("basicgamecarousel_CarouselGameLabel", "CarouselGameLabel"),
+  };
+}
+
+// The written name of the art covers each of its boxes; the module's table gives the names the
+// running client uses.
+function recentsNames(library: unknown): Pick<ClassNames, "heroArt" | "recents"> {
+  const table = classTable(library, ...HERO_ART);
+  const now = (...members: readonly string[]) =>
+    members.flatMap((member) => named(table, member) ?? []);
+  return {
+    heroArt: ["gamepadhomerecentgames_RecentGamesBackground", ...now(...HERO_ART)],
+    recents: [
+      "gamepadhomerecentgames_RecentGamesInnerContainer",
+      ...now("RecentGamesInnerContainer"),
+    ],
   };
 }
 
@@ -57,9 +83,9 @@ const on = (yes: boolean) => (yes ? "true" : undefined);
 const one = (yes: boolean) => (yes ? "1" : undefined);
 const escaped = (text: string) => text.replace(/[-/\\^$*+?.()|[\]{}]/g, "\\$&");
 
-// Whether a rule on one of the names sets what `sets` matches.
+// Whether a rule on one of the names sets what `sets` matches, from the property's first letter.
 const styles = (sheets: string, names: readonly string[], sets: string) =>
-  names.some((name) => new RegExp(`${escaped(name)}[\\w-]*[^}]*${sets}`, "i").test(sheets));
+  names.some((name) => new RegExp(`${escaped(name)}[\\w-]*[^}]*(?<![\\w-])${sets}`, "i").test(sheets));
 
 // The client's own layout with one large piece of art.
 const largeArt = ({ page }: Seen): Marks => ({
@@ -78,6 +104,25 @@ function tilted({ sheets }: Seen): Marks {
     "data-ds-theme-tilt-direction": against.test(sheets) ? "opposites" : "one-way",
   };
 }
+
+// The large art behind the recents row without its fade. A theme can light the art up and keep the
+// fade, so its brightness tells nothing.
+const noHeroGradient = ({ sheets, names }: Seen): Marks => ({
+  "data-ds-theme-no-hero-gradient": on(
+    styles(sheets, names.heroArt, "(?:-webkit-)?mask-image\\s*:\\s*none"),
+  ),
+});
+
+// The recents row, or the large art behind it, as tall as the window.
+const heroFullscreen = ({ sheets, names }: Seen): Marks => ({
+  "data-ds-theme-hero-fullscreen": on(
+    styles(sheets, [...names.recents, ...names.heroArt], "height\\s*:\\s*100vh"),
+  ),
+});
+
+const noHomeText = ({ sheets, names }: Seen): Marks => ({
+  "data-ds-theme-no-home-text": on(styles(sheets, names.gameLabel, "visibility\\s*:\\s*hidden")),
+});
 
 const grayUninstalled = ({ sheets }: Seen): Marks => ({
   "data-ds-theme-gray-uninstalled": on(/--uninstalled-grayscale\s*:/i.test(sheets)),
@@ -149,6 +194,9 @@ function round(seen: Seen): Marks {
 
 const THEMES = [
   largeArt,
+  noHeroGradient,
+  heroFullscreen,
+  noHomeText,
   tilted,
   grayUninstalled,
   plainFocus,
@@ -162,6 +210,9 @@ const THEMES = [
 /** Every mark a root can carry. */
 export const THEME_MARKS = [
   "data-ds-theme-big-art",
+  "data-ds-theme-no-hero-gradient",
+  "data-ds-theme-hero-fullscreen",
+  "data-ds-theme-no-home-text",
   "data-ds-theme-tilted-home",
   "data-ds-theme-tilt-method",
   "data-ds-theme-tilt-direction",
@@ -247,13 +298,16 @@ function rootAt(t: Theming, next: HTMLElement): void {
 const focusRingOf = (library: unknown) => named(memberOf(library, "focusRingClasses"), "FocusRing");
 
 /** The marks on the area's root and the page's, read again whenever the page's sheets change, and
- *  the plugin's rules for them in each page the root goes to. */
-export function themeMarks(library: unknown, log: Logger) {
+ *  the plugin's rules for them in each page the root goes to. `restyled` hears each change. */
+export function themeMarks(library: unknown, log: Logger, restyled = () => {}) {
   const t: Theming = {
     library,
     log,
     sheet: themeSheet(() => ({ focusRing: focusRingOf(library) })),
-    changed: new MutationObserver(() => stamp(t)),
+    changed: new MutationObserver(() => {
+      stamp(t);
+      restyled();
+    }),
     names: undefined,
     page: undefined,
     root: undefined,

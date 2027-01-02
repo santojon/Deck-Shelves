@@ -2,6 +2,7 @@
 // folders with the apps installed in each, and the tags of the shortcuts.
 import type { LibraryFolder } from "@deck-shelves/core";
 import { itemsOf, textOf } from "../../client/values";
+import type { PowerGuard } from "../power";
 import { isObject, memberOf } from "../shape";
 
 type Call = (method: string, args?: Readonly<Record<string, unknown>>) => Promise<unknown>;
@@ -12,6 +13,8 @@ export interface Folder extends LibraryFolder {
   readonly card: boolean;
   /** The name came from the client or the volume, not from the folder's path. */
   readonly named: boolean;
+  /** Where it is on the device. */
+  readonly path?: string;
 }
 
 export interface Placement {
@@ -35,6 +38,7 @@ function folderOf(entry: unknown): Folder | undefined {
     mounted: memberOf(entry, "mounted") === true,
     card: memberOf(entry, "sdCard") === true,
     named: memberOf(entry, "named") !== false,
+    path: textOf(memberOf(entry, "path")),
   };
 }
 
@@ -57,18 +61,29 @@ export async function shortcutTags(call: Call, account: string | undefined) {
   return tags;
 }
 
-// A backend that was not up yet is asked again this soon, once.
+// A backend that was not up yet is asked again this soon, then only as often as an answer is.
 const RETRY_MS = 30_000;
 
 /**
  * An answer of the backend kept for `ms`, `first` until it answers: once older, the next read asks
- * again in the background and `changed` is told when the answer differs. `renew` asks at once.
+ * again, and `changed` is told when the answer differs. One that failed is asked for again with no
+ * read, while the `guard` is clear. `renew` asks at once, or once what was asked is answered.
  */
-export function kept<T>(ask: () => Promise<T>, ms: number, changed: () => void, first: T) {
+export function kept<T>(
+  ask: () => Promise<T>,
+  ms: number,
+  changed: () => void,
+  first: T,
+  guard?: Pick<PowerGuard, "every">,
+) {
   let value = first;
   let text = JSON.stringify(first);
   let next = Number.NEGATIVE_INFINITY;
   let failures = 0;
+  let asking = false;
+  let renewed = false;
+  let stopped = false;
+  let stopRetry: (() => void) | undefined;
   const refresh = async () => {
     const answer = await ask();
     failures = 0;
@@ -82,17 +97,29 @@ export function kept<T>(ask: () => Promise<T>, ms: number, changed: () => void, 
   const failed = () => {
     failures += 1;
     if (failures === 1) next = Date.now() + RETRY_MS;
+    if (!stopped) stopRetry = guard?.every("the library's backend", next - Date.now(), renew);
+  };
+  const ended = () => {
+    asking = false;
+    if (renewed) renew();
   };
   const current = (): T => {
-    if (Date.now() < next) return value;
+    if (asking || stopped || Date.now() < next) return value;
+    stopRetry?.();
+    asking = true;
+    renewed = false;
     next = Date.now() + ms;
-    refresh().catch(failed);
+    void refresh().catch(failed).then(ended);
     return value;
   };
-  /** Asks again now, however young the answer. */
   const renew = () => {
+    renewed = asking;
     next = Number.NEGATIVE_INFINITY;
     current();
   };
-  return Object.assign(current, { renew });
+  const stop = () => {
+    stopped = true;
+    stopRetry?.();
+  };
+  return Object.assign(current, { renew, stop });
 }

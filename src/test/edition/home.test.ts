@@ -114,6 +114,8 @@ describe("the area on the client's Home", () => {
     expect(b.loader.components.size).toBe(0);
     expect(home.listening()).toBe(0);
     expect(taken).toHaveBeenCalledTimes(added.mock.calls.length);
+    // A read of the client's mark under way ends by itself, and no timer outlives it.
+    await wait(0);
     expect(vi.getTimerCount()).toBe(0);
     // Nothing follows the page any more: the only frames asked for are this test's own two.
     frames.mockClear();
@@ -779,13 +781,16 @@ describe("the block above the recents", () => {
     expect(b.home.root()?.style.marginTop).toBe("56px");
   });
 
-  it("lies over the shelf in the recents' place while the Home is laid out large", async () => {
+  it.each([
+    ["data-ds-slh", "1"],
+    ["data-ds-theme-hero-fullscreen", "true"],
+  ])("lies over the shelf in the recents' place while %s lays the Home out large", async (mark, value) => {
     const b = await topped();
     Object.assign(b.home.view, { innerHeight: 534 });
     const row = b.home.page.createElement("div");
     row.setAttribute("data-shelfid", "s1");
     row.setAttribute("data-ds-recents", "true");
-    b.home.root()?.setAttribute("data-ds-slh", "1");
+    b.home.root()?.setAttribute(mark, value);
     b.home.root()?.append(sized(row, { width: 800, height: 600 }));
     b.port.hideNative?.("recents");
     await drawing(b);
@@ -1205,6 +1210,89 @@ describe("the look of the client's cards, read where the area is put", () => {
     home.view.dispatchEvent(new Event("resize"));
     await home.frame();
     expect(widthOf(b)).toBe(200);
+  });
+
+  /** The client's cards turn square, as another program's sheet makes them. */
+  const squared = (drawn: readonly HTMLElement[]) => {
+    for (const [at, card] of drawn.entries())
+      sized(card, { width: 201, height: 201, left: at * 213 });
+  };
+
+  it("is read again when the client's cards change shape, and not while they keep it", async () => {
+    const home = fakeHome();
+    const observers: { heard: () => void; of: Element[] }[] = [];
+    Object.assign(home.view, {
+      ResizeObserver: class {
+        readonly of: Element[] = [];
+        constructor(heard: () => void) {
+          observers.push({ heard, of: this.of });
+        }
+        observe(el: Element) {
+          this.of.push(el);
+        }
+        disconnect() {}
+      },
+    });
+    const drawn = cards(home);
+    home.grid.append(...drawn);
+    const b = await shown({ home });
+    const reads = displayAtReads(home);
+    const hear = () => {
+      for (const { heard } of [...observers]) heard();
+    };
+    // Past the time a shape takes to count, in whole.
+    const tell = async () => {
+      hear();
+      await new Promise((done) => setTimeout(done, 250));
+      await home.frame();
+    };
+    expect(observers).toHaveLength(1);
+    expect(observers[0]?.of).toEqual([drawn[0]]);
+    await tell();
+    expect(reads).toHaveLength(0);
+
+    // Wider on its way, and back before it rests.
+    for (const width of [150, 180, 134]) {
+      sized(drawn[0] as HTMLElement, { width, height: 201, left: 0 });
+      hear();
+    }
+    await tell();
+    expect(reads).toHaveLength(0);
+
+    squared(drawn);
+    await tell();
+    expect(widthOf(b)).toBe(201);
+    const after = reads.length;
+    await tell();
+    expect(reads).toHaveLength(after);
+    expect(observers).toHaveLength(1);
+
+    // Out of the layout, as in a hidden row, the cards have no shape to tell.
+    for (const card of drawn) sized(card, { width: 0, height: 0 });
+    await tell();
+    expect(reads).toHaveLength(after);
+    expect(widthOf(b)).toBe(201);
+  });
+
+  it("is read again off the hidden row when a sheet comes, and when the Home comes back", async () => {
+    const home = fakeHome();
+    const drawn = cards(home);
+    home.grid.append(...drawn);
+    const b = await shown({ home });
+    b.port.hideNative?.("recents");
+    squared(drawn);
+    home.page.head.append(home.page.createElement("style"));
+    await home.frame();
+    expect(widthOf(b)).toBe(201);
+    expect(home.recents.style.display).toBe("none");
+
+    for (const [at, card] of drawn.entries())
+      sized(card, { width: 134, height: 201, left: at * 146 });
+    const back = home.leave();
+    await home.frame();
+    back();
+    await home.frame();
+    expect(widthOf(b)).toBe(134);
   });
 });
 

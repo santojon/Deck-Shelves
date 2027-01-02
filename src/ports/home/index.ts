@@ -176,7 +176,9 @@ function inputMoved(a: Area): void {
   soon(a);
 }
 
-function resized(a: Area): void {
+// The client's cards may have another shape now: the window changed size, a sheet came or went, or
+// the cards themselves changed.
+function reshaped(a: Area): void {
   a.unread = true;
   soon(a);
 }
@@ -191,7 +193,7 @@ function follow(a: Area, view: Window | undefined, routed: boolean): void {
   a.unwire = [
     a.port.main.subscribe(() => moved(a)),
     listen(view, "pagehide", () => unloaded(a)),
-    listen(view, "resize", () => resized(a)),
+    listen(view, "resize", () => reshaped(a)),
     listen(view, "focus", () => {
       inputBack(a);
       inputMoved(a);
@@ -290,6 +292,7 @@ function lost(a: Area): void {
 function taken(a: Area, root: HTMLElement, spot: Spot | undefined): void {
   clearTimeout(a.kept);
   a.placed = true;
+  a.unread = true;
   hold(a, root, spot);
   a.port.marks.on(root);
   a.draws.into(root);
@@ -468,24 +471,28 @@ export function homePort(from: HomeSources, log: Logger) {
   };
   const overlays = homeOverlays(stage, log);
   const cover = homeCover(() => coveredNow(main, placed()?.root), log);
+  // The core asks for a block to go or come back, or its block above changed, while its area is
+  // drawn.
+  const again = () => {
+    if (area) check(area);
+  };
+  const otherCards = () => {
+    if (area?.placed) reshaped(area);
+  };
+  const unshaped = cards.reshaped(otherCards);
   const kept: Parts = {
     from,
     main,
     log,
     cards,
     blocks: hiddenBlocks(() => focus.onward()),
-    marks: themeMarks(from.library, log),
+    marks: themeMarks(from.library, log, otherCards),
     focus,
     overlays,
     cover,
     top: undefined,
     above: undefined,
     rebuilt: () => rebuilt.tell(),
-  };
-  // The core asks for a block to go or come back, or its block above changed, while its area is
-  // drawn.
-  const again = () => {
-    if (area) check(area);
   };
   // A game starts, or the system goes to sleep, while the area is off the Home: it is let go.
   const held = from.guard?.subscribe(() => {
@@ -568,6 +575,7 @@ export function homePort(from: HomeSources, log: Logger) {
       held?.();
       overlays.stop();
       focus.stop();
+      unshaped();
       cards.stop();
       if (area) remove(area);
       kept.top?.remove();

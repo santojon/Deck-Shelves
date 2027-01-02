@@ -22,6 +22,7 @@ import { quickActionOf } from "./quick-action";
 import { recentOf, screenshotsAllowedOf, screenshotsOf } from "./recent";
 import { appPagesLeft } from "./pages-left";
 import { featureNamesOf, memoryCardName, storeFieldsOf } from "./store";
+import { saidBy, settling } from "./settling";
 import type { PowerGuard } from "../power";
 
 export interface LibrarySources {
@@ -103,14 +104,30 @@ interface Beside {
   readonly store: Listing["store"];
   placed(): Placement;
   tags(): Readonly<Record<string, unknown>>;
+  /** What the client says of the shortcuts installed here counts already. */
+  shortcutsKnown(): boolean;
   /** What the client was asked for an app because a shelf on show reads it. */
   loaded(appId: number): Partial<LibraryApp>;
+  readsPrivate(): boolean;
+  readsScheduled(): boolean;
+}
+
+// Each answer reads the client's whole queue, and the apps with no open download share one.
+function scheduledIn(client: Client, open: ReadonlySet<number>) {
+  const answers = new Map<number | "other", boolean | undefined>();
+  return (appId: number) => {
+    const key = open.has(appId) ? appId : "other";
+    if (!answers.has(key)) answers.set(key, client.scheduledUpdates.isScheduled(appId));
+    return answers.get(key);
+  };
 }
 
 function listingOf(from: LibrarySources, collections: readonly LibraryList[], more: Beside): Listing {
   const { client } = from;
   const launchers = launchersOf(collections);
   const [placed, tags] = [more.placed(), more.tags()];
+  const readsPrivate = more.readsPrivate();
+  const open = downloading(client);
   // Only a shortcut has a launcher and tags of its own.
   const ofShortcut = (appId: number) => ({
     launcher: launchers.of(appId),
@@ -120,9 +137,13 @@ function listingOf(from: LibrarySources, collections: readonly LibraryList[], mo
   return {
     desktop: from.desktop,
     favorites: new Set(appIdsOf(client.collections.collection("favorite"))),
-    downloading: downloading(client),
+    downloading: open,
     // The overview takes a while to say that a game was hidden; the collections know at once.
     hidden: (appId) => client.collections.hidden(appId) === true,
+    private: (appId) => (readsPrivate ? client.apps.isPrivate(appId) : undefined),
+    listsScheduled: more.readsScheduled(),
+    scheduled: scheduledIn(client, open),
+    shortcutsKnown: more.shortcutsKnown(),
     details: (appId) => client.appDetails.details(appId),
     store: more.store,
     beside: (appId, shortcut) => ({
@@ -159,7 +180,7 @@ function read(from: LibrarySources, more: Beside, log: Logger): Listed {
 }
 
 // A card with no name of its own takes the client's text for one.
-const namedBy = (texts: ClientTexts) => (folder: Folder) => ({
+export const namedBy = (texts: ClientTexts) => (folder: Folder) => ({
   id: folder.id,
   name: folder.card && !folder.named ? (memoryCardName(texts) ?? folder.name) : folder.name,
   kind: folder.kind,
@@ -298,6 +319,7 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     named = new Set();
     log.debug("the library changed", { apps: apps?.length ?? "all" });
     heard.tell(apps ? { apps } : {});
+    loading?.listed();
   });
   const outdate = (apps?: readonly number[]) => {
     named = apps && named ? new Set([...named, ...apps]) : undefined;
@@ -308,6 +330,21 @@ export function libraryPort(from: LibrarySources, log: Logger) {
   const outdated = () => {
     if (listed && !stopped) outdate();
   };
+  const relist = () => {
+    if (!listed) return;
+    listed = undefined;
+    // Told after the core has taken the new fields, as it is in the middle of it now.
+    queueMicrotask(() => {
+      if (!stopped) outdate();
+    });
+  };
+  const shortcuts = settling(
+    () => saidBy(from.client.apps),
+    () => {
+      named = undefined;
+      changed.now();
+    },
+  );
   const friends = friendsOf(from.client);
   const loading = from.guard
     ? inUse({
@@ -315,16 +352,38 @@ export function libraryPort(from: LibrarySources, log: Logger) {
         guard: from.guard,
         apps: () => current().apps,
         loaded: (apps) => outdate(apps),
+        // Told at once, as what the listing has of them is another account's.
+        forgotten: (apps) => {
+          listed = undefined;
+          heard.tell({ apps });
+        },
         friends: friends.renewFriends,
         friendsMoved: (apps) => heard.tell({ apps }),
+        moreAsked: relist,
+        scheduledMoved: () => outdate(),
       })
     : undefined;
-  const placed = kept(() => placement(from.call), FOLDERS_KEPT_MS, outdated, NOWHERE);
+  const placed = kept(
+    () => placement(from.call),
+    FOLDERS_KEPT_MS,
+    outdated,
+    NOWHERE,
+    from.guard,
+  );
+  const tags = kept(
+    () => shortcutTags(from.call, from.account()),
+    TAGS_KEPT_MS,
+    outdated,
+    {},
+  );
   const more: Beside = {
     store: storeFieldsOf(from.client.apps),
     placed,
-    tags: kept(() => shortcutTags(from.call, from.account()), TAGS_KEPT_MS, outdated, {}),
+    tags,
+    shortcutsKnown: shortcuts.known,
     loaded: (appId) => loading?.achievements(appId) ?? {},
+    readsPrivate: () => loading?.readsPrivate() ?? false,
+    readsScheduled: () => loading?.readsScheduled() ?? false,
   };
   // Asked when the port is made, so the first listing has the answers whenever the backend is
   // quick, and again on a read once they are old: no timer keeps them fresh.
@@ -339,7 +398,9 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     return listed ?? NOTHING;
   };
   const load = (last = false): boolean => {
+    const before = loaded;
     loaded ||= listedYet(from.client, last);
+    if (loaded && !before) shortcuts.start();
     if (loaded) outdate();
     return loaded;
   };
@@ -369,6 +430,9 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     () => changed.stop(),
     () => clearTimeout(retry),
     () => loading?.stop(),
+    shortcuts.stop,
+    placed.stop,
+    tags.stop,
     () => artTold.stop(),
     pages.stop,
     arts.stop,
@@ -388,6 +452,7 @@ export function libraryPort(from: LibrarySources, log: Logger) {
     collections: () => current().collections,
     // The client's own tabs are the ones the core already knows; it keeps no other list of them.
     tabs: () => NO_TABS,
+    untold: () => (from.client.apps.report().privateApps ? [] : ["game.private"]),
     subscribe: (listener) => heard.add(listener),
     ...asked(from, art, friends, log),
     ...(loading ? { fieldsInUse: loading.fieldsInUse } : {}),

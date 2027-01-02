@@ -80,7 +80,8 @@ plugin and is not affiliated with or endorsed by Valve.
 Everything works offline by default. Game artwork that Steam has no local copy
 of is loaded from Steam's artwork CDNs. The opt-in online shelves (wishlist,
 prices, deals) read Steam's store (`store.steampowered.com`) and, for the
-wishlist, Steam's Web API (`api.steampowered.com`). Update checks ask GitHub's
+wishlist and for how many people play a game a widget shows, Steam's Web API
+(`api.steampowered.com`). Update checks ask GitHub's
 releases API for this repository (the pre-release channel is opt-in), and a
 download asked from the updates page fetches this repository's release asset
 from `github.com` and GitHub's asset hosts. Those are the hosts the plugin's

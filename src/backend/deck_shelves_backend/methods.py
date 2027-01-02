@@ -93,8 +93,9 @@ class SettingsMethods:
         """The core this backend is, so an edition can check it embeds the bundle's own."""
         return __version__
 
-    async def get_settings(self) -> dict[str, Any]:
-        return await asyncio.to_thread(self._store.read)
+    async def get_settings(self, without_import: Any = False) -> dict[str, Any]:
+        """Fails while the settings to import cannot be read, unless told to go on without them."""
+        return await asyncio.to_thread(self._store.read_imported, without_import is True)
 
     async def set_settings(
         self, settings: Any, snapshot: str | None = None, origin: Any = None
@@ -110,6 +111,8 @@ class SettingsMethods:
     async def keep_account_salt(self, salt: Any = "") -> dict[str, str]:
         """The device's salt, kept beside the settings record and never inside it; "" when none."""
         kept = await asyncio.to_thread(self._salt.offer, salt) if self._salt else None
+        if self._full:
+            await asyncio.to_thread(self._full.other.leave_note, kept)
         return {"salt": kept or ""}
 
     async def list_backups(self) -> dict[str, Any]:
@@ -293,8 +296,9 @@ def _full_backups(store: SettingsStore, files: UserFiles | None, place: DataPlac
         return None
     from .data.backup import FullBackups
     from .data.keeper import DataKeeper
+    from .data.other_edition import OtherEdition
     from .store.points import KeptPoints
 
     keeper = DataKeeper(place.folder, store.clock, files.export_folders())
     store.keep_points_in(KeptPoints(store.area(store.folders.primary), store.exists, keeper))
-    return FullBackups(store, files, keeper)
+    return FullBackups(store, files, keeper, OtherEdition(store, keeper))

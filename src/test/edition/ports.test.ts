@@ -114,6 +114,10 @@ describe("the edition's bindings", () => {
         "appearance theme is a yes, a no or unknown",
         "appearance reduced motion is a yes, a no or unknown",
         "sidecar takes its tabs back",
+        "widget readings are at hand and stop",
+        "widget readings know the hour format or say nothing",
+        "widget readings give each folder's free space",
+        "client screens say which they open",
       ]),
     );
   });
@@ -188,7 +192,12 @@ describe("the edition's bindings", () => {
   it("leave out the ports and members the loader's place does not fill", () => {
     const missing = unavailable(bindings(fakeLoader({ library }).loader, quietLog, client()).ports);
     expect(missing).toEqual(
-      expect.arrayContaining(["lifecycle.safeMode", "quickAccess.mark", "backend.on"]),
+      expect.arrayContaining([
+        "lifecycle.safeMode",
+        "quickAccess.mark",
+        "backend.on",
+        "pluginServices",
+      ]),
     );
     for (const filled of [
       "home",
@@ -248,6 +257,8 @@ describe("the edition's bindings", () => {
       "library.languages",
       "steamCollections",
       "steamCollections.createDynamic",
+      "widgetReadings",
+      "clientScreens",
     ])
       expect(missing).not.toContain(filled);
   });

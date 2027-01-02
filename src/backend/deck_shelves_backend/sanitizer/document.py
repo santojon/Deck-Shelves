@@ -33,6 +33,7 @@ from .values import (
     read_whole,
 )
 from .visibility import read_tree
+from .widgets import read_widget_places, read_widget_row
 
 FieldRead = Callable[[Any, dict[str, Any]], Any]
 
@@ -184,7 +185,12 @@ TEXT_LISTS = (
     "notificationsDisabledAreas",
 )
 ID_LISTS = ("nativeIntegrationAreas", "nativeIntegrationsConsented")
-CLOCKS = ("schemaVersion", "cloudSyncLastSyncedAt", "preferencesUpdatedAt")
+CLOCKS = (
+    "schemaVersion",
+    "cloudSyncLastSyncedAt",
+    "preferencesUpdatedAt",
+    "hiddenFilterSwitchedAt",
+)
 
 
 def _each(names: tuple[str, ...], read: FieldRead) -> dict[str, FieldRead]:
@@ -212,6 +218,7 @@ def _field_readers(trees: Trees) -> dict[str, FieldRead]:
         "featureToggles": read_flag_map,
         "integrationsEnabled": read_flag_map,
         "syncTombstones": read_tombstones,
+        "listsOrderedAt": read_tombstones,
         "buttonBindings": read_bindings(True),
         "keyboardBindings": read_bindings(False),
         "buttonBindingsDisabled": read_actions,
@@ -221,6 +228,8 @@ def _field_readers(trees: Trees) -> dict[str, FieldRead]:
         "accountSettings": read_account_record,
         "shelves": _list(shelf_reader(trees)),
         "smartShelves": _list(smart_shelf_reader(trees)),
+        "widgetRows": _list(read_widget_row),
+        "widgetPlaces": lambda value, _rule: read_widget_places(value),
         "savedFilters": _list(saved_filter_reader(trees)),
         "savedSmartFilters": _list(saved_smart_filter_reader(trees)),
         "alerts": _list(read_alert),
@@ -233,6 +242,9 @@ def _field_readers(trees: Trees) -> dict[str, FieldRead]:
 
 DECLARED = _field_readers(CONDITIONS)
 EARLIER_DECLARED = _field_readers(EARLIER_TREES)
+# The account's copy alone says these; a version that did not know them kept them in the document.
+OF_THE_COPY = ("syncEarlierCopiesKept", "syncClockLift")
+NOT_KEPT = {**DECLARED, **dict.fromkeys(OF_THE_COPY)}
 
 
 def defaults() -> dict[str, Any]:
@@ -267,7 +279,7 @@ def sanitize(document: Any) -> dict[str, Any]:
             value = copy.deepcopy(rule["default"])
         if value is not None:
             out[name] = value
-    keep_unknown(raw, out, DECLARED)
+    keep_unknown(raw, out, NOT_KEPT)
     version = out.get("schemaVersion", 0)
     if is_number(version) and version <= SCHEMA_VERSION:
         _recent_tab_as_filter(out["shelves"])

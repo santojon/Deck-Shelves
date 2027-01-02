@@ -94,7 +94,7 @@ class KeptPoints(AreaPoints):
         super().__init__(area, exists)
         self.keeper = keeper
 
-    def _kept(self, kind: str, data: bytes) -> str | None:
+    def _kept(self, kind: str | None, data: bytes) -> str | None:
         return self.keeper.take(kind, data, summary_of(data)).get("error")
 
     def daily(self, data: bytes) -> None:

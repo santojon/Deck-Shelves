@@ -7,7 +7,7 @@ import { positiveOf } from "../../client/values";
 
 const MOST = 30;
 // The client is asked for this many rows at a time.
-const PAGE = 100;
+export const PAGE = 100;
 // The content descriptors the client's "general" setting leaves out.
 const MATURE = [3, 4];
 
@@ -40,7 +40,7 @@ export const screenshotsAllowedOf = (client: Client) => (appIds: readonly number
 };
 
 // The client gives its own copies by a path under its local address.
-const addressOf = (path: string) =>
+export const addressOf = (path: string) =>
   path.startsWith("https://") ? path : `https://steamloopback.host/${path}`;
 
 const shotOf = (shot: ClientShot): Screenshot => ({

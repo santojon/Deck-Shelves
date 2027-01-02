@@ -12,6 +12,11 @@ export interface Listing {
   /** The apps this device is still downloading. */
   readonly downloading: ReadonlySet<number>;
   hidden(appId: number): boolean;
+  private(appId: number): boolean | undefined;
+  readonly listsScheduled: boolean;
+  scheduled(appId: number): boolean | undefined;
+  /** What the client says of the shortcuts installed here counts already. */
+  readonly shortcutsKnown: boolean;
   /** The app's details, when the client has loaded them. */
   details(appId: number): AppDetails | undefined;
   /** What the store says of an overview. */
@@ -42,6 +47,8 @@ const KINDS: Readonly<Record<number, string>> = {
 };
 
 const RATINGS = ["unknown", "unsupported", "playable", "verified"];
+// Those of a shortcut with no copy listed yet, where a zero tells nothing.
+const EARLY_RATINGS = [undefined, ...RATINGS.slice(1)];
 const CONTROLLER = ["none", "partial", "full"];
 const READY_TO_LAUNCH = 11;
 // Updating, update paused, queued, required and failed.
@@ -51,6 +58,12 @@ function kindOf(type: number | undefined): string | undefined {
   return type === undefined ? undefined : (KINDS[type] ?? "tool");
 }
 
+const PLAYED: ReadonlySet<string | undefined> = new Set(["game", "demo", "beta", undefined]);
+
+/** Whether an app is played, as far as the client tells: not a tool, a soundtrack or a program. */
+export const isPlayed = (overview: AppOverview | undefined): boolean =>
+  PLAYED.has(kindOf(overview?.type));
+
 /** The copies of an app the client knows: this device's, and the account's other devices'. */
 interface Copies {
   readonly here: readonly AppCopy[];
@@ -58,7 +71,7 @@ interface Copies {
   readonly others: readonly AppCopy[];
 }
 
-function copiesOf(overview: AppOverview): Copies {
+export function copiesOf(overview: Pick<AppOverview, "copies" | "remoteCopies">): Copies {
   const here = overview.copies ?? [];
   const local = here.find((copy) => copy.clientId === "0");
   const remote = overview.remoteCopies ?? [];
@@ -70,7 +83,11 @@ const statusOf = (copy: AppCopy | undefined) => copy?.displayStatus ?? 0;
 const copyInstalled = (copy: AppCopy) => copy.installed ?? statusOf(copy) === READY_TO_LAUNCH;
 
 // The client lists the app on other devices of the account and not on this one.
-const onlyElsewhere = ({ local, others }: Copies) => local === undefined && others.length > 0;
+export const onlyElsewhere = ({ local, others }: Copies) =>
+  local === undefined && others.length > 0;
+
+// The client can list an app before any of its copies.
+const noneListed = ({ here, others }: Copies) => here.length === 0 && others.length === 0;
 
 const sizeOf = (overview: AppOverview) => positiveOf(overview.sizeOnDisk);
 
@@ -85,13 +102,15 @@ function storeAppInstalled(overview: AppOverview, copies: Copies): boolean | und
 
 // A shortcut's copy says it only when a tool wrote its state there. Without that, taking space on
 // the disk or having been played on this device tells, and a shortcut that was added here counts.
-function shortcutInstalled(overview: AppOverview, copies: Copies): boolean {
+// The client marks the other devices' shortcuts too, so its mark alone says nothing.
+function shortcutInstalled(overview: AppOverview, copies: Copies) {
   if (onlyElsewhere(copies)) return false;
   const said = copies.local?.installed;
   if (said !== undefined) return said;
   const signs = [overview.sizeOnDisk, overview.lastPlayedHere];
   if (signs.some((sign) => sign !== undefined)) return signs.some((sign) => (sign ?? 0) > 0);
-  return overview.installed === true;
+  if (overview.installed !== true) return false;
+  return !noneListed(copies) || undefined;
 }
 
 function updateWaits(copy: AppCopy): boolean {
@@ -122,35 +141,48 @@ function updatePending(shown: AppCopy | undefined, queued: boolean): boolean | u
 const availableHere = (local: AppCopy | undefined, desktop: boolean) =>
   local?.availableHere ?? (desktop ? false : undefined);
 
-function installState(overview: AppOverview, shortcut: boolean, listing: Listing) {
-  const copies = copiesOf(overview);
-  const shown = copies.local ?? copies.here[0];
-  const installed = shortcut
+const installedHere = (overview: AppOverview, copies: Copies) =>
+  overview.type === SHORTCUT
     ? shortcutInstalled(overview, copies)
     : storeAppInstalled(overview, copies);
+
+function updateState(appId: number, pending: boolean | undefined, listing: Listing) {
+  const updateScheduled = pending || listing.listsScheduled ? listing.scheduled(appId) : undefined;
+  return { updatePending: updateScheduled ? false : pending, updateScheduled };
+}
+
+function installState(overview: AppOverview, listing: Listing) {
+  const copies = copiesOf(overview);
+  const shown = copies.local ?? copies.here[0];
+  const known = listing.shortcutsKnown || overview.type !== SHORTCUT || onlyElsewhere(copies);
+  const installed = known ? installedHere(overview, copies) : undefined;
   const queued = installed === true && listing.downloading.has(overview.appId);
   return {
     installed,
     installedElsewhere: installedElsewhere(overview, copies, installed),
-    updatePending: updatePending(shown, queued),
-    displayStatus: positiveOf(shown?.displayStatus),
+    ...updateState(overview.appId, updatePending(shown, queued), listing),
+    displayStatus: known ? positiveOf(shown?.displayStatus) : undefined,
     availableHere: availableHere(copies.local, listing.desktop),
   };
 }
 
 // The rating the client names for the device, else that device's two bits of the packed ratings.
-function ratingOf(own: number | undefined, packed: number | undefined, shift: number) {
-  const level = own ?? (packed === undefined ? undefined : (packed >> shift) & 3);
-  return level === undefined ? undefined : RATINGS[level];
+function levelOf(own: number | undefined, packed: number | undefined, shift: number) {
+  return own ?? (packed === undefined ? undefined : (packed >> shift) & 3);
 }
+
+const ratingsOf = (overview: AppOverview) =>
+  overview.type === SHORTCUT && noneListed(copiesOf(overview)) ? EARLY_RATINGS : RATINGS;
 
 function ratings(overview: AppOverview) {
   const packed = overview.compatibilityPacked;
+  const names = ratingsOf(overview);
+  const named = (level: number | undefined) => (level === undefined ? undefined : names[level]);
   return {
-    deckCompatibility: ratingOf(overview.deckCompatibility, packed, 0),
-    steamosCompatibility: ratingOf(overview.steamOsCompatibility, packed, 4),
-    machineCompatibility: ratingOf(undefined, packed, 6),
-    frameCompatibility: ratingOf(undefined, packed, 8),
+    deckCompatibility: named(levelOf(overview.deckCompatibility, packed, 0)),
+    steamosCompatibility: named(levelOf(overview.steamOsCompatibility, packed, 4)),
+    machineCompatibility: named(levelOf(undefined, packed, 6)),
+    frameCompatibility: named(levelOf(undefined, packed, 8)),
     controllerSupport: CONTROLLER[overview.controllerSupport ?? -1],
   };
 }
@@ -175,6 +207,7 @@ function flags(overview: AppOverview, listing: Listing) {
   return {
     favorite: listing.favorites.has(appId),
     hidden: overview.visible === false || listing.hidden(appId),
+    private: listing.private(appId),
     cloudSaves: overview.cloudAvailable,
     familyShared: overview.borrowed,
     // The client lists it, so the account has it: as a purchase, a loan or a shortcut.
@@ -198,7 +231,7 @@ export function appOf(overview: AppOverview, listing: Listing): LibraryApp | und
     name,
     sortAs: textOf(overview.sortAs),
     kind: kindOf(overview.type),
-    ...installState(overview, shortcut, listing),
+    ...installState(overview, listing),
     ...flags(overview, listing),
     ...ratings(overview),
     ...times(overview),

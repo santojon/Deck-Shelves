@@ -8,6 +8,7 @@ import { listeners } from "../../client/notices";
 import { held, textOf } from "../../client/values";
 import { largeArt } from "./blocks";
 import { keepMeasures, keptMeasures, sizeOf } from "./card-measures";
+import { cardShapes } from "./card-shapes";
 import { clientClass } from "./classes";
 
 // The client draws its mark with the page it moved to, a moment after the move.
@@ -20,7 +21,8 @@ const CARD = '[role="link"]';
 const MIN_WIDTH = 50;
 const MIN_HEIGHT = 80;
 const MIN_ART = 40;
-// A card takes less of the window's width than this; a wider box is a banner or the row itself.
+// A card wider than tall takes less of the window's width than this; a wider box is a banner or the
+// row itself.
 const WIDEST = 0.22;
 // A featured card is at least this many times as wide as a plain one, and about as tall.
 const FEATURED = 1.5;
@@ -59,11 +61,14 @@ const artOf = (card: HTMLElement): number | undefined => {
   return height >= MIN_ART ? height : undefined;
 };
 
-function featuredOf(cards: readonly HTMLElement[], plain: HTMLElement): Partial<CardMeasures> {
+function featuredIn(cards: readonly HTMLElement[], plain: HTMLElement): HTMLElement | undefined {
   const fits = (card: HTMLElement) =>
     card.offsetWidth > plain.offsetWidth * FEATURED &&
     card.offsetHeight <= plain.offsetHeight + TALLER;
-  const [widest] = cards.filter(fits).sort((a, b) => b.offsetWidth - a.offsetWidth);
+  return cards.filter(fits).sort((a, b) => b.offsetWidth - a.offsetWidth)[0];
+}
+
+function featuredOf(widest: HTMLElement | undefined): Partial<CardMeasures> {
   if (!widest) return {};
   return {
     featuredWidth: widest.offsetWidth,
@@ -74,28 +79,46 @@ function featuredOf(cards: readonly HTMLElement[], plain: HTMLElement): Partial<
 
 const tooWide = (card: HTMLElement) => {
   const span = card.ownerDocument.defaultView?.innerWidth ?? 0;
-  return span >= 100 && card.offsetWidth / span > WIDEST;
+  const isWide = card.offsetWidth - card.offsetHeight > SAME;
+  return isWide && span >= 100 && card.offsetWidth / span > WIDEST;
 };
 
-// Two plain cards side by side tell the gap between them.
-function measuresOf(cards: readonly HTMLElement[]): CardMeasures | undefined {
+// Two plain cards side by side tell the gap between them; two with a wider place between them, or
+// in one, are further apart. A card that is not past the one before it starts another row.
+function gapOf(plain: readonly HTMLElement[], width: number): number {
+  const middles = plain.map(middle);
+  const apart = middles.slice(1).map((at, i) => at - (middles[i] ?? 0));
+  const beside = apart.filter((distance) => distance > 0);
+  return beside.length > 0 ? Math.max(0, Math.round(Math.min(...beside) - width)) : 0;
+}
+
+interface Read {
+  readonly measures?: CardMeasures;
+  /** The cards the measures are of. */
+  readonly of: readonly HTMLElement[];
+}
+
+function measuresOf(cards: readonly HTMLElement[]): Read {
   const narrowest = Math.min(...cards.map((card) => card.offsetWidth));
-  const [first, second] = cards.filter((card) => card.offsetWidth - narrowest <= SAME);
-  if (!first || !second || tooWide(first)) return undefined;
-  return held({
+  const plain = cards.filter((card) => card.offsetWidth - narrowest <= SAME);
+  const [first] = plain;
+  if (!first || plain.length < 2 || tooWide(first)) return { of: [] };
+  const widest = featuredIn(cards, first);
+  const measures = held({
     width: first.offsetWidth,
     height: first.offsetHeight,
     artHeight: artOf(first),
-    gap: Math.max(0, Math.round(middle(second) - middle(first) - first.offsetWidth)),
-    ...featuredOf(cards, first),
+    gap: gapOf(plain, first.offsetWidth),
+    ...featuredOf(widest),
   });
+  return { measures, of: widest ? [first, widest] : [first] };
 }
 
 // The block's cards and their measures. In the client's large-art layout its cards are drawn at
 // another size than the usual layout's, which the plugin's cards follow.
 function readCards(block: HTMLElement | undefined, own: string | undefined) {
   const near = block && !largeArt(block.ownerDocument) ? cardsIn(block, own) : [];
-  return { measures: measuresOf(near), first: near[0] };
+  return { ...measuresOf(near), first: near[0] };
 }
 
 // A theme may round only something inside the card, which leaves the card's own corner square:
@@ -126,6 +149,8 @@ export function cardAppearance(
   marks: Marks = createCompatibilityMark({ pluginRoot: isShRoot }),
 ) {
   const heard = listeners<void>(log);
+  const reshaped = listeners<void>(log);
+  const shapes = cardShapes(() => reshaped.tell());
   let current: CardAppearance | undefined;
   let card: string | undefined;
   let image: string | undefined;
@@ -165,13 +190,17 @@ export function cardAppearance(
     /** Reads the client's cards in the block of its recents row; false when it shows none. */
     read(block: HTMLElement | undefined): boolean {
       card ??= cardClass(block?.ownerDocument, library);
-      const { measures, first } = readCards(block, card);
+      const { measures, first, of } = readCards(block, card);
+      shapes.follow(of);
       const size = sizeOf(block?.ownerDocument.defaultView);
       if (measures) keepMeasures(storage, size, measures);
       const known = current?.measures ? undefined : keptMeasures(storage, size);
       set(kept(measures ?? known, first));
       return measures !== undefined;
     },
+
+    /** Hears the cards last read change shape or leave the page. */
+    reshaped: (listener: () => void) => reshaped.add(listener),
 
     /** Looks for the client's compatibility mark on the page it shows next, until one is found. */
     lookForMark(after = MARK_AFTER_MOVE_MS): void {
@@ -187,6 +216,7 @@ export function cardAppearance(
 
     stop(): void {
       clearTimeout(looking);
+      shapes.stop();
       unheard();
     },
 

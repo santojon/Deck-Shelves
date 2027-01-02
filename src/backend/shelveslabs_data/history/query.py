@@ -12,23 +12,27 @@ from .periods import (
     inside,
     joined,
     months_of,
+    overlaps,
     period_range,
+    without,
     years_of,
 )
-from .records import Record, join_all, later, unheld
+from .records import Record, counted_in, join_all, later, unheld
 from .segments import Segment, read_segments
 
 
 def _segments_in(session: Session, dataset: Dataset, account: str, span: Range) -> list[Segment]:
-    years = [year for year in years_of(span) if inside(period_range(year), span)]
-    return [
-        segment for _, segment in read_segments(session, dataset, account, months_of(span) + years)
-    ]
+    ids = months_of(span) + years_of(span)
+    return [segment for _, segment in read_segments(session, dataset, account, ids)]
 
 
-def answering(records: list[Record], span: Range) -> list[Record]:
-    """The records that answer for a range: inside it, and not already counted by a consolidated one."""
-    return [record for record in unheld(records) if inside(period_range(record["period"]), span)]
+def _is_within(record: Record, span: Range) -> bool:
+    return all(inside(days, span) for days in counted_in(record))
+
+
+def _is_cut_by(record: Record, span: Range) -> bool:
+    days = counted_in(record)
+    return not _is_within(record, span) and any(overlaps(part, span) for part in days)
 
 
 def _group_key(metric: str, entity: Any) -> str:
@@ -50,9 +54,18 @@ def _observed_once(records: list[Record]) -> list[Record]:
     return list(by_period.values())
 
 
-def _coverage(segments: list[Segment], span: Range) -> dict[str, Any]:
+def _collected(segments: list[Segment], span: Range) -> list[Range]:
     spans = [item["range"] for segment in segments for item in segment["coverage"]]
-    covered = joined([part for part in (clipped(item, span) for item in spans) if part])
+    return joined([part for part in (clipped(item, span) for item in spans) if part])
+
+
+def _coverage(collected: list[Range], cut: list[Record], span: Range) -> dict[str, Any]:
+    """The days covered: not a period whose value cannot be told apart from that of days out of
+    the range."""
+    covered = collected
+    for record in cut:
+        days = period_range(record["period"])
+        covered = [part for item in covered for part in without(item, days)]
     whole = len(covered) == 1 and covered[0] == span
     status = "known" if whole else "partial" if covered else "unknown"
     return {"covered": covered, "status": status}
@@ -86,15 +99,22 @@ def _result(
 
 def query_range(session: Session, dataset: Dataset, query: dict[str, Any]) -> list[dict[str, Any]]:
     """Each metric's joined value per entity over the range, with the days covered. Counts and sums
-    of two origins add; an observed metric answers its later reading."""
+    of two origins add; an observed metric answers its later reading. A consolidated record answers
+    when every day it counts is in the range; otherwise its period is not covered."""
     span = checked_range(query.get("range"))
     account = query.get("account")
     account = "unassigned" if account is None else account
     segments = _segments_in(session, dataset, account, span)
-    records = answering([record for segment in segments for record in segment["records"]], span)
+    counted = unheld([record for segment in segments for record in segment["records"]])
+    records = [record for record in counted if _is_within(record, span)]
     groups = _grouped(records)
-    coverage = _coverage(segments, span)
+    collected = _collected(segments, span)
+    cut = [record for record in counted if _is_cut_by(record, span)]
+    coverage = {
+        metric: _coverage(collected, [one for one in cut if one["metric"] == metric], span)
+        for metric in query["metrics"]
+    }
     return [
-        _result(dataset, groups, metric, entity, coverage)
+        _result(dataset, groups, metric, entity, coverage[metric])
         for metric, entity in _pairs(query, records)
     ]

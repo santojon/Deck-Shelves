@@ -54,7 +54,9 @@ to the whole library because one of its parts is missing.
 | `favorites` | Games in your favorites | — |
 | `nonSteam` | Non-Steam shortcuts (Epic, GOG, etc.) | — |
 | `hidden` | Hidden games | `mode`: `"only"` or `"exclude"` |
-| `updatePending` | Games with pending updates | — |
+| `private` | Games you marked as private on Steam | — |
+| `updatePending` | Games with an update pending now; one Steam scheduled for later is not | — |
+| `updateScheduled` | Games with an update Steam scheduled for later | — |
 | `isNew` | Added to library within 14 days (older configurations only; not offered in the editor) | — |
 | `deckCompatibility` | Steam Deck compatibility level | `levels`: `["verified", "playable", "unsupported", "unknown"]` |
 | `steamosCompatibility` | SteamOS compatibility rating — distinct from Deck Compatibility (a different Valve rating, same 4-level scale) | `levels`: `["verified", "playable", "unsupported", "unknown"]` |

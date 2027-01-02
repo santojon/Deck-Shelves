@@ -17,9 +17,13 @@ import {
   qaBackend,
   quickShowcase,
   releasedScope,
+  styledHome,
 } from "./ports";
+import { keptCaches, keptCollections, keptDownloads } from "./refused";
+import { largeText, widgetSets } from "./widgets";
 
 export { qaRead } from "./reads";
+export { widgetStreams } from "./streams";
 
 type Ports = CoreBindings;
 
@@ -27,7 +31,8 @@ const playOf = (ports: Ports, flags: QaFlags) =>
   flags.REWIND_EMPTY && ports.library ? playlessLibrary(ports.library) : ports.library;
 
 const libraryOf = (ports: Ports, flags: QaFlags) => {
-  const library = playOf(ports, flags);
+  const played = playOf(ports, flags);
+  const library = played && keptDownloads(played);
   return flags.LONG_ROW && library ? longRowLibrary(library, longRowCount(flags.LONG_ROW)) : library;
 };
 
@@ -47,6 +52,11 @@ const environmentOf = (ports: Ports, flags: QaFlags) => {
   return flags.OVERLAY === "showcase" && environment ? quickShowcase(environment) : environment;
 };
 
+const homeOf = (ports: Ports, flags: QaFlags) => {
+  const css = largeText(flags.WIDGETS);
+  return css && ports.home ? styledHome(ports.home, css) : ports.home;
+};
+
 // Search and the side nav open by their combination, which the Home hears on the input.
 function openingOf(ports: Ports, flags: QaFlags): Partial<Ports> {
   const { input, home, environment } = ports;
@@ -58,8 +68,11 @@ function openingOf(ports: Ports, flags: QaFlags): Partial<Ports> {
 const clientSettingsOf = (ports: Ports): Ports["clientSettings"] =>
   ports.clientSettings && { ...ports.clientSettings, writeIdle: async () => {} };
 
-/** The bindings with fixture settings, memory storage and the forced failures. */
+/** The bindings with fixture settings, memory storage and the forced failures, and with
+ *  the user's collections and downloads out of reach. */
 export function qaPorts(ports: Ports, flags: QaFlags = QA_FLAGS): Ports {
+  // A value that names no set stops the start here, not the first read of the settings.
+  if (flags.WIDGETS) widgetSets(flags.WIDGETS);
   return {
     ...ports,
     backend: ports.backend && qaBackend(ports.backend, flags),
@@ -67,9 +80,11 @@ export function qaPorts(ports: Ports, flags: QaFlags = QA_FLAGS): Ports {
     library: libraryOf(ports, flags),
     recents: recentsOf(ports, flags),
     environment: environmentOf(ports, flags),
+    home: homeOf(ports, flags),
     ...openingOf(ports, flags),
     clientSettings: clientSettingsOf(ports),
     roamingStorage: undefined,
+    steamCollections: ports.steamCollections && keptCollections(ports.steamCollections),
   };
 }
 
@@ -95,6 +110,7 @@ const failing = (flags: QaFlags) => [
 /** The screens with the places the flags make fail. */
 export const qaScreens = (options: ScreensOptions, flags: QaFlags = QA_FLAGS): ScreensOptions => ({
   ...options,
+  caches: keptCaches(options.caches),
   failing: failing(flags),
 });
 

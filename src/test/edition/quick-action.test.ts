@@ -111,9 +111,16 @@ describe("the quick action", () => {
   });
 
   it("plays, updates and pauses through the client's own calls", () => {
-    expect(ran(here()).asked).toEqual(["RunGame 10  -1 1"]);
+    expect(ran(here()).asked).toEqual(["RunGame 10  -1 500"]);
     expect(ran(here({ display_status: 19 })).asked).toEqual(["ResumeAppUpdate 10 0"]);
     expect(ran(here({ display_status: 7 })).asked).toEqual(["EnableAllDownloads false 0"]);
+  });
+
+  it("plays a shortcut by the game id the client gives it, which is not its app id", () => {
+    const gameId = "13601210194288705536";
+    const { action, fake } = actionOf({ per_client_data: [here()], GetGameID: () => gameId });
+    action?.run();
+    expect(fake.asked).toEqual([`RunGame ${gameId}  -1 500`]);
   });
 
   it("updates and pauses a copy on the device that holds it", () => {

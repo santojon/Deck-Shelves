@@ -8,12 +8,14 @@ import { appMenuPort } from "../../ports/app-menu";
 import { isGameMenuList } from "../../ports/app-menu/check";
 import {
   type El,
+  el,
   gameMenuWorld,
   keysOf,
   libraryOver,
   MenuGroup,
   MenuItem,
   mountMenu,
+  topLevelList,
   type World,
 } from "./fake-game-menu";
 import { quietLog } from "./fake-loader";
@@ -112,6 +114,15 @@ const SNOOZE: readonly AppMenuEntry[] = [
 ];
 
 const ownIn = (list: readonly El[], key: string) => list.find((item) => item?.key === key);
+
+/** The menu as the places reader gives it, with the class it met. */
+const readMenu = (menu: unknown): GameMenu => ({
+  menu,
+  entry: MenuItem,
+  submenu: MenuGroup,
+  initialItem,
+  topLevelOf: (output) => ({ list: output as unknown[], appId: 10, own: 0, others: 1 }),
+});
 
 const props = (menu: El) => menu.props as { overview: { appid: number }; ownerWindow: unknown };
 
@@ -240,6 +251,32 @@ describe("the App menu port", () => {
       },
     });
     expect(keysOf(mountMenu(world).list())).toEqual(PLACED);
+  });
+
+  it("keeps its entries in the open menu when the reader names a class derived from it", () => {
+    const { port, provider, world, found } = portOver();
+    class Drawn extends world.GameMenu {}
+    port.entries?.(provider);
+    const menu = mountMenu(world, {}, Drawn);
+    found(readMenu(Drawn));
+    menu.forceGame();
+    expect(keysOf(menu.list())).toEqual(PLACED);
+    menu.remountBody();
+    expect(keysOf(menu.list())).toEqual(PLACED);
+  });
+
+  it("goes on to a derived class that draws its list without the one it derives from", () => {
+    const { port, provider, world, found } = portOver();
+    class Drawn extends world.GameMenu {
+      override render() {
+        return el(world.Menu, { children: topLevelList() });
+      }
+    }
+    port.entries?.(provider);
+    mountMenu(world);
+    expect(keysOf(mountMenu(world, {}, Drawn).list())).not.toContain("ds-card-hide");
+    found(readMenu(Drawn));
+    expect(keysOf(mountMenu(world, {}, Drawn).list())).toEqual(PLACED);
   });
 
   it("says once in the log that the menu comes from the client's tree", () => {

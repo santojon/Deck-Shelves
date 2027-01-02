@@ -306,9 +306,10 @@ before updating:
 Online features are off by default. With them on, the plugin reads Steam's
 store and, for your wishlist, Steam's Web API: the wishlist is read with your
 Steam session, and the backend's fallback sends your account's Steam ID, and
-for a private wishlist your session's token, to that API. Artwork the Steam
-client has not cached loads from Steam's image servers, as it does in Steam
-itself. The update check (on by default, can be turned off) asks GitHub's
+for a private wishlist your session's token, to that API. A widget that shows
+how many people play a game asks the same API with the game's id alone. Artwork
+the Steam client has not cached loads from Steam's image servers, as it does in
+Steam itself. The update check (on by default, can be turned off) asks GitHub's
 releases API. The play history, the Rewind and the discoveries are built and
 kept on the device. There is no analytics, and your settings keep a salted key
 of your account ID rather than the ID; [SECURITY.md](SECURITY.md) has the details.

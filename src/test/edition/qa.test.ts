@@ -80,10 +80,11 @@ describe("the settings a QA build shows", () => {
 
   it("carry 30 shelves and 17 smart ones at 50 games on the stress fixture", () => {
     const doc = qaDocument(USER, { STRESS_FIXTURE: "1" });
-    const stress = (doc.shelves as { id: string; limit: number }[]).filter((shelf) => shelf.id !== "mine");
+    const stress = (doc.shelves as { id: string; limit: number; sort: string }[]).filter((shelf) => shelf.id !== "mine");
     expect(stress).toHaveLength(30);
     expect(doc.smartShelves).toHaveLength(17);
     expect(stress.every((shelf) => shelf.limit === 50)).toBe(true);
+    expect(new Set(stress.map((shelf) => shelf.sort))).toEqual(new Set(["alphabetical", "recent"]));
   });
 
   it("follow the sample alerts on their own shelves, which the other fixtures add to", () => {

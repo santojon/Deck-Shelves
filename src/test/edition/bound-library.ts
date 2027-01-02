@@ -60,6 +60,7 @@ export const game = (more: Record<string, unknown> = {}): FakeOverview => ({
   appid: 10,
   display_name: "Aurora Drift",
   app_type: 1,
+  GetGameID: () => "10",
   ...more,
 });
 

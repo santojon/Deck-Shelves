@@ -5,6 +5,7 @@ import json
 import threading
 import time
 from collections.abc import Callable
+from contextlib import suppress
 from typing import Any
 
 from ..host import Disk, Host
@@ -22,10 +23,12 @@ from .records import (
     parse_record,
     record_bytes,
 )
-from .snapshots import SnapshotArea, sweep
+from .snapshots import TEMPORARY, SnapshotArea, sweep
 
 # What an action answers when it stopped for lack of its restore point.
 NO_RESTORE_POINT = "no_restore_point"
+# In the folder while the settings are in use without the import that could not be made.
+POSTPONED = "import-postponed"
 
 
 def _same(a: dict[str, Any], b: dict[str, Any]) -> bool:
@@ -39,6 +42,21 @@ def _overtaken(sent: Origin | None, record: Record | None) -> bool:
     return bool(sent and kept and sent.session == kept.session and sent.order < kept.order)
 
 
+def _is_filled(value: Any) -> bool:
+    return any(map(_is_filled, value.values())) if isinstance(value, dict) else bool(value)
+
+
+def _holds_content(document: dict[str, Any]) -> bool:
+    """Whether anyone made something here: the account shown, or one whose settings are kept."""
+    buckets = document.get("accountSettings", {}).get("buckets", {})
+    names = [*fields_of("syncList"), "widgetPlaces"]
+    return any(_is_filled(own.get(name)) for own in (document, *buckets.values()) for name in names)
+
+
+class ImportPending(Exception):
+    """The settings to import are there and could not be read now."""
+
+
 class SettingsStore:
     """One edition's settings record, mirrored into the line's shared folder."""
 
@@ -47,7 +65,7 @@ class SettingsStore:
         host: Host,
         disk: Disk,
         clock: Callable[[], float] = time.time,
-        import_step: Callable[[], None] | None = None,
+        import_step: Callable[[], bool] | None = None,
         first_record: bool = True,
     ) -> None:
         self._host = host
@@ -57,6 +75,7 @@ class SettingsStore:
         self._first_record = first_record
         self._lock = threading.RLock()
         self._recovered = False
+        self._import_pending = False
         # Whether the last start read the settings back from a copy; kept for the Recovery line.
         self.recovered_at_start = False
         self.folders: Folders = store_folders(host, disk)
@@ -298,14 +317,23 @@ class SettingsStore:
                 sizes.append(len(data) if data else 0)
         return sizes
 
+    def _files(self) -> list[str]:
+        """Every copy of the settings in the store folders."""
+        found = []
+        for folder in self.all_folders():
+            names = [name for name, _ in self._disk.listing(folder)]
+            own = [n for n in names if n in (FILE, PREVIOUS) or TEMPORARY.fullmatch(n)]
+            found += [*(self._disk.join(folder, name) for name in own), *self.area(folder).files()]
+        return found
+
     def erase(self) -> int:
-        """Removes the record and its previous copy in every store folder; answers how many went."""
+        """Removes every copy of the settings in the store folders; answers how many stayed."""
         with self._lock:
-            names = (FILE, PREVIOUS)
-            paths = [
-                self._disk.join(folder, name) for folder in self.all_folders() for name in names
-            ]
-            return sum(self.remove(path) for path in paths)
+            self._forget_postponed()
+            for path in self._files():
+                with suppress(OSError):
+                    self._disk.remove(path)
+            return len(self._files())
 
     def was_recovered(self) -> bool:
         """Whether a read recovered the settings since the last time this was asked."""
@@ -326,11 +354,57 @@ class SettingsStore:
         """Sweeps leftovers and, on the first start, writes the first record."""
         with self._lock:
             self._sweep()
-            first = self._record_in(self.folders.primary)
-            if self._first_record and first.record is None and not first.unreadable:
-                if self._import_step is not None:
-                    self._import_step()
-                self.write(self.read())
+            self._begin()
+
+    def _is_new(self) -> bool:
+        first = self._record_in(self.folders.primary)
+        return self._first_record and first.record is None and not first.unreadable
+
+    def _begin(self) -> None:
+        """Imports and writes the first record, unless there is one; the import that could not be
+        made now is left pending."""
+        self._import_pending = False
+        is_new = self._is_new()
+        if not is_new and not self._is_postponed():
+            return
+        self._import_pending = not (self._import_step is None or self._import_step())
+        if self._import_pending:
+            return
+        self._forget_postponed()
+        if is_new:
+            self.write(self.read())
+
+    def _is_postponed(self) -> bool:
+        """Whether an import is still due over a record nobody made anything in."""
+        if not self.exists(self._disk.join(self.folders.primary, POSTPONED)):
+            return False
+        document = self.read()
+        if not _holds_content(document):
+            return True
+        self._forget_postponed()
+        return False
+
+    def _forget_postponed(self) -> None:
+        self.remove(self._disk.join(self.folders.primary, POSTPONED))
+
+    def _postpone(self) -> None:
+        self._import_pending = False
+        try:
+            self._put(self.folders.primary, b"{}", POSTPONED)
+        except OSError as error:
+            self._host.log("warning", f"settings: the import was not put off: {error}")
+
+    def read_imported(self, without_import: bool = False) -> dict[str, Any]:
+        """The document once the import was made, which a pending one is tried again for. With
+        `without_import` it goes as it is, and the import is left for a later start."""
+        with self._lock:
+            if self._import_pending:
+                self._begin()
+            if self._import_pending:
+                if not without_import:
+                    raise ImportPending("the settings to import could not be read")
+                self._postpone()
+            return self.read()
 
     def unload(self) -> None:
         """Copies the record into the shared folder once more, when the copy there is older."""

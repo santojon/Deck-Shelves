@@ -9,7 +9,8 @@ const fromJsdom = () => /[\\/]jsdom[\\/]lib[\\/]/.test(new Error().stack?.split(
 
 export function fakeWaits(): void {
   const real = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
-  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  // The time stands still with them, so a slow machine gives a test no timer that is not its own.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "performance"] });
   const fake = { set: globalThis.setTimeout, clear: globalThis.clearTimeout };
   const jsdoms = new Set<unknown>();
   globalThis.setTimeout = ((...args: Parameters<typeof setTimeout>) => {
