@@ -43,8 +43,14 @@ type Account = {
   alerts: Record<string, { baseline: number[] }>;
   history: { kind: string; count: number }[];
 };
-const account = () =>
-  Object.values(JSON.parse(localStorage.getItem(RECORDS) ?? "{}"))[0] as Account | undefined;
+const stored = () => JSON.parse(localStorage.getItem(RECORDS) ?? "{}");
+const account = () => Object.values(stored())[0] as Account | undefined;
+
+// 3.5.2 kept its records without their form, and counted a game on another device as here.
+function keptBy352() {
+  const [[key, { form: _, ...records }]] = Object.entries<Record<string, unknown>>(stored());
+  localStorage.setItem(RECORDS, JSON.stringify({ [key]: records }));
+}
 
 async function settle(ms: number, clockAdvance = 1_000) {
   for (let left = ms; left > 0; left -= clockAdvance) {
@@ -68,7 +74,7 @@ afterEach(() => {
 
 describe("an alert on the installed games", () => {
   it("tells nothing of a game that turns out to be on another device alone, and tells the next that leaves", async () => {
-    // The records of a session that counted all three here, then a start that finds one elsewhere.
+    // The records of 3.5.2, which counted all three here, then a start that finds one elsewhere.
     const session = (second: object[]) => {
       const client = fakeClient({
         apps: [app(10, [here]), app(20, second), app(30, [here])],
@@ -82,6 +88,7 @@ describe("an alert on the installed games", () => {
     expect(account()?.alerts.al_1?.baseline).toEqual([10, 20, 30]);
     first.plugin.onDismount();
     await settle(5_000);
+    keptBy352();
 
     const { client, fake, plugin } = session([there]);
     await settle(20 * 60_000, 10_000);

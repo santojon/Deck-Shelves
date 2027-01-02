@@ -17,9 +17,15 @@ on them does not depend on the client's class names.
 
 - `[data-ds-card]` is a card; `[data-ds-no-art="true"]` is a card without art.
 - `[data-ds-part]` names a piece: `row-cards`, `card-art`, `card-text`,
-  `compat`, `hero` and `hero-art`.
+  `compat`, `hero`, `hero-art` and `single-hero`, the one art behind the whole
+  Home.
 - `[data-ds-recents="true"]` marks the area while a shelf replaces the client's
   recents row.
+
+A card and its art also carry the client's own classes, so a rule on those gives
+them its colours, corners and shadows. Their size stays the row's: with the
+native size matched it follows the client's cards, and otherwise it is the
+plugin's own.
 
 The only piece selected by a class is the art of a row's end card, which has
 no attribute of its own.
@@ -32,7 +38,10 @@ carries each look over to the core's rows and cards.
 
 | Attribute | Set when |
 |---|---|
-| `data-ds-theme-big-art` | the client shows its layout with one large piece of art |
+| `data-ds-theme-big-art` | the client shows its layout with one large piece of art: the shelf in the recents' place takes the window with its own, and the next shelf's art stays out of it |
+| `data-ds-theme-no-hero-gradient` | a theme takes the fade off the art behind the recents row: every shelf's art loses its own and stays out of the shelf above, and the one art behind the whole Home loses its darkening |
+| `data-ds-theme-hero-fullscreen` | a theme draws the recents row, or the art behind it, as tall as the window; the large-art layout keeps its own height; while the settings hold `forceThemeCss`, the shelves also leave no gap and the art there has no fade |
+| `data-ds-theme-no-home-text` | a theme hides the names over the recents' cards; the shelf there hides its own |
 | `data-ds-theme-tilted-home`, `data-ds-theme-tilt-method` (`skew`, `3d`), `data-ds-theme-tilt-direction` (`one-way`, `opposites`) | a theme sets `--ren-tilt-angle`: the cards are drawn at an angle |
 | `data-ds-theme-gray-uninstalled` | a theme sets `--uninstalled-grayscale`: games that are not installed turn grey |
 | `data-ds-theme-focus-round-compat` | a theme takes the client's focus mark off its cards and its ring |

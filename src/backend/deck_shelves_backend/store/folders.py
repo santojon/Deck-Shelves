@@ -16,6 +16,8 @@ class Folders:
     primary: str
     # None when this edition may not write the shared folder.
     shared: str | None
+    # The shared folder by itself, which any edition may read.
+    line: str = ""
 
 
 def canonical_folder(host: Host, disk: Disk) -> str:
@@ -40,4 +42,4 @@ def store_folders(host: Host, disk: Disk) -> Folders:
     primary = disk.join(own, CORE) if own in earlier else own
     shared = disk.join(canonical, CORE)
     allowed = host.shared_folder_allowed() and shared != primary
-    return Folders(primary, shared if allowed else None)
+    return Folders(primary, shared if allowed else None, shared)

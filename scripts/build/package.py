@@ -60,7 +60,7 @@ PERSONAL = [r"/Users/[A-Za-z0-9_-]+/", r"192\.168\.[0-9]+\.[0-9]+", r"[A-Za-z0-9
 LEAKS = re.compile("|".join(CREDENTIALS + PERSONAL).encode())
 KEY_FILES = re.compile(r"(^|/)\.env[^/]*$|\.(pem|key)$")
 # What only a development build on QA flags leaves in its bundle.
-QA_HARNESS = re.compile(rb"QA flags on|__DECK_SHELVES_QA__|LibraryAccessDenied")
+QA_HARNESS = re.compile(rb"QA flags on|__DECK_SHELVES_QA__|LibraryAccessDenied|DS_QA_")
 # Starts the package's backend in a process of its own, under a stand-in loader, and prints the
 # core it runs.
 # A stand-in loader: its logger, and a settings folder in the scratch folder.

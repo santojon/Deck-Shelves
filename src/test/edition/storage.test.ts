@@ -53,4 +53,22 @@ describe("the storage", () => {
     };
     await expect(storagePort(full).write("cache", 1)).rejects.toThrow("quota");
   });
+
+  it("lists the names it holds alone, without the prefix", async () => {
+    const renderer = memory(EARLIER);
+    const storage = storagePort(renderer);
+    expect(await storage.keys()).toEqual([]);
+    for (const key of ["a", "b:1", "c"]) await storage.write(key, 1);
+    await storage.remove("c");
+    expect(await storage.keys()).toEqual(["a", "b:1"]);
+    expect(await storagePort(renderer).keys()).toEqual(["a", "b:1"]);
+  });
+
+  it("rejects a listing that fails", async () => {
+    const refused = memory({ [`${PREFIX}a`]: "1" });
+    refused.key = () => {
+      throw new Error("refused");
+    };
+    await expect(storagePort(refused).keys()).rejects.toThrow("refused");
+  });
 });

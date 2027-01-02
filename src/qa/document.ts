@@ -3,6 +3,7 @@
 import { withSampleAlerts } from "@deck-shelves/core/reference";
 import type { QaFlags } from "./flags";
 import { LONG_ROW, longRowCount } from "./long-row";
+import { withWidgets } from "./widgets";
 
 type Doc = Record<string, unknown>;
 
@@ -25,7 +26,7 @@ const TEST_SHELVES: readonly Doc[] = [
   shelf("installed", "Installed", filter("installed")),
   shelf("not-installed", "Not installed", filter("installed", true)),
   shelf("favorites", "Favorites", filter("favorites")),
-  shelf("recent", "Played lately", filter("playedOnce"), { sort: "lastPlayed" }),
+  shelf("recent", "Played lately", filter("playedOnce"), { sort: "recent" }),
   shelf("new", "New in the library", filter("isNew")),
   shelf("other", "Outside the store", filter("nonSteam")),
 ];
@@ -61,7 +62,7 @@ const SAVED_FILTERS: readonly Doc[] = [
 
 const SOURCES = [filter("installed"), filter("installed", true), filter("favorites"), filter("nonSteam")];
 const MODES = ["quick_play", "random_pick", "recently_played", "spare_time", "daily_pick", "time_of_day"];
-const SORTS = ["alphabetical", "lastPlayed"];
+const SORTS = ["alphabetical", "recent"];
 
 const stressShelf = (_: unknown, i: number) =>
   shelf(`stress-${i + 1}`, `Stress ${i + 1}`, SOURCES[i % SOURCES.length] ?? {}, {
@@ -138,6 +139,7 @@ function withOverlay(doc: Doc, kind: string): Doc {
 const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   FRESH_INSTALL: () => ({}),
   FORCE_FIRST_RUN: (doc) => ({ ...doc, enabled: false, shelves: [], smartShelves: [] }),
+  WIDGETS: withWidgets,
   ALERTS_FIXTURE: (doc) => withSampleAlerts(doc),
   FORCE_ALL_SHELVES_HIDE_RECENTS: shelvesWith({ hideRecents: true }),
   FORCE_ALL_SHELVES_SHOW_RECENTS: shelvesWith({ hideRecents: false }),
@@ -170,8 +172,9 @@ const CHANGES: Readonly<Record<string, (doc: Doc, value: string) => Doc>> = {
   }),
 };
 
-// The flags apply in this order: a fresh install or a first run starts the list, and the sample
-// alerts, which bring their own shelves and filters, come before the fixtures that add to them.
+// The flags apply in this order: a fresh install or a first run starts the list, then come the
+// widgets, which have a Home of their own, and the sample alerts, which bring their shelves and
+// filters, before the fixtures that add to them.
 const ORDER = Object.keys(CHANGES);
 
 /** The settings shown for `read`, the backend's answer, under `flags`. */

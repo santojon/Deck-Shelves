@@ -33,6 +33,11 @@ export function throttled(ms: number, run: () => void) {
       if (wait <= 0) fire();
       else timer = setTimeout(fire, wait);
     },
+    /** Fires at once, in place of a call kept for later. */
+    now(): void {
+      clearTimeout(timer);
+      fire();
+    },
     stop(): void {
       clearTimeout(timer);
       timer = undefined;

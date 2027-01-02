@@ -59,6 +59,7 @@ const OURS: Readonly<
   "game.added": (app) => (app.purchasedAt ? known(Date.parse(app.purchasedAt)) : UNKNOWN),
   // The format names no owner; every app the client lists is the account's.
   "game.owned": () => known(true),
+  "game.updateScheduled": (app) => (app.updatePending ? known(false) : undefined),
   // The format flags the shortcuts played from the cloud. The client holds them in a collection a
   // launcher plugin keeps for that store, which lists them and names their launcher.
   "game.launcher": (app, from) => (streamed(app, from) ? known("microsoft") : undefined),

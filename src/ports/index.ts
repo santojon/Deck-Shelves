@@ -19,7 +19,8 @@ import { appearancePort } from "./appearance";
 import { appMenuPort } from "./app-menu";
 import { isOwn } from "./app-menu/items";
 import { appEventsPort } from "./app-events";
-import { backendPort, checkedBackend } from "./backend";
+import { backendPort, checkedBackend, erasing } from "./backend";
+import { clientScreensPort } from "./client-screens";
 import { clientSettingsPort } from "./client-settings";
 import { coexistencePort } from "./coexistence";
 import { deviceReadings } from "./device";
@@ -27,6 +28,7 @@ import { earlierRecordsPort } from "./earlier-records";
 import { environmentPort, systemOf } from "./environment";
 import { filePickerPort } from "./file-picker";
 import { homePort } from "./home";
+import { forgetMeasures } from "./home/card-measures";
 import { sectionRootIn } from "./home/reserve";
 import { hostPagePort } from "./host-page";
 import { inputPort } from "./input";
@@ -57,9 +59,10 @@ import {
   lookWhileLoaded,
   uiPort,
 } from "./ui";
+import { widgetReadingsPort } from "./widgets";
 
 /** The ports version these bindings are written for. */
-export const PORTS_VERSION = "2.11.0";
+export const PORTS_VERSION = "2.16.0";
 
 const DESKTOP = new Set(["windows", "macos"]);
 
@@ -116,7 +119,7 @@ export function bindings(
   const account = accountPort(client);
   // Every call waits until the backend's core is the bundle's.
   const checked = checkedBackend(backendPort(loader.call), CORE_VERSION, log);
-  const backend = checked.port;
+  const backend = erasing(checked.port, () => forgetMeasures(deviceStorage()));
   // The client keeps a single listener for the user's activity, and the edition has no use for it:
   // without that notice, whoever holds the listener keeps it.
   const lifecycle = createAppLifecycle({ global: scope, notices: ["lifetime", "suspend", "resume"] });
@@ -262,6 +265,8 @@ export function bindings(
     // Given on every client: its collections can be there only after the plugin is, and the report
     // says at each read what it takes.
     steamCollections: steamCollectionsPort(client.collectionEditor, library.renewCollections),
+    widgetReadings: widgetReadingsPort({ client, call: backend.call }, log),
+    clientScreens: clientScreensPort(client.screens, log),
   };
   // The same panel in the plugin's own tab of the client's strip.
   const ownTab = (activation: Activation) =>

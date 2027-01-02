@@ -9,6 +9,7 @@ import { fakeClient, type FakeOverview } from "./fake-client";
 import { clientCard, type FakeHome, fakeHome, loaderTree, TEXTS } from "./fake-home";
 import { fakeLoader } from "./fake-loader";
 import { BUTTONS, fakeNavigation, focusTarget, pad } from "./fake-navigation";
+import { fakeWaits } from "./own-timers";
 import { stepped, until } from "./until";
 
 // The focus members the client has mounted, as the UI reader gives them, if a test sets them.
@@ -91,6 +92,7 @@ async function started(settings: Record<string, unknown>, more: FakeOverview[] =
   const scope: Host & Record<string, unknown> = {
     ...client.scope,
     SteamUIStore: home.store,
+    App: { m_CurrentUser: { strSteamID: "76561198000000042" } },
   };
   bindDom({ createPortal });
   const plugin = startEdition(fake.loader, scope);
@@ -99,7 +101,7 @@ async function started(settings: Record<string, unknown>, more: FakeOverview[] =
   const tree = await loaderTree(fake.components);
   await until(stepped(fake.calls, "the Home's area was placed", "the Home's area is ready"));
   await home.frame();
-  return { fake, plugin, tree };
+  return { fake, client, plugin, tree };
 }
 
 const names = () =>
@@ -154,6 +156,45 @@ describe("the plugin on the client's Home", () => {
     await until(() => expect(home.recents.style.display).toBe(""));
     expect(home.tabs.style.display).toBe("");
     await tree.leave();
+  });
+});
+
+describe("the plugin's start after one that learned which shortcuts are installed", () => {
+  const shortcut = (appid: number, name: string, here: boolean): FakeOverview => ({
+    ...installed(appid, name),
+    app_type: SHORTCUT,
+    installed: here,
+    per_client_data: [{ clientid: "0", installed: here, display_status: here ? 11 : 9 }],
+  });
+  const kept = () =>
+    Object.keys(localStorage).some((key) => key.endsWith("known-shortcuts-v1"));
+
+  // The client marks every shortcut as installed for a moment as it starts.
+  it("draws the shelves before the client tells the shortcuts apart, and after", async () => {
+    fakeWaits();
+    const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+    const told = [shortcut(60, "Fern Hollow", true), shortcut(70, "Glass Reef", false)];
+    const before = await started({}, told);
+    await vi.waitFor(async () => {
+      await wait(10_000);
+      expect(kept()).toBe(true);
+    });
+    await act(async () => before.plugin.onDismount());
+    await before.tree.leave();
+    home.close();
+    home = fakeHome();
+
+    const early = [shortcut(60, "Fern Hollow", true), shortcut(70, "Glass Reef", true)];
+    const { client, plugin, tree } = await started({}, early);
+    const here = ["Aurora Drift", "Brass Lantern", "Fern Hollow"];
+    expect(names()).toEqual(here);
+    client.apps.set(70, shortcut(70, "Glass Reef", false));
+    await wait(5_000);
+    expect(names()).toEqual(here);
+
+    await act(async () => plugin.onDismount());
+    await tree.leave();
+    vi.useRealTimers();
   });
 });
 

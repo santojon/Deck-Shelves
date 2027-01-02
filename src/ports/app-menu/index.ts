@@ -12,7 +12,7 @@ import { memberOf, methodOf } from "../shape";
 import { elementsOf, removeOwn, separatorOf, type ItemParts } from "./items";
 import { openClientMenu } from "./open";
 import { loaderParts, type MenuParts, partOf, type PartsSource, placesParts } from "./parts";
-import { type Attachment, entryPlacer, type MenuEvent } from "./place";
+import { type Attachment, entryPlacer, isMenuClass, type MenuEvent } from "./place";
 import { rowButton } from "./row-button";
 
 export interface AppMenuSources {
@@ -39,6 +39,8 @@ interface State {
   provider: Provider | undefined;
   attached: Attachment | undefined;
   attachedTo: unknown;
+  /** The last game menu that mounted shows the entries the attachment put in it. */
+  placing: boolean;
   /** The card a menu was last opened for: the menus of its app are that card's. */
   card: Card | undefined;
   reading: boolean;
@@ -82,8 +84,14 @@ function readPlaces(s: State): void {
   });
 }
 
+function mounted(s: State, placed: boolean): void {
+  s.placing = placed;
+  settle(s);
+  readPlaces(s);
+}
+
 function heard(s: State, event: MenuEvent): void {
-  if (event.type === "mounted") readPlaces(s);
+  if (event.type === "mounted") mounted(s, event.placed);
   else if (event.type === "attach-failed") s.log.warn("the client's game menu took no entries");
   else if (event.type === "failed") s.log.debug("a pass over the client's game menu failed");
 }
@@ -107,13 +115,19 @@ function placesChanged(s: State): void {
   settle(s);
 }
 
+// A class derived from the attached one needs no attachment of its own while the entries reach the
+// menus it draws: changing over would take them out of the menu that shows.
+const serves = (s: State, menu: unknown) =>
+  menu === s.attachedTo || (s.placing && isMenuClass(menu, s.attachedTo));
+
 // The entries go on the class the parts name while the core gives them, and nowhere otherwise.
 function settle(s: State): void {
   const menu = s.provider ? part(s, "menu") : undefined;
-  if (menu === s.attachedTo) return;
+  if (serves(s, menu)) return;
   s.attached?.detach();
   s.attached = menu === undefined ? undefined : attach(s, menu);
   s.attachedTo = s.attached ? menu : undefined;
+  s.placing = false;
   if (s.attached) s.log.debug("the plugin's entries went into the client's game menu");
 }
 
@@ -170,6 +184,7 @@ export function appMenuPort(from: AppMenuSources, log: Logger) {
     provider: undefined,
     attached: undefined,
     attachedTo: undefined,
+    placing: false,
     card: undefined,
     reading: false,
     told: false,

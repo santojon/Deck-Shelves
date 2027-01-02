@@ -15,7 +15,7 @@ import type { Loader } from "./ports/loader";
 import { consoleLog } from "./ports/notifications";
 import { enteredOnceRead, followedStart, stagedHome, startLog } from "./ports/start-log";
 import { deviceStorage } from "./ports/storage";
-import { qaLog, qaPorts, qaRead, qaReleases, qaScreens, qaStart } from "./qa";
+import { qaLog, qaPorts, qaRead, qaReleases, qaScreens, qaStart, widgetStreams } from "./qa";
 import { tabImport } from "./tab-import";
 import { editionUpdates } from "./updates";
 
@@ -50,8 +50,16 @@ const fixtureLog = (log: Logger) => {
   if (__QA_ON__) qaLog(log);
 };
 // The core's own timings and counts, for a tool that measures a test build to read.
-const fixtureReads = (scope: Host, core: CoreStart) =>
-  __QA_ON__ ? qaRead(scope, "measures", () => core.measures.snapshot()) : () => {};
+function fixtureReads(scope: Host, core: CoreStart): () => void {
+  if (!__QA_ON__) return () => {};
+  const unread = [
+    qaRead(scope, "measures", () => core.measures.snapshot()),
+    qaRead(scope, "streams", widgetStreams(core.activation?.registry)),
+  ];
+  return () => {
+    for (const stop of unread) stop();
+  };
+}
 
 /** Starts the plugin; `scope` is the client's global object. */
 export function startEdition(loader: Loader, scope: Host = globalThis): LoaderPlugin {

@@ -22,13 +22,15 @@ NAME = re.compile(r"settings-(\d{8}-\d{6})(?:-([a-z][a-z-]*?))?(?:-(\d{3}))?\.js
 TEMPORARY = re.compile(re.escape(FILE) + r"(?:\.bak)?(?:\.(\d+))?\.tmp")
 CORRUPT = "corrupt"
 
-# Requested kind -> the snapshot's kind and the shortest gap between two of that kind, in seconds.
-SAFETY = {
+# Requested kind -> the snapshot's kind, none for an automatic one, and the shortest gap between two
+# of that kind, in seconds.
+SAFETY: dict[str, tuple[str | None, int]] = {
     "import": ("pre-import", 0),
     "profile": ("pre-profile", 60),
     "account": ("account-switch", 0),
     "restore": ("pre-restore", 0),
     "reset": ("pre-reset", 0),
+    "update": (None, 0),
 }
 USER_MADE = {"manual", "import"}
 AUTOMATIC_KEPT = 5
@@ -257,14 +259,17 @@ class SnapshotArea:
     def remove(self, name: str) -> None:
         self._disk.remove(self.path(name))
 
+    def files(self) -> list[str]:
+        """The path of every snapshot and quarantined copy."""
+        names = [name for name, _ in self._disk.listing(self._folder)]
+        return [self.path(n) for n in names if n.startswith("settings-") and n.endswith(".json")]
+
     def remove_all(self) -> int:
         """Every snapshot and quarantined copy; answers how many went."""
-        removed = 0
-        for name, _ in self._disk.listing(self._folder):
-            if name.startswith("settings-") and name.endswith(".json"):
-                self._disk.remove(self._disk.join(self._folder, name))
-                removed += 1
-        return removed
+        paths = self.files()
+        for path in paths:
+            self._disk.remove(path)
+        return len(paths)
 
     def prune_quarantined(self) -> None:
         horizon = self._clock() - KEEP_DAYS * DAY

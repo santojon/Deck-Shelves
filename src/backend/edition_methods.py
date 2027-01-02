@@ -1,5 +1,6 @@
 """The methods only this edition has: the device and library probes, the settings file of the tab
-plugin, the shortcut tags, the wishlist of the signed-in account and the download of an update."""
+plugin, the shortcut tags, the wishlist of the signed-in account, how many people play an app and
+the download of an update."""
 import asyncio
 import base64
 import hashlib
@@ -432,6 +433,27 @@ async def _wishlist_of(steam_id64: str) -> Dict[str, Any]:
     return _wishlist_listed(items, True) if answered else _wishlist_empty()
 
 
+_PLAYERS_URL = "https://api.steampowered.com/ISteamUserStats/GetNumberOfCurrentPlayers/v1/?appid={}"
+_PLAYERS_TOTAL_S = 10
+# Above it are the ids the client gives the games that are not Steam's.
+_LARGEST_STEAM_APP_ID = 2**31 - 1
+
+
+def _steam_app_id(asked: Any) -> Optional[int]:
+    return asked if type(asked) is int and 0 < asked <= _LARGEST_STEAM_APP_ID else None
+
+
+def _player_answer(app_id: int) -> Dict[str, Any]:
+    req = urllib.request.Request(
+        _PLAYERS_URL.format(app_id), headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})
+    try:
+        status, body = _fetch_json_page(req, time.monotonic() + _PLAYERS_TOTAL_S)
+    except Exception as e:
+        # Steam answers an app it does not count with an error status.
+        return {"ok": False, "failure": failure_of(e)}
+    return {"ok": status == 200, "body": body}
+
+
 # The methods this edition adds for the renderer, by the kinds the core gives its own: `read`
 # changes nothing, `write` adds a line to the plugin's log, `files` reads the tab plugin's settings
 # and `network` asks a server, the release's package being saved once its digest matches. The
@@ -451,6 +473,7 @@ EDITION_METHODS: dict[str, str] = {
     "log_line": "write",
     "get_shortcut_tags": "read",
     "get_wishlist": "network",
+    "get_player_count": "network",
 }
 
 
@@ -519,6 +542,13 @@ class EditionMethods:
         """Tags on the logged-in account's non-Steam shortcuts, `{appid: [tag]}`."""
         requested = _requested_steam_id64(args[0] if args else kwargs)
         return await asyncio.to_thread(_shortcut_tags_of, requested)
+
+    async def get_player_count(self, appid: Any = 0, *args, **kwargs) -> Dict[str, Any]:
+        """Steam's answer on how many people play an app now; nothing of the user's goes with it."""
+        app_id = _steam_app_id(appid.get("appid") if isinstance(appid, dict) else appid)
+        if app_id is None:
+            return {"ok": False, "failure": "refused"}
+        return await asyncio.to_thread(_player_answer, app_id)
 
     async def get_wishlist(self, community_url: Any = "", *args, **kwargs) -> Dict[str, Any]:
         """Fetch the current user's Steam wishlist appids.

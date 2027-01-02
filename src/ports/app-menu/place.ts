@@ -6,7 +6,9 @@ import { tried } from "../../client/values";
 import { isObject, memberOf } from "../shape";
 
 export type MenuEvent =
-  | { readonly type: "attached" | "attach-failed" | "detached" | "mounted" }
+  | { readonly type: "attached" | "attach-failed" | "detached" }
+  /** A game menu mounted; `placed` when the list it shows has the entries. */
+  | { readonly type: "mounted"; readonly placed: boolean }
   | { readonly type: "placed"; readonly entries: number; readonly ms: number }
   | { readonly type: "rejected" | "empty" | "failed"; readonly ms: number };
 
@@ -47,6 +49,8 @@ interface Installation {
   /** The lists a check accepted, the arrays a pass looked at, and the props an update check saw. */
   readonly accepted: WeakSet<object>;
   readonly examined: WeakSet<object>;
+  /** The lists the entries went into. */
+  readonly filled: WeakSet<object>;
   readonly checked: WeakSet<object>;
 }
 
@@ -80,10 +84,14 @@ const FRAGMENT = Symbol.for("react.fragment");
 
 const isElement = (value: unknown) => typeof memberOf(value, "$$typeof") === "symbol";
 const childrenOf = (props: unknown) => memberOf(props, "children");
-const hasRender = (type: unknown) =>
+const hasRender = (type: unknown): type is new () => object =>
   typeof type === "function" && typeof memberOf(type.prototype, "render") === "function";
 const now = () => tried(() => performance.now()) ?? 0;
 const isAccepted = (inst: Installation, list: unknown) => isObject(list) && inst.accepted.has(list);
+
+/** Whether a class is the menu's, or one another party makes from it to draw in its place. */
+export const isMenuClass = (type: unknown, menu: unknown): boolean =>
+  type === menu || (hasRender(menu) && memberOf(type, "prototype") instanceof menu);
 
 function emit(events: PlaceInputs["events"], event: MenuEvent): void {
   try {
@@ -170,6 +178,7 @@ function place(inst: Installation, list: unknown[], props: unknown): Outcome {
   if (!inst.active) return { type: "failed" };
   inst.inputs.remove(list);
   list.splice(propertiesAt(list), 0, ...block);
+  inst.filled.add(list);
   return { type: "placed", entries: entries.length };
 }
 
@@ -201,8 +210,8 @@ const shownList = (self: unknown) => childrenOf(memberOf(self, "props"));
 const instanceRecord = (self: unknown): unknown => (isObject(self) ? recordOf(self) : undefined);
 
 function underGameMenu(inst: Installation, self: unknown): boolean {
-  return ancestorsOf(instanceRecord(self), MAX_FIBER_HOPS).some(
-    (record) => memberOf(record, "type") === inst.inputs.menu,
+  return ancestorsOf(instanceRecord(self), MAX_FIBER_HOPS).some((record) =>
+    isMenuClass(memberOf(record, "type"), inst.inputs.menu),
   );
 }
 
@@ -375,6 +384,15 @@ function findBody(inst: Installation, self: unknown): void {
     hookBody(inst, body, prototype);
 }
 
+// Whether a menu that just mounted shows a list with the entries.
+function showsEntries(inst: Installation, self: unknown): boolean {
+  const record = instanceRecord(self);
+  return [record, memberOf(record, "alternate")]
+    .flatMap((at) => [...firstChildren(at)])
+    .map((below) => childrenOf(memberOf(below, "memoizedProps")))
+    .some((list) => isObject(list) && inst.filled.has(list));
+}
+
 function menuMount(inst: Installation) {
   return (slot: Slot): Method =>
     function componentDidMount(this: unknown, ...args: unknown[]): unknown {
@@ -382,7 +400,8 @@ function menuMount(inst: Installation) {
       if (inst.active) {
         // Without the body, later lists of this menu get no entries.
         tried(() => findBody(inst, this));
-        emit(inst.inputs.events, { type: "mounted" });
+        const placed = tried(() => showsEntries(inst, this)) === true;
+        emit(inst.inputs.events, { type: "mounted", placed });
       }
       return result;
     };
@@ -410,6 +429,7 @@ function install(placer: Placer, inputs: PlaceInputs): Attachment | undefined {
     active: true,
     accepted: new WeakSet(),
     examined: new WeakSet(),
+    filled: new WeakSet(),
     checked: new WeakSet(),
   };
   try {

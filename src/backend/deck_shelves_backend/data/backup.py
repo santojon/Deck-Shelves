@@ -8,6 +8,7 @@ from ..store.backups import exported
 from ..store.files import UserFiles
 from ..store.settings_store import SettingsStore
 from .keeper import DataKeeper, path_error
+from .other_edition import OtherEdition
 
 EXTENSION = ".slvault"
 
@@ -15,17 +16,20 @@ Answer = dict[str, Any]
 
 
 class FullBackups:
-    def __init__(self, store: SettingsStore, files: UserFiles, keeper: DataKeeper) -> None:
+    def __init__(
+        self, store: SettingsStore, files: UserFiles, keeper: DataKeeper, other: OtherEdition
+    ) -> None:
         self._store = store
         self._files = files
         self._keeper = keeper
+        self.other = other
         self._recovery: Answer | None = None
 
     def protocol(self) -> Answer:
         return self._keeper.call("data_protocol")
 
     def forward(self, method: Any, args: Any) -> Answer:
-        return self._keeper.forward(method, args)
+        return self.other.forward(method, args) or self._keeper.forward(method, args)
 
     def _place(self, path: Any) -> tuple[str, str] | None:
         target = self._files.allowed(path, EXTENSION)
@@ -93,7 +97,9 @@ class FullBackups:
         return {"settings": self._store.recovered_at_start, "data": self._recovery}
 
     def erase(self) -> Answer:
-        removed = self._keeper.erase() + self._store.points.remove_all()
-        for folder in self._store.all_folders()[1:]:
-            removed += self._store.area(folder).remove_all()
-        return {"ok": True, "removed": removed + self._store.erase()}
+        """Nothing goes unless the library's documents do, with the note that none comes back.
+        `left` is how many files stayed after that."""
+        erased = self._keeper.erase(self.other.closing())
+        if not erased["ok"]:
+            return {"ok": False, "error": "write_failed"}
+        return {"ok": True, "left": erased["left"] + self._store.erase()}

@@ -5,6 +5,7 @@ import { clientCard, type FakeHome, fakeHome, sized } from "./fake-home";
 import { quietLog } from "./fake-loader";
 
 const CARD = { width: 134, height: 201, art: 201 };
+const CARD_SIZE = { width: 134, height: 201, artHeight: 201, gap: 12 };
 
 let open: FakeHome[] = [];
 afterEach(() => {
@@ -35,12 +36,7 @@ describe("the look of the client's own cards", () => {
   it("has a card's measures, its art's height and the gap between two cards", () => {
     const look = cardAppearance(undefined, quietLog);
     expect(look.read(pair().block)).toBe(true);
-    expect(look.member.current()?.measures).toEqual({
-      width: 134,
-      height: 201,
-      artHeight: 201,
-      gap: 12,
-    });
+    expect(look.member.current()?.measures).toEqual(CARD_SIZE);
   });
 
   it("reads the layout's own sizes, whatever a focused card's zoom shows", () => {
@@ -76,6 +72,32 @@ describe("the look of the client's own cards", () => {
     const look = cardAppearance(undefined, quietLog);
     look.read(block);
     expect(look.member.current()?.measures).toEqual({ width: 134, height: 201, gap: 12 });
+  });
+
+  it("has a square card's measures on the Deck's window, the rooms between cards all the same", () => {
+    const square = { width: 201, height: 201, art: 201 };
+    // The first card turned square too, in the room of the wide one it was.
+    const { block, home } = row(
+      { ...square, left: 0 },
+      { ...square, left: 442 },
+      { ...square, left: 655 },
+    );
+    Object.assign(home.view, { innerWidth: 854, innerHeight: 534 });
+    const look = cardAppearance(undefined, quietLog);
+    expect(look.read(block)).toBe(true);
+    expect(look.member.current()?.measures).toEqual({ ...CARD_SIZE, width: 201 });
+  });
+
+  it("has the gap of a row's own cards when the block shows another row under it", () => {
+    const { block } = row(
+      { ...CARD, left: 0 },
+      { ...CARD, left: 146 },
+      { ...CARD, left: 0 },
+      { ...CARD, left: 146 },
+    );
+    const look = cardAppearance(undefined, quietLog);
+    look.read(block);
+    expect(look.member.current()?.measures).toEqual(CARD_SIZE);
   });
 
   it("takes a link inside a card for the card's own", () => {

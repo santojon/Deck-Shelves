@@ -8,6 +8,12 @@ release and the announcements. Technical detail is in
 
 - **Installed means installed on this device**: a game that is only on another of your devices no longer counts as installed here. It leaves the shelves of installed games, the smart shelves and the Statistics count, and its card offers to install it. Ready to Play and the Remote Play location filter still find it. An alert on such a shelf does not tell these games as having left it.
 
+- **Scheduled updates apart from pending ones**: a new filter, Update scheduled, finds the games whose update Steam left for later. They leave the shelves that filter by Update pending, which now shows only what is pending at the moment, and the Statistics count of pending updates. A card's icon no longer marks a game with a scheduled update as having one pending.
+
+- **Filter by private games**: a new filter finds the games you marked as private on Steam, or leaves them out when negated. Your other shelves show them as before.
+
+- **Two filters that do not guess**: while Steam has not said whether a game is private or has a scheduled update, that game is left out of the filter and of its opposite.
+
 ## [3.5.2] - 2026-12-24
 
 - **Card shortcuts work again**: a combination of buttons (X + Y, L2 + R2, a button pressed twice), a stick's click or a key set to hide, highlight or launch the game with the focus does it again. A press that completes a combination runs only that action. The back buttons (L4, L5, R4 and R5) still do nothing.

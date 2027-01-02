@@ -54,8 +54,9 @@ Usually out of scope, unless they lead to a practical exploit:
 - **Local first.** Everything works offline. The online features (wishlist,
   store shelves, prices, game languages) are off by default; with them on, the
   plugin asks Steam's store (`store.steampowered.com`) and Steam's Web API
-  (`api.steampowered.com`, for the wishlist), and has the Steam client ask the
-  store which languages your games list. Artwork the Steam client has not
+  (`api.steampowered.com`, for the wishlist and for how many people play a game
+  a widget shows, asked with the game's id alone), and has the Steam client ask
+  the store which languages your games list. Artwork the Steam client has not
   cached loads from Steam's image servers.
 - **The update check is on by default.** It only reads this repository's
   public list of releases from GitHub's releases API (`api.github.com`), and
@@ -91,6 +92,7 @@ Usually out of scope, unless they lead to a practical exploit:
   8 MiB. Besides those, the backend
   reads the settings Deck Shelves 3.4 left (never writing them), Steam's
   files it integrates with (non-Steam shortcuts' tags, library folders, the
+  client's update channel, the
   cookie store for a private wishlist), the TabMaster settings file and the
   CSS Loader themes folder, and system readings for visibility rules and
   diagnostics (`/proc`, the device's identity, mounted drives, and the

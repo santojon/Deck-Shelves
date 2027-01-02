@@ -92,11 +92,10 @@ function choiceOf(overview: AppOverview): Choice | undefined {
 
 /** The reader of an app's quick action; `openApp` opens the app's own page. */
 export function quickActionOf(client: Client, openApp: ((appId: number) => void) | undefined) {
-  const apps = memberOf(client.steam, "Apps");
   const downloads = memberOf(client.steam, "Downloads");
   // Play, update and pause are calls of the client; for the rest the app's page holds the button.
   const runs: Partial<Record<QuickActionKind, (appId: number, on: unknown) => unknown>> = {
-    play: (appId) => methodOf(apps, "RunGame")?.(String(appId), "", -1, 1),
+    play: (appId) => client.launch(appId),
     update: (appId, on) => methodOf(downloads, "ResumeAppUpdate")?.(appId, on),
     pause: (_appId, on) => methodOf(downloads, "EnableAllDownloads")?.(false, on),
   };

@@ -1,6 +1,7 @@
 import type { LibraryApp } from "@deck-shelves/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { answered, game, library, NO_DISK } from "./bound-library";
+import { fakeGuard } from "./fake-guard";
 
 const SHORTCUT = 1073741824;
 const MINUTE = 60_000;
@@ -147,6 +148,113 @@ describe("where an app sits", () => {
     // Once the collections are no longer compared, no timer is left.
     vi.advanceTimersByTime(10 * MINUTE);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("are asked for again after failed reads, until the library stops", async () => {
+    const backend = { ...NO_DISK, get_library_locations: () => Promise.reject(new Error("busy")) };
+    const bound = library({ apps: [game()] }, { backend, guard: fakeGuard().guard });
+    const asked = () => bound.backend.calls.filter((m) => m === "get_library_locations").length;
+    await answered();
+    bound.renewFolders();
+    await vi.advanceTimersByTimeAsync(4 * MINUTE);
+    expect(asked()).toBe(2);
+    await vi.advanceTimersByTimeAsync(MINUTE);
+    expect(asked()).toBe(3);
+    bound.stop();
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(asked()).toBe(3);
+  });
+
+  it("are asked for again on their own after a failed read, until one is answered", async () => {
+    let fails = true;
+    const answer = { libraries: [{ id: "a", mounted: true }], appLibrary: { "10": "a" } };
+    const get_library_locations = () =>
+      fails ? Promise.reject(new Error("busy")) : Promise.resolve(answer);
+    const place = { backend: { ...NO_DISK, get_library_locations }, guard: fakeGuard().guard };
+    const bound = library({ apps: [game()] }, place);
+    const asked = () => bound.backend.calls.filter((m) => m === "get_library_locations").length;
+    bound.port.apps();
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(asked()).toBe(2);
+    fails = false;
+    await vi.advanceTimersByTimeAsync(5 * MINUTE);
+    expect(asked()).toBe(3);
+    expect(bound.port.apps()[0]?.libraryFolder).toBe("a");
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(asked()).toBe(3);
+    bound.stop();
+  });
+
+  it("are asked for again only once the game that runs ends", async () => {
+    const power = fakeGuard();
+    const backend = { ...NO_DISK, get_library_locations: () => Promise.reject(new Error("busy")) };
+    const bound = library({ apps: [game()] }, { backend, guard: power.guard });
+    const asked = () => bound.backend.calls.filter((m) => m === "get_library_locations").length;
+    await answered();
+    power.run(true);
+    await vi.advanceTimersByTimeAsync(60 * MINUTE);
+    expect(asked()).toBe(1);
+    power.run(false);
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(asked()).toBe(2);
+    bound.stop();
+  });
+
+  describe("changed while they are asked for", () => {
+    /** Each ask of the folders waits for the test to end it. */
+    function slow() {
+      const asks: { answer(folder: string): void; fail(): void }[] = [];
+      const get_library_locations = () =>
+        new Promise((resolve, reject) => {
+          asks.push({
+            answer: (id) =>
+              resolve({
+                supported: true,
+                libraries: [{ id, mounted: true }],
+                appLibrary: { "10": id },
+              }),
+            fail: () => reject(new Error("busy")),
+          });
+        });
+      const power = fakeGuard();
+      const place = { backend: { ...NO_DISK, get_library_locations }, guard: power.guard };
+      return { ...library({ apps: [game()] }, place), asks, retries: power.polls };
+    }
+
+    it("are asked for once more, after the answer", async () => {
+      const at = slow();
+      at.port.apps();
+      at.renewFolders();
+      at.renewFolders();
+      expect(at.asks).toHaveLength(1);
+      at.asks[0]?.answer("before");
+      await answered();
+      expect(at.asks).toHaveLength(2);
+      at.asks[1]?.answer("after");
+      await vi.advanceTimersByTimeAsync(5000);
+      expect(at.port.apps()[0]?.libraryFolder).toBe("after");
+      expect(at.asks).toHaveLength(2);
+      at.stop();
+    });
+
+    it("leave one retry when every ask fails, and none once the library stops", async () => {
+      const at = slow();
+      at.renewFolders();
+      at.asks[0]?.fail();
+      await answered();
+      expect([at.asks.length, at.retries.size]).toEqual([2, 0]);
+      at.asks[1]?.fail();
+      await answered();
+      expect(at.retries.size).toBe(1);
+      at.renewFolders();
+      at.renewFolders();
+      at.stop();
+      at.asks[2]?.fail();
+      await answered();
+      at.renewFolders();
+      await vi.advanceTimersByTimeAsync(60 * MINUTE);
+      expect([at.asks.length, at.retries.size]).toEqual([3, 0]);
+    });
   });
 });
 

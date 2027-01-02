@@ -14,6 +14,7 @@ from shelveslabs_data import DataMethods, Dataset
 from ..store.records import parse_record
 from .datasets import DATASETS, SETTINGS
 from .history import HISTORY, HISTORY_IDS
+from .record_files import file_of, sweep
 
 PRODUCT = "deck-shelves"
 SETTINGS_ENTRY = f"documents/{SETTINGS}.json"
@@ -29,6 +30,8 @@ LIBRARY_KIND = {
     "pre-reset": "pre-reset",
     "pre-profile": "pre-operation",
     "account-switch": "pre-operation",
+    # An automatic one the library may not find needless.
+    None: "pre-operation",
 }
 SUMMARY = ("shelves", "smartShelves", "profiles", "filters")
 
@@ -116,7 +119,7 @@ def _refused(answer: Answer) -> Answer:
 
 # What the renderer's history may run here: its documents and its segments, never the settings,
 # the points or a backup.
-DOCUMENT_METHODS = {"data_protocol", "data_open", "data_list", "data_measure", "data_reset"}
+DOCUMENT_METHODS = {"data_protocol", "data_open", "data_list", "data_measure"}
 KEY_METHODS = {"data_read", "data_write", "data_remove"}
 HISTORY_METHODS = {
     "data_history_write",
@@ -159,15 +162,6 @@ def allowed(method: str, args: dict[str, Any]) -> bool:
     return method in HISTORY_METHODS and _history_call(method, args)
 
 
-def _history_reset(options: Any) -> dict[str, Any]:
-    """A reset of the history's datasets alone, and never with a restore point of its own."""
-    asked = options.get("datasets") if isinstance(options, dict) else None
-    only = (
-        [d for d in asked if d in HISTORY_IDS] if isinstance(asked, list) else sorted(HISTORY_IDS)
-    )
-    return {"datasets": only, "withoutRestorePoint": True}
-
-
 def _only_history(answer: Answer) -> Answer:
     """A listing or a measure with the history's keys alone."""
     if "keys" in answer:
@@ -198,14 +192,18 @@ class DataKeeper:
         self._methods = DataMethods([folder, *export_folders], self._datasets)
         self._lock = threading.RLock()
 
-    def _now(self) -> int:
+    def now(self) -> int:
         return int(self._clock() * 1000)
+
+    def alone(self) -> threading.RLock:
+        """While held, no other operation comes in between."""
+        return self._lock
 
     def call(self, method: str, **args: Any) -> Answer:
         context = {
             "folder": self.folder,
             "product": PRODUCT,
-            "now": self._now(),
+            "now": self.now(),
             "datasets": [{"id": d.id, "version": d.version} for d in self._datasets],
             "minimumGap": DAY_MS,
         }
@@ -219,18 +217,16 @@ class DataKeeper:
             return REFUSED
         forced = {"folder": self.folder, "product": PRODUCT, "datasets": HISTORY_DECLARED}
         kept = {key: value for key, value in given.items() if key != "method"}
-        if method == "data_reset":
-            kept["options"] = _history_reset(given.get("options"))
         return _only_history(self.call(method, **{**kept, **forced}))
 
     def _copy_settings(self, value: Any) -> bool:
         read = self.call("data_read", key=SETTINGS)
         stored = read.get("value") if read["ok"] else None
         revision = stored.get("revision", 0) if isinstance(stored, dict) else 0
-        record = {"version": 1, "revision": revision + 1, "updatedAt": self._now(), "value": value}
+        record = {"version": 1, "revision": revision + 1, "updatedAt": self.now(), "value": value}
         return self.call("data_commit", changes=[{"key": SETTINGS, "value": record}])["ok"]
 
-    def take(self, kind: str, data: bytes, summary: dict[str, int]) -> Answer:
+    def take(self, kind: str | None, data: bytes, summary: dict[str, int]) -> Answer:
         """A point of the record's bytes and every dataset: its name once it reads back whole,
         why a daily one was not needed, or the reason it failed. A safety point takes what reads
         when a dataset does not."""
@@ -240,7 +236,7 @@ class DataKeeper:
             answer = self.call(
                 "data_snapshot",
                 kind=LIBRARY_KIND.get(kind, "pre-import"),
-                counts={"kind": kind, **summary},
+                counts={"kind": kind or "", **summary},
                 partial=LIBRARY_KIND.get(kind) not in ("automatic", "manual"),
             )
         return _taken(answer)
@@ -252,7 +248,7 @@ class DataKeeper:
     def taken_within(self, kind: str, gap_ms: int) -> bool:
         """Whether the newest point of a kind is younger than the gap."""
         newest = next((info for info in self._index() if _kind(info) == kind), None)
-        return newest is not None and self._now() - newest["createdAt"] < gap_ms
+        return newest is not None and self.now() - newest["createdAt"] < gap_ms
 
     def _stored(self) -> dict[str, int]:
         """The bytes each key takes in the folder."""
@@ -371,8 +367,25 @@ class DataKeeper:
         answer = self.call("data_recover")
         return answer.get("report", {}) if answer["ok"] else {}
 
-    def erase(self) -> int:
-        """Every point and every document the library keeps here."""
-        removed = self.remove_all()
-        answer = self.call("data_reset", options={"withoutRestorePoint": True})
-        return removed + (int(answer.get("removed", 0)) if answer["ok"] else 0)
+    def clear(self, datasets: Iterable[str], kept: Iterable[Answer] = ()) -> Answer:
+        """Removes every document of the datasets in one commit with what is written of it: a
+        failure leaves both as they were."""
+        only = set(datasets)
+        with self._lock:
+            listed = self.call("data_list")
+            if not listed["ok"]:
+                return listed
+            gone = [{"key": key} for key in listed["keys"] if key.split(":", 1)[0] in only]
+            answer = self.call("data_commit", changes=[*gone, *kept])
+        return {"ok": True, "removed": len(gone)} if answer["ok"] else answer
+
+    def erase(self, kept: Iterable[Answer] = ()) -> Answer:
+        """Every document the library keeps here, and then every point and what does not read;
+        answers how many files stayed besides what is written of it."""
+        written = list(kept)
+        with self._lock:
+            answer = self.clear((d.id for d in self._datasets), written)
+            if not answer["ok"]:
+                return answer
+            self.remove_all()
+            return {"ok": True, "left": sweep(self.folder, {file_of(c["key"]) for c in written})}

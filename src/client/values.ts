@@ -43,3 +43,9 @@ export function held<T extends object>(fields: T): T {
   const kept = Object.entries(fields).filter(([, value]) => value !== undefined);
   return Object.fromEntries(kept) as T;
 }
+
+/** What the client answered; the core asks again after a read that rejects. */
+export function answered<T>(read: T | undefined, what: string): T {
+  if (read === undefined) throw new Error(`the ${what} were not read`);
+  return read;
+}

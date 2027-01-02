@@ -110,14 +110,63 @@ ${skew} [data-ds-card] ${COMPAT} { transform: skew(calc(-1 * ${TILT})); }
 `;
 }
 
-// The client's own large-art layout: the row in the recents' place sits at the foot of a box that
-// clears the button legend at the window's foot, which is drawn outside the page, and the art
-// behind it fills the window from under the header.
+// The row under one that fills the window: its art covers only the gap between the two, with
+// nothing at its top to blend with.
+const under = (row: string) => `
+${row} + [data-shelfid] { --ds-hero-top-mask: linear-gradient(#000, #000); }
+${row} + [data-shelfid] [data-ds-part="hero"] { --ds-hero-rise: var(--ds-gap-above) !important; }
+`;
+
+// The client's own large-art layout: the row in the recents' place at the foot of a box that clears
+// the button legend, the art behind it from under the header to the window's foot. The legend's room
+// is a border, which moves none of the row's pieces: the next row starts where the art ends.
 function largeArt(): string {
   const on = `${ROOT}[data-ds-theme-big-art="true"]`;
   return `
 ${on} [data-ds-recents="true"] { height: calc(100vh - 120px) !important; padding-top: 0 !important; display: flex !important; flex-direction: column; justify-content: flex-end; }
+${on} [data-ds-recents="true"]:not([data-ds-full-page]) { box-sizing: content-box; border-bottom: 64px solid transparent; }
 ${on} [data-ds-recents="true"] [data-ds-part="hero"] { top: -56px !important; bottom: auto !important; height: 100vh !important; }
+${under(`${on} [data-ds-recents="true"]`)}
+`;
+}
+
+// The art behind every shelf, or the one behind the whole Home, without its fades and its slow zoom.
+// Art that rose into the row above would end there in a hard edge, so it covers only the gap between
+// the two; the first row's still goes under the header.
+function noHeroGradient(): string {
+  const on = `${ROOT}[data-ds-theme-no-hero-gradient="true"]`;
+  return `
+${on} :is([data-ds-part="hero"], [data-ds-part="single-hero"]) { -webkit-mask-image: none !important; mask-image: none !important; }
+${on} [data-ds-part="hero-art"] { animation: none !important; }
+${on} [data-shelfid]:not([data-ds-recents]) [data-ds-part="hero"] { --ds-hero-rise: var(--ds-gap-above) !important; }
+`;
+}
+
+// A row on the area while the settings force the themes' rules on it.
+const FORCED = '[data-ds-force-themes="true"]';
+
+// The row in the recents' place as tall as the window, from under the header, its cards at the foot.
+// The large-art layout keeps its own height for it. Forced, the rows leave no gap and the art has no
+// fade.
+function heroFullscreen(): string {
+  const on = `${ROOT}[data-ds-theme-hero-fullscreen="true"]`;
+  const tall = `${on}:not([data-ds-theme-big-art="true"])`;
+  const recents = '[data-ds-recents="true"]';
+  return `
+${tall} ${recents} { box-sizing: border-box; height: 100vh !important; padding-top: 0 !important; display: flex !important; flex-direction: column; justify-content: flex-end; }
+${tall} ${recents}:not([data-shelfid] ~ [data-shelfid]) { margin-top: -56px; }
+${tall} ${recents} [data-ds-part="hero"] { top: 0 !important; bottom: auto !important; height: 100vh !important; }
+${under(`${tall} ${recents}`)}
+${on} ${FORCED} [data-shelfid] { margin-bottom: 0 !important; --ds-gap-above: 0px !important; }
+${on} ${FORCED} ${recents} [data-ds-part="hero"] { -webkit-mask-image: none !important; mask-image: none !important; }
+`;
+}
+
+// The names of the row in the recents' place hidden in their room.
+function noHomeText(): string {
+  const row = `${ROOT}[data-ds-theme-no-home-text="true"] [data-ds-recents="true"]`;
+  return `
+${row} [data-ds-part="card-label"], ${row} [data-ds-part="hero-label"] { visibility: hidden !important; }
 `;
 }
 
@@ -157,6 +206,9 @@ const RULES = [
   round,
   tilted,
   largeArt,
+  noHeroGradient,
+  heroFullscreen,
+  noHomeText,
   grayUninstalled,
   textBox,
 ];

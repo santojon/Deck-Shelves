@@ -2,7 +2,7 @@
 // whose layout shows none of the client's cards (the large-art one) still gets them. The 3.4 line's
 // record of the same measures is read when this one has none, and never written.
 import type { CardMeasures } from "@deck-shelves/core";
-import { held } from "../../client/values";
+import { held, tried } from "../../client/values";
 import { isObject, memberOf } from "../shape";
 import { PREFIX } from "../storage";
 
@@ -80,6 +80,11 @@ const ownRecord = (storage: Storage): Record<string, unknown> => {
 export function keptMeasures(storage: Storage | undefined, size: Size | undefined) {
   if (!storage || !size) return undefined;
   return measuresIn(ownRecord(storage)[keyOf(size)]) ?? earlier(storage, size);
+}
+
+/** Removes what this line kept, for every size; the 3.4 line's record stays. */
+export function forgetMeasures(storage: Storage | undefined): void {
+  tried(() => storage?.removeItem(KEPT));
 }
 
 /** Keeps the measures read for the size, with those of the last few other sizes. */

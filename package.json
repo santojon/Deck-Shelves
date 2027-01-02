@@ -8,7 +8,7 @@
     "test": "NODE_NO_WARNINGS=1 vitest run",
     "typecheck": "tsc --noEmit",
     "lint:js": "eslint --no-warn-ignored 'src/**/*.{ts,tsx}' && biome lint",
-    "lint:py": "node scripts/build/py.mjs -m ruff check main.py src/backend/ scripts/ && node scripts/build/py.mjs -m ruff check --select C901 --config lint.mccabe.max-complexity=5 main.py src/backend/loader_place.py src/backend/edition_methods.py src/backend/release_download.py src/backend/secure_http.py src/backend/tab_settings.py scripts/build/package.py scripts/build/composition.py scripts/ci/release_assets.py src/test/test_package.py src/test/test_release_assets.py src/test/test_release_download.py src/test/test_wishlist.py src/test/slow_answer.py && node scripts/build/py.mjs scripts/build/check-py-file-size.py",
+    "lint:py": "node scripts/build/py.mjs -m ruff check main.py src/backend/ scripts/ && node scripts/build/py.mjs -m ruff check --select C901 --config lint.mccabe.max-complexity=5 main.py src/backend/loader_place.py src/backend/edition_methods.py src/backend/release_download.py src/backend/secure_http.py src/backend/tab_settings.py scripts/build/package.py scripts/build/composition.py scripts/ci/release_assets.py src/test/test_package.py src/test/test_release_assets.py src/test/test_release_download.py src/test/test_wishlist.py src/test/test_player_count.py src/test/slow_answer.py && node scripts/build/py.mjs scripts/build/check-py-file-size.py",
     "docs:check": "node scripts/ci/docs-check.mjs",
     "lint": "pnpm run lint:js && pnpm run lint:py",
     "build": "node scripts/build/build-decky.mjs --mode production",

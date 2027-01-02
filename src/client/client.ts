@@ -10,6 +10,7 @@ import {
   type Battery,
   type ClientAddresses,
   type ClientLocale,
+  type ClientScreens,
   type ClientSettings,
   type ClientTexts,
   type CollectionEditor,
@@ -23,6 +24,7 @@ import {
   createBattery,
   createClientAddresses,
   createClientLocale,
+  createClientScreens,
   createClientSettings,
   createClientTexts,
   createCollectionEditor,
@@ -30,23 +32,28 @@ import {
   createControllers,
   createDownloadQueue,
   createFriendStore,
+  createInstallFolders,
   createMainWindow,
   createReducedMotion,
   createRoamingStorage,
+  createScheduledUpdates,
   createScreenshots,
   createStoreLanguages,
   createSystemInfo,
   createThemePresence,
   type DownloadQueue,
   type FriendStore,
+  type InstallFolders,
   type MainWindow,
   type ReducedMotion,
   type RoamingStorage,
+  type ScheduledUpdates,
   type Screenshots,
   type StoreLanguages,
   type SystemInfoReader,
   type ThemePresence,
 } from "@open-gaming-tools/steam";
+import { launchApp } from "@open-gaming-tools/steam/engine";
 import { ASKED } from "../ports/library/store";
 import { memberOf } from "../ports/shape";
 
@@ -63,8 +70,13 @@ export interface Client {
   /** Where each app's art loads from, and the notice that one app's art changed. */
   readonly art: AppArtReader;
   readonly downloads: DownloadQueue;
+  readonly scheduledUpdates: ScheduledUpdates;
   readonly friends: FriendStore;
   readonly screenshots: Screenshots;
+  /** The folders the client installs into, with the space on their drives. */
+  readonly installFolders: InstallFolders;
+  /** The client's own screens, by name. */
+  readonly screens: ClientScreens;
   readonly settings: ClientSettings;
   /** The client's texts, by token, in the user's language. */
   readonly texts: ClientTexts;
@@ -86,6 +98,8 @@ export interface Client {
   /** A reader of that window of its own, for a listener that has to follow the window the
    *  client has now: the client's notice stays with the window it was taken on. */
   mainWindow(): MainWindow;
+  /** Starts an app, or a shortcut, as the client's own play button does. */
+  launch(appId: number): void;
   /** The scripting object the client gives its own pages, for the calls that act. */
   readonly steam: unknown;
   /** The client's windows, for the moves that act on the controller interface's one. */
@@ -106,8 +120,11 @@ export function clientOf(scope: object): Client {
     storeLanguages: createStoreLanguages(global),
     art: createAppArt(global),
     downloads: createDownloadQueue(global),
+    scheduledUpdates: createScheduledUpdates(global),
     friends: createFriendStore(global),
     screenshots: createScreenshots(global),
+    installFolders: createInstallFolders(global),
+    screens: createClientScreens(global),
     settings: createClientSettings(global),
     texts: createClientTexts(global),
     locale: createClientLocale(global),
@@ -121,6 +138,7 @@ export function clientOf(scope: object): Client {
     roaming: createRoamingStorage(global),
     main: createMainWindow(global),
     mainWindow: () => createMainWindow(global),
+    launch: (appId) => void launchApp(scope, appId),
     get steam() {
       return memberOf(scope, "SteamClient");
     },

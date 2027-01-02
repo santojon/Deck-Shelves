@@ -14,6 +14,8 @@ SMART_SHELF: dict[str, dict[str, Any]] = TABLE["smartShelf"]
 ALERT: dict[str, dict[str, Any]] = TABLE["alert"]
 LOOK: dict[str, dict[str, Any]] = TABLE["look"]
 CARD: dict[str, dict[str, Any]] = TABLE["card"]
+WIDGET: dict[str, dict[str, Any]] = TABLE["widget"]
+WIDGET_ROW: dict[str, dict[str, Any]] = TABLE["widgetRow"]
 LIMITS: dict[str, Any] = TABLE["limits"]
 
 

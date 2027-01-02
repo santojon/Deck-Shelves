@@ -65,6 +65,7 @@ const LARGE_SHELF = [
   '[data-ds-full-page="true"]',
   '[data-ds-theme-big-art="true"] [data-ds-recents="true"]',
   '[data-ds-slh="1"] [data-ds-recents="true"]',
+  '[data-ds-theme-hero-fullscreen="true"] [data-ds-recents="true"]',
 ].join(", ");
 
 // The client's recents row in its large-art layout, or a shelf of the plugin's as tall as it.

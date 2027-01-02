@@ -31,7 +31,7 @@ EDITION = {
     "get_css_loader_themes", "get_display_state", "get_device_identity", "get_library_locations",
     "get_perf_snapshot", "get_bluetooth_state", "get_audio_state", "read_tab_settings",
     "get_shortcut_tags", "download_release", "get_wishlist", "log_line", "plugin_version",
-    "get_client_channel",
+    "get_client_channel", "get_player_count",
 }
 LOADER_HOOKS = {"_main", "_unload", "_uninstall", "_migration"}
 SALT = "0123456789abcdef0123456789abcdef"
@@ -110,7 +110,7 @@ def test_only_these_of_the_editions_own_do_more_than_read():
     more = {name: kind for name, kind in EDITION_METHODS.items() if kind != "read"}
     assert more == {
         "read_tab_settings": "files", "download_release": "network",
-        "get_wishlist": "network", "log_line": "write",
+        "get_wishlist": "network", "get_player_count": "network", "log_line": "write",
     }
 
 

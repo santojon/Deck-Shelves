@@ -1,20 +1,18 @@
 """Shelves and smart shelves as the document stores them."""
 
-import re
 from collections.abc import Callable
 from typing import Any
 
+from .cards import read_cards
 from .sorting import read_reverse, read_sort_keys
 from .sources import read_source
-from .table import CARD, LIMITS, LOOK, SHELF, SMART_SHELF
+from .table import LIMITS, LOOK, SHELF, SMART_SHELF
 from .trees import Trees
 from .values import (
-    WHITESPACE,
     Read,
     cut,
     is_number,
     keep_unknown,
-    put,
     read_app_ids,
     read_clock,
     read_fields,
@@ -26,6 +24,7 @@ from .values import (
     whole,
 )
 from .visibility import read_tree
+from .widgets import read_shelf_widgets
 
 LOOK_FLAGS = (
     "matchNativeSize",
@@ -55,12 +54,6 @@ LOOK_FLAGS = (
     "dedupeByExactName",
     "autoCollapseWhenEmpty",
 )
-
-_SPACE = re.escape(WHITESPACE)
-# An address the editor gives without a scheme gets https://; one that still is not an address is
-# dropped with its link.
-ADDRESS = re.compile(rf"https?://[^{_SPACE}/?#]+(?:[/?#][^{_SPACE}]*)?", re.IGNORECASE)
-SCHEME = re.compile(r"https?://", re.IGNORECASE)
 
 
 def _whole(rule: dict[str, Any] | None) -> Read:
@@ -111,73 +104,8 @@ def _common_fields(rules: dict[str, dict[str, Any]]) -> dict[str, Read]:
         "visibility": read_tree,
         "autoPin": read_tree,
         "autoCollapse": read_tree,
+        "widgets": read_shelf_widgets,
     }
-
-
-def _read_content(value: Any, rule: dict[str, Any]) -> str | None:
-    return cut(value, rule.get("maxLength")) if isinstance(value, str) and value else None
-
-
-def _read_address(value: str, max_length: int | None) -> str | None:
-    raw = value.strip(WHITESPACE)
-    if not raw:
-        return None
-    address = cut(raw if SCHEME.match(raw) else f"https://{raw}", max_length)
-    return address if ADDRESS.fullmatch(address) else None
-
-
-def _read_link(value: Any, has_content: bool) -> dict[str, Any] | None:
-    if not has_content or not isinstance(value, dict):
-        return None
-    text = value.get("value")
-    if not isinstance(text, str) or not text:
-        return None
-    max_length = CARD["linkValue"].get("maxLength")
-    if value.get("type") == "app":
-        return {"type": "app", "value": cut(text, max_length)}
-    address = _read_address(text, max_length) if value.get("type") == "url" else None
-    return None if address is None else {"type": "url", "value": address}
-
-
-def _read_alpha(value: Any) -> Any:
-    return value if is_number(value) and 0 <= value <= 1 else None
-
-
-CARD_FIELDS: dict[str, Read] = {
-    "position": _whole(CARD["position"]),
-    "heroImage": lambda value: _read_content(value, CARD["heroImage"]),
-    "size": _one_of(CARD["size"]),
-    "alpha": _read_alpha,
-    "placeholder": read_flag,
-    "shadowMode": _one_of(CARD["shadowMode"]),
-}
-
-
-def _is_card(value: Any) -> bool:
-    """A record whose position, when it has one, is a number."""
-    if not isinstance(value, dict):
-        return False
-    position = value.get("position")
-    return position is None or is_number(position)
-
-
-def _read_card(value: Any) -> dict[str, Any] | None:
-    """A decoration card: an image or, without one, a text; a link only when it has either."""
-    if not _is_card(value):
-        return None
-    card = read_fields(value, CARD_FIELDS, CARD)
-    image = _read_content(value.get("image"), CARD["image"])
-    text = _read_content(value.get("text"), CARD["text"]) if image is None else None
-    put(card, "image", image)
-    put(card, "text", text)
-    put(card, "link", _read_link(value.get("link"), image is not None or text is not None))
-    return card
-
-
-def _read_cards(value: Any) -> list[dict[str, Any]] | None:
-    if not isinstance(value, list):
-        return None
-    return [card for card in map(_read_card, value) if card is not None]
 
 
 def _hour(value: Any) -> int | None:
@@ -240,7 +168,7 @@ def _shelf_fields(trees: Trees) -> dict[str, Read]:
     return {
         **_common_fields(SHELF),
         "source": lambda value: read_source(value, trees),
-        "syntheticCards": _read_cards,
+        "syntheticCards": read_cards,
         "discountBadgeMode": _one_of(SHELF["discountBadgeMode"]),
         "discountBadgeFocusMode": _one_of(SHELF["discountBadgeFocusMode"]),
         "kind": _one_of(SHELF["kind"]),

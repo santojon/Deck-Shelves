@@ -26,10 +26,12 @@ def test_reads_tags_per_shortcut_with_unsigned_appids(tmp_path):
     data = _shortcuts(
         _i("appid", -1234567890) + _s("AppName", "Emu game") + _map("tags", _s("0", "Nintendo") + _s("1", "RPG")),
         _i("appid", 42) + _s("AppName", "No tags") + _map("tags", b""),
+        _i("appid", 43) + _s("AppName", "No map of tags"),
     )
     path = tmp_path / "shortcuts.vdf"
     path.write_bytes(data)
-    assert shortcut_tags(str(path)) == {str(-1234567890 & 0xFFFFFFFF): ["Nintendo", "RPG"]}
+    tagged = str(-1234567890 & 0xFFFFFFFF)
+    assert shortcut_tags(str(path)) == {tagged: ["Nintendo", "RPG"]}
 
 
 def test_key_case_does_not_matter(tmp_path):

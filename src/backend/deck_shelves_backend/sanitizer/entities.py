@@ -154,16 +154,57 @@ def read_alert(value: Any) -> dict[str, Any] | None:
     return alert if "id" in alert and "target" in alert else None
 
 
+def _is_account_key(key: Any) -> bool:
+    return isinstance(key, str) and ACCOUNT_KEY.fullmatch(key) is not None
+
+
+def _is_bucket_key(key: Any) -> bool:
+    return key == "legacy" or _is_account_key(key)
+
+
+def _read_drafts(drafts: dict[str, Any]) -> dict[str, Any]:
+    """The accounts that changed another's settings, each with the key of whose they are and the ids
+    of what it changed."""
+    kept = [
+        (key, {"from": draft["from"], "changed": _texts(draft.get("changed"))})
+        for key, draft in drafts.items()
+        if _is_account_key(key) and _is_draft(draft) and draft["from"] != key
+    ]
+    return dict(kept[: FIELDS["accountSettings"]["maxItems"]])
+
+
+def _is_draft(value: Any) -> bool:
+    return isinstance(value, dict) and _is_bucket_key(value.get("from"))
+
+
+def _texts(value: Any) -> list[str]:
+    return [text for text in value if isinstance(text, str)] if isinstance(value, list) else []
+
+
+def _read_times(times: dict[str, Any]) -> dict[str, Any]:
+    kept = [(k, v) for k, v in times.items() if _is_account_key(k) and is_number(v)]
+    return dict(kept[: FIELDS["accountSettings"]["maxItems"]])
+
+
 def _read_buckets(buckets: dict[str, Any]) -> dict[str, Any]:
     kept: dict[str, Any] = {}
     account_fields = fields_of("account")
     for key, bucket in buckets.items():
         if len(kept) >= FIELDS["accountSettings"]["maxItems"]:
             break
-        if (key != "legacy" and not ACCOUNT_KEY.fullmatch(key)) or not isinstance(bucket, dict):
+        if not _is_bucket_key(key) or not isinstance(bucket, dict):
             continue
         kept[key] = {field: bucket[field] for field in account_fields if field in bucket}
     return kept
+
+
+# The fields of the per-account record that hold an account's key.
+NAMED = ("owner", "by", "maker")
+ACCOUNT_PARTS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
+    "buckets": _read_buckets,
+    "drafts": _read_drafts,
+    "listedAt": _read_times,
+}
 
 
 def read_account_record(value: Any, _rule: dict[str, Any] | None = None) -> dict[str, Any] | None:
@@ -173,11 +214,10 @@ def read_account_record(value: Any, _rule: dict[str, Any] | None = None) -> dict
     record: dict[str, Any] = {}
     if value.get("mode") == "shared":
         record["mode"] = "shared"
-    owner = value.get("owner")
-    if isinstance(owner, str) and ACCOUNT_KEY.fullmatch(owner):
-        record["owner"] = owner
-    if isinstance(value.get("buckets"), dict):
-        record["buckets"] = _read_buckets(value["buckets"])
+    record.update({name: value[name] for name in NAMED if _is_account_key(value.get(name))})
+    for field, read in ACCOUNT_PARTS.items():
+        if isinstance(value.get(field), dict):
+            record[field] = read(value[field])
     return record
 
 

@@ -1,7 +1,13 @@
 // The client's controller navigation, as far as putting the focus on one element goes. An element
 // the client's focus wrapper drew has a navigation node, kept by the component that drew it; a
 // node takes the focus through the navigation, which the D-pad then follows.
-import { ancestorsOf, hookStates, recordOf } from "@open-gaming-tools/steam/engine";
+import {
+  ancestorsOf,
+  homeAgain,
+  hookStates,
+  orderStops,
+  recordOf,
+} from "@open-gaming-tools/steam/engine";
 import { isElement, isObject, memberOf, methodOf } from "../ports/shape";
 import { itemsOf, tried } from "./values";
 
@@ -93,11 +99,21 @@ const COLUMN = 1;
 
 const isColumn = (node: unknown) => tried(() => methodOf(node, "GetLayout")?.()) === COLUMN;
 
+// A node's children in the page's order. The client puts one just drawn or moved in its place only
+// when asked to.
+function inOrder(parent: unknown): readonly unknown[] {
+  const element = memberOf(parent, "m_element");
+  const column = isElement(element) ? tried(() => homeAgain(element)) : undefined;
+  if (column) orderStops(column);
+  return itemsOf(memberOf(parent, "m_rgChildren"));
+}
+
 // The element of the nearest child before `child` in a column whose element fits.
 function earlierIn(parent: unknown, child: unknown, fits: (element: Element) => boolean) {
-  const children = itemsOf(memberOf(parent, "m_rgChildren"));
+  if (!isColumn(parent)) return undefined;
+  const children = inOrder(parent);
   const at = children.indexOf(child);
-  if (at < 0 || !isColumn(parent)) return undefined;
+  if (at < 0) return undefined;
   const elements = children.slice(0, at).reverse().map((node) => memberOf(node, "m_element"));
   return elements.find((element): element is Element => isElement(element) && fits(element));
 }

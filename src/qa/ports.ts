@@ -14,6 +14,7 @@ import {
   type RecentsPort,
   type RecentsStatus,
 } from "@deck-shelves/core";
+import { createElement, Fragment, type ReactNode } from "react";
 import { qaDocument, SHOWCASE_IDLE_S } from "./document";
 import type { QaFlags } from "./flags";
 
@@ -255,3 +256,14 @@ export const releasedScope = {
     json: async () => (address.includes("per_page") ? [RELEASE] : RELEASE),
   }),
 };
+
+/** The Home with a style of its own beside what the area draws. */
+export const styledHome = (home: HomePort, css: string): HomePort => ({
+  ...home,
+  mount: (content, failed) =>
+    home.mount(
+      () =>
+        createElement(Fragment, null, createElement("style", null, css), content() as ReactNode),
+      failed,
+    ),
+});

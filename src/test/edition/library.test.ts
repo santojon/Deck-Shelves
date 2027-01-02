@@ -10,8 +10,12 @@ const SHORTCUT = 1073741824;
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-const only = (overview: FakeOverview, options: FakeClientOptions = {}, desktop = false) =>
-  library({ ...options, apps: [overview] }, { desktop }).port.apps()[0] as LibraryApp;
+/** The only app, once what the client says of it counts. */
+const only = (overview: FakeOverview, options: FakeClientOptions = {}, desktop = false) => {
+  const { port } = library({ ...options, apps: [overview] }, { desktop });
+  vi.advanceTimersByTime(4000);
+  return port.apps()[0] as LibraryApp;
+};
 
 describe("the library", () => {
   it("reads an app's overview field by field", () => {
@@ -198,7 +202,6 @@ describe("the library", () => {
     expect(shortcut({ per_client_data: [], remote_per_client_data: there })).toEqual([false, true]);
     // Added here and never played, with no state written by a tool.
     expect(shortcut({ per_client_data: [{ clientid: "0" }] })).toEqual([true, false]);
-    expect(shortcut({})).toEqual([true, false]);
     // A tool says it is not installed here, though the client marks every shortcut.
     const gone = [{ clientid: "0", installed: false }];
     expect(shortcut({ per_client_data: gone })).toEqual([false, false]);
@@ -211,8 +214,46 @@ describe("the library", () => {
     expect(shortcut({ size_on_disk: "5" })).toBe(true);
     expect(shortcut({ size_on_disk: "0", rt_last_time_locally_played: 1_700_000_000 })).toBe(true);
     expect(shortcut({ size_on_disk: "0", installed: true })).toBe(false);
-    expect(shortcut({ installed: true })).toBe(true);
     expect(shortcut({})).toBe(false);
+  });
+
+  describe("a shortcut with no copy listed yet", () => {
+    const early = (more: Record<string, unknown> = {}) =>
+      game({ app_type: SHORTCUT, installed: true, ...more });
+
+    it.each([{}, { per_client_data: [], remote_per_client_data: [] }])(
+      "is not said to be installed, nor rated by a zero: %j",
+      (copies) => {
+        const ratings = { steam_deck_compat_category: 0, steam_hw_compat_category_packed: 0 };
+        const app = only(early({ ...ratings, ...copies }));
+        expect([app.installed, app.deckCompatibility, app.machineCompatibility]).toEqual(
+          Array(3).fill(undefined),
+        );
+      },
+    );
+
+    it("keeps the rating the client gives it", () => {
+      expect(only(early({ steam_deck_compat_category: 3 })).deckCompatibility).toBe("verified");
+    });
+
+    it("does not hold the library, and is told once its copies are listed", () => {
+      const ids = [11, 12, 13];
+      const { port, fake } = library({ apps: [game(), ...ids.map((appid) => early({ appid }))] });
+      const told = vi.fn();
+      port.subscribe(told);
+      expect(port.loaded).toBe(true);
+      const installed = () => port.apps().map((app) => app.installed);
+      expect(installed()).toEqual(Array(4).fill(undefined));
+
+      const copies = [{ clientid: "0" }, { clientid: "42" }, { clientid: "0", installed: false }];
+      copies.forEach((copy, i) => {
+        fake.apps.set(ids[i] ?? 0, early({ appid: ids[i], per_client_data: [copy] }));
+      });
+      fake.send("overviews");
+      vi.advanceTimersByTime(5000);
+      expect(told).toHaveBeenCalledWith({});
+      expect(installed()).toEqual([undefined, true, false, false]);
+    });
   });
 
   it("says an app does not run here only when the client says so, or on a desktop client that says nothing", () => {
@@ -314,6 +355,7 @@ describe("the library", () => {
     const told = vi.fn();
     port.subscribe(told);
     port.collections();
+    vi.advanceTimersByTime(10_000);
     expect(vi.getTimerCount()).toBe(0);
 
     fake.collections.set("uc-couch", { id: "uc-couch", displayName: "Couch Co-op", apps: [10] });

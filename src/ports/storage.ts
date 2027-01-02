@@ -28,10 +28,14 @@ function parsed(text: string | null): unknown {
   }
 }
 
-export function storagePort(storage: Storage = localStorage): StoragePort {
+export function storagePort(storage: Storage = localStorage): Required<StoragePort> {
   return {
     read: async (key) => parsed(storage.getItem(PREFIX + key)),
     write: async (key, value) => storage.setItem(PREFIX + key, JSON.stringify(value)),
     remove: async (key) => storage.removeItem(PREFIX + key),
+    keys: async () =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index) ?? "")
+        .filter((key) => key.startsWith(PREFIX))
+        .map((key) => key.slice(PREFIX.length)),
   };
 }

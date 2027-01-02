@@ -2,7 +2,7 @@
 // up from the first row under it and down from above land on it, from it up and down go back, and
 // while it draws nothing up from the area goes past it and the blocks the plugin hides.
 import type { Logger } from "@deck-shelves/core";
-import { stopAbove, take } from "../../client/focus";
+import { nodeOf, stopAbove, take } from "../../client/focus";
 import { numberOf } from "../../client/values";
 import { guarded, isElement, memberOf } from "../shape";
 import { hiddenAround } from "./blocks";
@@ -13,6 +13,8 @@ import { above, nearestAbove } from "./top-edge";
 const DIRECTION = "vgp_ondirection";
 // A stop of the plugin's own.
 const OWN_STOP = ".sh-focusable";
+// A place of a row that can hold two widgets, one over the other.
+const STACK = ".ds-widget-cell";
 
 export interface TopWayFrom {
   /** The table of button codes. */
@@ -54,6 +56,13 @@ const firstRow = (from: TopWayFrom) =>
 const firstUnder = (from: TopWayFrom) =>
   from.tile() ?? from.area()?.querySelector(ROW)?.querySelector(CARD) ?? undefined;
 
+// Whether a card the focus stops at lies over this one in its stack: up is then the row's own.
+function underAnother(at: Element): boolean {
+  const cards = Array.from(at.closest(STACK)?.querySelectorAll(CARD) ?? []);
+  const own = cards.findIndex((card) => card.contains(at));
+  return cards.slice(0, Math.max(own, 0)).some((card) => nodeOf(card) !== undefined);
+}
+
 function fromInside(w: Way, block: HTMLElement, side: Side): Element | undefined {
   if (side === "down") return firstUnder(w.from);
   return w.back?.isConnected ? w.back : nearestAbove(block);
@@ -74,13 +83,18 @@ function pastBlock(from: TopWayFrom, side: Side, at: Element): Element | undefin
   return stopAbove(at, (stop) => !stop.contains(area) && !hiddenAround(stop));
 }
 
+function target(w: Way, side: Side, at: Element): Element | undefined {
+  if (side === "up" && underAnother(at)) return undefined;
+  const block = shown(w.block());
+  if (!block) return pastBlock(w.from, side, at);
+  return block.contains(at) ? fromInside(w, block, side) : intoBlock(w, block, side, at);
+}
+
 function wanted(w: Way, event: Event): Element | undefined {
   const side = sideOf(w.from.codes(), event);
   const at = event.target;
   if (!side || !isElement(at) || !w.from.free()) return undefined;
-  const block = shown(w.block());
-  if (!block) return pastBlock(w.from, side, at);
-  return block.contains(at) ? fromInside(w, block, side) : intoBlock(w, block, side, at);
+  return target(w, side, at);
 }
 
 function moved(w: Way, event: Event): void {

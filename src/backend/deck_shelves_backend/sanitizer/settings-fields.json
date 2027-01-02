@@ -25,6 +25,8 @@
       "default": [],
       "maxLength": 64
     },
+    "widgetRows": { "category": "shelves", "classes": ["account", "syncList"] },
+    "widgetPlaces": { "category": "shelves", "classes": ["account"] },
     "smartShelves": { "category": "smart", "classes": ["account", "syncList"], "default": [] },
     "smartShelvesEnabled": { "category": "smart", "default": false },
     "smartShelvesAtBottom": { "category": "smart", "default": false },
@@ -130,6 +132,7 @@
     },
     "cardActionShortcutsEnabled": { "category": "button_bindings", "default": true },
     "integrationsEnabled": { "category": "integrations", "default": {}, "maxLength": 64 },
+    "hiddenFilterSwitchedAt": { "category": "integrations" },
     "recommendationWhyOnCard": { "category": "integrations", "default": true },
     "recommendationWhyInMenu": { "category": "integrations", "default": true },
     "recommendationWhyInHero": { "category": "integrations", "default": false },
@@ -251,6 +254,7 @@
       "maxLength": 64
     },
     "preferencesUpdatedAt": { "category": "behavior", "classes": ["bookkeeping"] },
+    "listsOrderedAt": { "category": "behavior", "classes": ["bookkeeping"] },
     "qamHiddenToggles": { "category": "qam_visibility", "default": [], "maxLength": 64 },
     "qamHiddenSections": { "category": "qam_visibility", "default": [], "maxLength": 64 },
     "unifiedListEnabled": { "category": "qam_visibility", "default": false },
@@ -406,6 +410,23 @@
     "linkValue": { "maxLength": 512 },
     "size": { "default": "normal", "values": ["normal", "featured"] },
     "shadowMode": { "values": ["never", "onFocus", "always"] }
+  },
+  "widget": {
+    "provider": { "maxLength": 128 },
+    "size": { "values": ["1x1", "2x1", "2x2", "card", "featured", "square", "half-square"] },
+    "position": { "min": 1, "max": 999 },
+    "whenEmpty": { "values": ["reserve", "close"] },
+    "shelfPlaces": { "values": ["shelf", "hero", "chip"] },
+    "homePlaces": {
+      "values": ["top", "side", "showcase", "screensaver", "status", "menu"],
+      "maxItems": 100
+    }
+  },
+  "widgetRow": {
+    "title": { "default": "Widgets", "maxLength": 64 },
+    "limit": { "default": 20, "min": 1, "max": 100 },
+    "unlimited": {},
+    "widgets": { "default": [] }
   },
   "limits": {
     "idLength": 64,

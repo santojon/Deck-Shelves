@@ -160,7 +160,7 @@ class CheckedRedirects(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-# The store API's host, the only one a wishlist request or its redirects may reach, and the largest
+# The store API's host, the only one a request to it or its redirects may reach, and the largest
 # answer read; a list of thousands of games is well under it.
 _API_HOST = "api.steampowered.com"
 _MAX_ANSWER = 4 * 1024 * 1024
@@ -174,7 +174,7 @@ _WISHLIST_STEP_S = 5
 class ApiRedirects(CheckedRedirects):
     """Follows a redirect only to the store API's host over HTTPS on its default port."""
 
-    refusal = "wishlist redirected off the store API"
+    refusal = "redirected off the store API"
 
     def allowed(self, url: str) -> bool:
         target = urlsplit(url)
@@ -190,7 +190,7 @@ def _capped(resp, deadline: float) -> bytearray:
     for piece in arriving(resp, deadline):
         data += piece
         if len(data) > _MAX_ANSWER:
-            raise ValueError("wishlist answer over its size cap")
+            raise ValueError("answer over its size cap")
     return data
 
 
